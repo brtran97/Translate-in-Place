@@ -21,7 +21,23 @@ cp .env.example .env          # fill in API keys; never commit .env
 
 ### Datasets (not included in this repo)
 
-- **Manga109:** requires an academic license application. Place it under `data/manga109/`. TODO: expected layout
+- **Manga109:** requires an academic license application. Place it under `data/manga109/` with this layout:
+
+  ```
+  data/manga109/
+  ├── books.txt                  # one title per line
+  ├── annotations/<title>.xml    # frames, faces, bodies, text boxes + transcriptions
+  └── images/<title>/000.jpg …
+  ```
+
+  Until you have access, generate a mock dataset with the same layout and XML schema. Its images are procedural, so they contain no copyrighted content:
+
+  ```bash
+  python -m src.data.mock_manga109 --out data/manga109_mock
+  python -m src.data.manga109 --root data/manga109_mock --debug   # stats + annotated pages in results/debug/
+  ```
+
+  `configs/data/manga109.yaml` points at the mock by default. Change `root` to `data/manga109` once the real data is in place.
 - **OpenMantra:** TODO: download instructions, place under `data/openmantra/`
 
 ## Repo structure
