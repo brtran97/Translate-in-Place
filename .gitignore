@@ -232,5 +232,7 @@ __marimo__/
 wandb/
 # Local planning notes (not shared via GitHub)
 /plans/
+# Debug visualizations (regenerable)
+/results/debug/
 # OS / editor
 .DS_Store
