@@ -218,3 +218,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ===== Translate-in-Place project =====
+# Datasets and generated data (Manga109/OpenMantra licenses forbid redistribution)
+/data/
+# Model weights
+/checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+# Experiment tracking
+wandb/
+# Local planning notes (not shared via GitHub)
+/plans/
+# OS / editor
+.DS_Store

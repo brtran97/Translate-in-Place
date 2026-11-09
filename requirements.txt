@@ -1,0 +1,38 @@
+# Core
+torch>=2.2
+torchvision>=0.17
+numpy
+opencv-python
+Pillow
+PyYAML
+python-dotenv
+tqdm
+
+# Data
+manga109api
+
+# Detection / OCR
+# comic-text-detector: cloned separately (see README), not on PyPI
+manga-ocr
+
+# Translation
+transformers
+sentencepiece
+peft
+accelerate
+
+# Inpainting
+# LaMa (advimman/lama) + big-lama checkpoint: cloned/downloaded separately (see README)
+
+# Evaluation
+sacrebleu
+unbabel-comet
+lpips
+torchmetrics[image]
+
+# Demo
+gradio
+
+# Dev
+pytest
+nbstripout
