@@ -1,5 +1,5 @@
-# Manga109 loading. Switch root to data/manga109 once the licensed dataset arrives.
-root: data/manga109_mock
+# Manga109 loading. Use data/manga109_mock for CPU tests or without the licensed data.
+root: data/manga109
 split_ratios: [0.8, 0.1, 0.1]   # train / val / test, split by manga title
 split_seed: 0
 keepout_margin: 16              # px around text boxes excluded from synthetic crops
