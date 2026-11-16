@@ -89,9 +89,13 @@ Manga109 notes (checked against the real data):
 ## Tech stack
 
 - Python 3.10+, PyTorch
-- Training on Google Colab GPU; local machine for code, CPU tests, and small runs
+- **GPU: Northeastern Explorer HPC** (CS 7150 course allocation; both partners have access). Colab is not used. Local machine for code, CPU tests, and small runs (MPS).
+  - `scripts/hpc/`: `config.sh` (per-user values go in the gitignored `config.local.sh`), `setup_env.sh` (conda env `tip`, Jupyter kernel, downloads, `data/` and `checkpoints/` symlinks), `submit.sh` + `run_pipeline.sbatch` (job template), and `interactive.sh`.
+  - Partitions: `gpu` (1 GPU, 8 h max) for real runs, `gpu-short` (2 h, higher priority) for debug runs, `gpu-interactive` for Open OnDemand Jupyter, and `multigpu` (needs approval). Long training must checkpoint and resume within 8 h jobs.
+  - Storage: everything persistent lives in `$STORAGE_ROOT/$USER/tip` (or `~/tip`, 75 GB quota), `chmod 700`. `/scratch/$USER` is purged monthly and not backed up, so use it only for big temporary outputs.
+  - Login `login.explorer.northeastern.edu` (SSH keys only); transfers go through `xfer.discovery.neu.edu`. Claude can't reach the cluster, so the user runs the cluster commands.
 - Local environment: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`. Run tests with `.venv/bin/python -m pytest tests`.
-- `requirements.txt` is unpinned for now. Pin versions once the Colab environment works.
+- `requirements.txt` is unpinned for now. Pin versions once the Explorer environment works.
 - Key packages (verify current versions before pinning):
   - `manga-ocr`
   - LaMa (advimman/lama repo, big-lama checkpoint)
@@ -133,7 +137,7 @@ translate-in-place/
 │   │   ├── inpainting/        # baselines, LaMa fine-tuning, mask ablation
 │   │   └── translation/       # context-aware inputs, model runs, LLM comparison
 │   └── eval/                  # metrics: image metrics, residual-text score, MT metrics
-├── notebooks/                 # Colab notebooks that call into src/
+├── notebooks/                 # Open OnDemand (Explorer) notebooks that call into src/
 ├── results/                   # metric tables (CSV/JSON) and figures; small files only
 ├── demo/                      # Gradio app
 └── tests/                     # small CPU tests for data generation and metrics
@@ -145,17 +149,19 @@ The repo is **private** while we work on it and will be made **public after the 
 
 Never commit:
 - Dataset images or annotations (Manga109, OpenMantra) or generated synthetic data
-- Model weights or checkpoints (GitHub rejects files over 100 MB, and Git LFS quotas are tight). Store fine-tuned checkpoints on Google Drive or the Hugging Face Hub and provide a download script.
+- Model weights or checkpoints (GitHub rejects files over 100 MB, and Git LFS quotas are tight). Keep fine-tuned checkpoints in Explorer storage (`$TIP_HOME/checkpoints`); publish final ones to the Hugging Face Hub with a download script.
 - API keys or tokens. Keys (e.g., for the LLM translation comparison) live in a `.env` file loaded at runtime.
 
 `.gitignore` must include at least:
 ```
-/data/
-/checkpoints/
+/data
+/checkpoints
 /plans/
 /results/debug/
 /results/pipeline/
 /third_party/
+/logs/
+scripts/hpc/config.local.sh
 *.pt
 *.pth
 *.ckpt
@@ -169,7 +175,7 @@ Start the root-level folders with `/`. A bare `data/` also matches `src/data/`, 
 
 Notebooks: strip outputs before committing (use `nbstripout`) to keep diffs clean and avoid merge conflicts.
 
-Colab access to the private repo: use a fine-grained GitHub personal access token scoped to this repo only (read-only contents, expiring around the submission date), stored in Colab's Secrets panel. Never paste tokens into notebook cells.
+Explorer access to the private repo: add an SSH key created on Explorer to your GitHub account (or use a read-only deploy key for this repo). Never paste tokens into notebooks or scripts. `scripts/hpc/config.local.sh` and `logs/` are gitignored. `data` and `checkpoints` are ignored without a trailing slash, so the cluster's symlinks are ignored too.
 
 Workflow: short-lived branches with pull requests so both partners review each other's code; pull before starting work. Phases map to GitHub Milestones with one issue per task.
 
@@ -182,7 +188,7 @@ If a collaborator uses Codex, copy this file to `AGENTS.md` so both tools share 
 
 ## Conventions
 
-- Logic lives in `src/`; notebooks only call into it so results are reproducible outside Colab.
+- Logic lives in `src/`; notebooks only call into it so results are the same on the laptop, in batch jobs, and in notebooks.
 - Every experiment reads a config and writes results to `results/<experiment>/<run_name>/` with the config copied alongside.
 - Set and log random seeds for every run.
 - Keep `data/` and `checkpoints/` in `.gitignore`.
@@ -207,7 +213,7 @@ If time runs short, protect the two core experiments. Cut in this order: typeset
 - OpenMantra is small: evaluation only; report significance.
 - English is longer than Japanese: fit text to the bubble, not the original text box.
 - Errors compound across stages: report per-stage metrics.
-- Limited GPU: mixed precision, gradient accumulation, frequent checkpoints to Google Drive.
+- Limited GPU: mixed precision, gradient accumulation, frequent checkpoints so training resumes across 8 h Explorer jobs.
 - Seen in the first pipeline run (6 pages):
   - The detector's mask misses furigana and small ・・・ dots, so they survive inpainting. This is a target for the mask ablation.
   - Adjacent narrow vertical columns get overlapping English, because the 20%-expanded boxes collide.

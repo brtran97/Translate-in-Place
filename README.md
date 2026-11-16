@@ -67,16 +67,73 @@ On an M-series Mac (MPS) a page takes about 4–8 s after the models load (about
 
 Tests: `pytest tests` runs the CPU tests in about 1 s. `RUN_SLOW=1 pytest tests` adds a run with the real models.
 
+## Running on Explorer (Northeastern HPC)
+
+GPU work runs on Explorer. Batch jobs (`sbatch`) handle real runs: the `gpu` partition gives one GPU for up to 8 h. A thin Open OnDemand notebook handles quick interactive checks. Both call the same `src/` code. Each person sets this up on their own account.
+
+**0. Find your allocation** (once, on a login node: `ssh <user>@login.explorer.northeastern.edu`; SSH keys are required, see the RC "Connecting" docs):
+
+```bash
+sacctmgr show assoc user=$USER format=account,partition,qos -P   # course account and partitions
+sinfo -s                                                          # partitions you can see
+ls -d /courses/*7150* /projects/* 2>/dev/null                     # course or project storage
+module avail anaconda miniconda 2>&1 | head -20                   # conda module name
+```
+
+Put your values in `scripts/hpc/config.local.sh` (gitignored), keeping only the lines you change from `scripts/hpc/config.sh`:
+
+```bash
+ACCOUNT="<course account>"
+CONDA_MODULE="<module name from module avail>"
+STORAGE_ROOT="<course storage dir, or leave out to use $HOME>"
+```
+
+**1. Clone and set up** (once, on a login node). Add an SSH key on Explorer to your GitHub account so you can clone the private repo, then:
+
+```bash
+git clone git@github.com:brtran97/Translate-in-Place.git && cd Translate-in-Place
+bash scripts/hpc/setup_env.sh    # conda env "tip", requirements, Jupyter kernel, models, OpenMantra
+```
+
+Data, weights, and the model cache live in `$STORAGE_ROOT/$USER/tip` (or `~/tip`), set to `chmod 700`. The repo's `data/` and `checkpoints/` are symlinks into it.
+
+**2. Upload your own Manga109 copy** (from your laptop; the license forbids sharing it, so never put it in shared course space):
+
+```bash
+rsync -av --progress data/manga109/ <user>@xfer.discovery.neu.edu:<TIP_HOME>/data/manga109/
+```
+
+**3. Run jobs** (from the repo root on a login node):
+
+```bash
+bash scripts/hpc/submit.sh --short scripts/hpc/run_pipeline.sbatch --debug        # 1 page, gpu-short
+bash scripts/hpc/submit.sh scripts/hpc/run_pipeline.sbatch --run-name demo        # 6 pages, gpu
+squeue -u $USER                                                                   # job status
+tail -f logs/tip-pipeline-<jobid>.out                                             # live log
+```
+
+`scripts/hpc/run_pipeline.sbatch` is the template for experiment jobs. For an interactive GPU shell, use `bash scripts/hpc/interactive.sh`.
+
+**4. Interactive notebook:** Open OnDemand → JupyterLab → partition `gpu-interactive`, 1 GPU. Open `notebooks/01_explorer_pipeline.ipynb` with the **Python (tip)** kernel.
+
+**5. Copy results to your laptop** (run on the laptop):
+
+```bash
+rsync -av <user>@xfer.discovery.neu.edu:<repo path>/results/pipeline/demo/ results/pipeline/demo-explorer/
+```
+
+**Storage rules:** `$HOME` has a 75 GB quota. `/scratch/$USER` is large but **purged monthly and not backed up**: use it for big temporary outputs (synthetic data, training checkpoints) and copy anything you need to keep back to `$TIP_HOME`.
+
 ## Repo structure
 
 ```
 configs/       YAML configs for data generation and experiments
 src/pipeline/  detection, ocr, translate, inpaint, typeset, run_pipeline.py
 src/data/      Manga109 + OpenMantra loading, synthetic dataset generator (synth/)
-scripts/       download_models.py
+scripts/       download_models.py; hpc/ for Explorer (setup, job template, submit helper)
 src/experiments/  inpainting and translation experiments
 src/eval/      image metrics, residual-text score, MT metrics
-notebooks/     Colab notebooks that call into src/
+notebooks/     Open OnDemand notebooks that call into src/
 results/       metric tables and figures
 demo/          Gradio app
 tests/         CPU tests

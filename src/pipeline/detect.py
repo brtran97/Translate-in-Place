@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.machinery
+import logging
 import sys
 import types
 from pathlib import Path
@@ -55,9 +56,25 @@ class ComicTextDetector(TextDetector):
         from utils.textmask import REFINEMASK_INPAINT  # type: ignore  # noqa: E402
 
         self._refine_mode = REFINEMASK_INPAINT
-        # The upstream code only distinguishes 'cuda' from CPU.
-        self._model = _CTD(str(weights), input_size=input_size, device="cuda" if device == "cuda" else "cpu",
-                           conf_thresh=conf_thresh, nms_thresh=nms_thresh, act="leaky")
+
+        def build(dev: str):
+            return _CTD(str(weights), input_size=input_size, device=dev,
+                        conf_thresh=conf_thresh, nms_thresh=nms_thresh, act="leaky")
+
+        # The upstream code only distinguishes 'cuda' from CPU. Its CUDA path is old code, so
+        # run one blank page through it and fall back to CPU (with a warning) if it fails.
+        self.device = "cpu"
+        if device == "cuda":
+            try:
+                self._model = build("cuda")
+                self._model(np.full((256, 256, 3), 255, np.uint8), refine_mode=self._refine_mode)
+                self.device = "cuda"
+            except Exception as e:  # noqa: BLE001 - any failure here means "use CPU"
+                # logging, not warnings: the upstream repo silences warnings on import.
+                logging.getLogger(__name__).warning(
+                    "comic-text-detector failed on CUDA (%s: %s); falling back to CPU", type(e).__name__, e)
+        if self.device == "cpu":
+            self._model = build("cpu")
 
     def detect(self, img: np.ndarray) -> tuple[list[TextRegion], np.ndarray]:
         bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
