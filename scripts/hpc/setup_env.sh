@@ -28,7 +28,9 @@ echo "== conda env: $ENV_PREFIX (python $PYTHON_VERSION)"
 module load "$CONDA_MODULE"
 eval "$(conda shell.bash hook)"
 if [[ ! -d "$ENV_PREFIX" ]]; then
-    conda create -y -p "$ENV_PREFIX" "python=$PYTHON_VERSION"
+    # conda-forge only: avoids the Anaconda "defaults" channel terms-of-service prompt that
+    # newer conda versions show (it would hang a non-interactive setup).
+    conda create -y -p "$ENV_PREFIX" -c conda-forge --override-channels "python=$PYTHON_VERSION"
 fi
 conda activate "$ENV_PREFIX"
 pip install --upgrade pip

@@ -80,12 +80,10 @@ ls -d /courses/*7150* /projects/* 2>/dev/null                     # course or pr
 module avail anaconda miniconda 2>&1 | head -20                   # conda module name
 ```
 
-Put your values in `scripts/hpc/config.local.sh` (gitignored), keeping only the lines you change from `scripts/hpc/config.sh`:
+`scripts/hpc/config.sh` already has the shared values: account `cs7150.202710`, module `anaconda3/2024.06`, and storage in `$HOME` (private by default, 75 GB). If yours differ, put only the changed lines in `scripts/hpc/config.local.sh` (gitignored), e.g.:
 
 ```bash
-ACCOUNT="<course account>"
-CONDA_MODULE="<module name from module avail>"
-STORAGE_ROOT="<course storage dir, or leave out to use $HOME>"
+GPU_PARTITION="courses-gpu"     # if the course account is allowed on it (24 h max)
 ```
 
 **1. Clone and set up** (once, on a login node). Add an SSH key on Explorer to your GitHub account so you can clone the private repo, then:
