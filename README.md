@@ -71,6 +71,8 @@ Tests: `pytest tests` runs the CPU tests in about 1 s. `RUN_SLOW=1 pytest tests`
 
 GPU work runs on Explorer, set up to follow the CS 7150 course guide ("Running Notebooks on Explorer"). Batch jobs (`sbatch`) handle real runs; a thin Open OnDemand notebook handles quick interactive checks. Both call the same `src/` code. Each person sets this up on their own account.
 
+**Bigger GPUs:** the general `gpu` / `gpu-short` partitions (A100, H200; 8 h / 2 h max) also accept our account, but their queue was about 1.5 days on 2026-11-15. Add `--big a100` or `--big h200` to `submit.sh` for jobs that need them (e.g. LaMa fine-tuning), and check the wait first with `--test-only`.
+
 **What the course gives us:** account `cs7150.202710`, partition `courses-gpu` (P100 12 GB or V100 32 GB, 1 GPU per job, 2 jobs at a time, up to 24 h), `courses` for CPU-only work, and a private folder `/courses/CS7150.202710/students/<user>` (only you and course staff can see it). `scripts/hpc/config.sh` already has these values; put any personal overrides in `scripts/hpc/config.local.sh` (gitignored).
 
 **Rules from the guide that the scripts follow:**
@@ -101,6 +103,7 @@ rsync -av --progress data/manga109/ <user>@xfer.discovery.neu.edu:/courses/CS715
 ```bash
 bash scripts/hpc/submit.sh --short scripts/hpc/run_pipeline.sbatch --debug        # 1 page, 1 h limit
 bash scripts/hpc/submit.sh scripts/hpc/run_pipeline.sbatch --run-name demo        # 6 pages
+bash scripts/hpc/submit.sh --test-only --big a100 scripts/hpc/run_pipeline.sbatch  # estimated start on an A100, nothing runs
 squeue -u $USER                                                                   # job status
 tail -f logs/tip-pipeline-<jobid>.out                                             # live log
 seff <jobid>                                                                      # CPU/memory actually used

@@ -11,6 +11,10 @@ SHORT_PARTITION="courses-gpu"           # --debug jobs (same partition, shorter 
 INTERACTIVE_PARTITION="courses-gpu"     # srun shell
 CPU_PARTITION="courses"                 # env setup and other CPU-only work (never the login node)
 GPU_TYPE=""                             # optional gres type (empty = any GPU)
+# Big GPUs (A100 40/80 GB, H200 141 GB) on the general partitions, open to the course account.
+# 8 h max (gpu) / 2 h (gpu-short), and the queue is often a day or more. Use: submit.sh --big a100|h200
+BIG_GPU_PARTITION="gpu"
+BIG_SHORT_PARTITION="gpu-short"
 
 # --- Software. The course nodes' driver (545) supports CUDA <= 12.3, and the P100/V100 need
 # kernels for sm_60/sm_70: the cu121 torch wheels are the newest that have both.
