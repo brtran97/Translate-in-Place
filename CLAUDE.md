@@ -103,7 +103,7 @@ Manga109 notes (checked against the real data):
   - `manga-ocr`
   - LaMa (advimman/lama repo, big-lama checkpoint)
   - `transformers`, `peft` (NLLB `facebook/nllb-200-distilled-600M`, mBART-50)
-  - `sacrebleu`, `unbabel-comet`
+  - `sacrebleu`; `unbabel-comet` lives in a **separate env** (`requirements-comet.txt`): COMET 2.2.x pins transformers<5, numpy<2, torchmetrics<0.11, which conflict with the main env. COMET scoring runs as its own step on saved translations.
   - `lpips`, `torchmetrics` (SSIM, FID)
   - `opencv-python`, `Pillow`, `numpy`
   - `gradio` (demo)
