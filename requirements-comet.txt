@@ -4,7 +4,7 @@
 # COMET only scores saved translations, so it runs as its own step on the text outputs.
 #
 # Explorer:  conda create -y -p $TIP_HOME/envs/comet -c conda-forge --override-channels python=3.11
-#            $TIP_HOME/envs/comet/bin/python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu121
-#            $TIP_HOME/envs/comet/bin/python -m pip install -r requirements-comet.txt -c <(echo torch==2.5.1)
+#            $TIP_HOME/envs/comet/bin/python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cu118
+#            $TIP_HOME/envs/comet/bin/python -m pip install -r requirements-comet.txt -c <(echo torch==2.7.1)
 # Laptop:    python3.11 -m venv .venv-comet && .venv-comet/bin/pip install -r requirements-comet.txt
 unbabel-comet==2.2.7

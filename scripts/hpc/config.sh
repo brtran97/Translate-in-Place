@@ -17,13 +17,14 @@ BIG_GPU_PARTITION="gpu"
 BIG_SHORT_PARTITION="gpu-short"
 
 # --- Software. The course nodes' driver (545) supports CUDA <= 12.3, and the P100/V100 need
-# kernels for sm_60/sm_70: the cu121 torch wheels are the newest that have both.
+# kernels for sm_60/sm_70. transformers 5 needs torch>=2.6, and the cu12x builds of those
+# versions either need a newer driver or dropped sm_60/sm_70 (cu128). The cu118 builds have both.
 CONDA_MODULE="anaconda3/2024.06"
 CUDA_MODULE="cuda/12.1.1"
 PYTHON_VERSION="3.11"
-TORCH_VERSION="2.5.1"
-TORCHVISION_VERSION="0.20.1"
-TORCH_INDEX="https://download.pytorch.org/whl/cu121"
+TORCH_VERSION="2.7.1"
+TORCHVISION_VERSION="0.22.1"
+TORCH_INDEX="https://download.pytorch.org/whl/cu118"
 
 # --- Storage: your private course folder (only you and course staff can see it), not $HOME,
 # which is capped at 75 GB. Everything lives in $STORAGE_ROOT/$USER/tip.

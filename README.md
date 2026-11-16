@@ -77,7 +77,7 @@ GPU work runs on Explorer, set up to follow the CS 7150 course guide ("Running N
 
 **Rules from the guide that the scripts follow:**
 - **Never compute on a login node** (a bot reports it). `setup_env.sh` moves itself onto a `courses` node; jobs go through `sbatch`/`srun`.
-- **torch must be the cu121 build** (`torch==2.5.1`, `torchvision==0.20.1`): the node driver supports CUDA <= 12.3, and newer wheels lack P100/V100 kernels ("no kernel image is available"). `setup_env.sh` installs it and pins it while installing the rest.
+- **torch is pinned to the cu118 build** (`torch==2.7.1`, `torchvision==0.22.1`). The guide suggests cu121 (`torch 2.5.1`), but transformers 5 needs `torch>=2.6`. The node driver supports CUDA <= 12.3, and the cu128 wheels lack P100/V100 kernels ("no kernel image is available"), so cu118 is the build that fits. `setup_env.sh` installs it, pins it while installing the rest, and checks for `sm_60`/`sm_70`.
 - **Envs and caches live in your course folder**, not `$HOME` (75 GB, a full home kills OOD sessions) and not `/scratch` (purged monthly).
 - **pip runs as `<env>/bin/python -m pip`**, so nothing lands in `~/.local`.
 - **Free the GPU when done**: idle GPU jobs are cancelled after 1 h, and the pool is shared with the class.
@@ -87,7 +87,7 @@ GPU work runs on Explorer, set up to follow the CS 7150 course guide ("Running N
 ```bash
 cd /courses/CS7150.202710/students/$USER
 git clone git@github.com:brtran97/Translate-in-Place.git && cd Translate-in-Place
-bash scripts/hpc/setup_env.sh    # runs on a courses node: conda env, cu121 torch, requirements, kernel, models, OpenMantra
+bash scripts/hpc/setup_env.sh    # runs on a courses node: conda env, cu118 torch, requirements, kernel, models, OpenMantra
 ```
 
 Data, weights, env, and caches live in `/courses/CS7150.202710/students/$USER/tip` (`chmod 700`). The repo's `data/` and `checkpoints/` are symlinks into it.

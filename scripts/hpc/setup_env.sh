@@ -43,7 +43,7 @@ fi
 # then dumps gigabytes into ~/.local).
 "$PY" -m pip install --upgrade pip
 
-echo "== torch $TORCH_VERSION (cu121: kernels for the course P100/V100, runs on driver 545)"
+echo "== torch $TORCH_VERSION (cu118: kernels for P100/V100/A100/H200, runs on driver 545)"
 "$PY" -m pip install "torch==$TORCH_VERSION" "torchvision==$TORCHVISION_VERSION" --index-url "$TORCH_INDEX"
 # Keep the rest of requirements.txt from swapping in a newer torch built for newer GPUs
 # (that imports fine, then fails with "no kernel image is available").
