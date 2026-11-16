@@ -234,5 +234,9 @@ wandb/
 /plans/
 # Debug visualizations (regenerable)
 /results/debug/
+# Pipeline outputs contain dataset pages (licensed); keep out of git
+/results/pipeline/
+# External code cloned by scripts/download_models.py (e.g. comic-text-detector, GPL-3.0)
+/third_party/
 # OS / editor
 .DS_Store
