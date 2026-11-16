@@ -37,7 +37,7 @@ cp .env.example .env          # fill in API keys; never commit .env
   python -m src.data.manga109 --root data/manga109_mock --debug   # stats + annotated pages in results/debug/
   ```
 
-  `configs/data/manga109.yaml` points at the mock by default. Change `root` to `data/manga109` once the real data is in place.
+  `configs/data/manga109.yaml` points at `data/manga109`. Point `root` at the mock to work without the licensed data. Manga109 is academic-use only and may not be passed to third parties, so each collaborator downloads their own copy.
 - **OpenMantra:** TODO: download instructions, place under `data/openmantra/`
 
 ## Repo structure

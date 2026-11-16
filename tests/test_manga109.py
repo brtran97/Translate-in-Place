@@ -89,3 +89,19 @@ def test_split_books():
 def test_split_small_dataset_nonempty():
     s = split_books(["a", "b", "c"], seed=0)
     assert all(len(v) == 1 for v in s.values())
+
+
+def test_boxes_clipped_to_page():
+    from src.data.manga109 import _box_kwargs
+    d = {"@id": "1", "@xmin": -3, "@ymin": -1, "@xmax": 1655, "@ymax": 1172}
+    k = _box_kwargs(d, width=1654, height=1170)
+    assert (k["xmin"], k["ymin"], k["xmax"], k["ymax"]) == (0, 0, 1654, 1170)
+
+
+def test_pages_with_missing_images_are_skipped(tmp_path):
+    # Real Manga109 lists one more page per book in the XML than exists in images/.
+    generate(tmp_path, n_books=1, n_pages=3, seed=0, width=W, height=H)
+    (tmp_path / "images" / "MockBook00" / "002.jpg").unlink()
+    ds = Manga109(tmp_path)
+    assert [p.index for p in ds.pages("MockBook00")] == [0, 1]
+    assert [p.index for p in ds.pages("MockBook00", skip_missing_images=False)] == [0, 1, 2]

@@ -56,10 +56,12 @@ class Page:
     frames: list[Box] = field(default_factory=list)
 
 
-def _box_kwargs(d: dict) -> dict:
+def _box_kwargs(d: dict, width: int, height: int) -> dict:
     # manga109api keeps ids like "00000003" as strings; force str for consistency.
-    return dict(id=str(d["@id"]), xmin=int(d["@xmin"]), ymin=int(d["@ymin"]),
-                xmax=int(d["@xmax"]), ymax=int(d["@ymax"]))
+    # A few real annotations sit 1-3 px outside the page (e.g. ymin=-1), so clip to the page.
+    return dict(id=str(d["@id"]),
+                xmin=min(max(int(d["@xmin"]), 0), width), ymin=min(max(int(d["@ymin"]), 0), height),
+                xmax=min(max(int(d["@xmax"]), 0), width), ymax=min(max(int(d["@ymax"]), 0), height))
 
 
 class Manga109:
@@ -76,19 +78,29 @@ class Manga109:
     def books(self) -> list[str]:
         return list(self._parser.books)
 
-    def pages(self, book: str) -> list[Page]:
+    def pages(self, book: str, skip_missing_images: bool = True) -> list[Page]:
+        """Pages of one book, in order.
+
+        In the real release, each book's XML lists one more page than its images/ folder
+        holds (17 pages in total). With `skip_missing_images` (default) those are dropped.
+        """
         ann = self._parser.get_annotation(book=book)
         pages = []
         for p in ann["page"]:
             index = int(p["@index"])
+            image_path = self._parser.img_path(book=book, index=index)
+            if skip_missing_images and not Path(image_path).exists():
+                continue
+            w, h = int(p["@width"]), int(p["@height"])
             pages.append(Page(
                 book=book,
                 index=index,
-                width=int(p["@width"]),
-                height=int(p["@height"]),
-                image_path=self._parser.img_path(book=book, index=index),
-                text_boxes=[TextBox(**_box_kwargs(t), text=t.get("#text", "")) for t in p.get("text", [])],
-                frames=[Box(**_box_kwargs(f)) for f in p.get("frame", [])],
+                width=w,
+                height=h,
+                image_path=image_path,
+                text_boxes=[TextBox(**_box_kwargs(t, w, h), text=t.get("#text", ""))
+                            for t in p.get("text", [])],
+                frames=[Box(**_box_kwargs(f, w, h)) for f in p.get("frame", [])],
             ))
         return pages
 
