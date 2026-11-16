@@ -13,6 +13,7 @@ set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-.}"
 source scripts/hpc/config.sh
 activate_env
+export PYTHONUNBUFFERED=1   # print progress to the log as it happens (tail -f works)
 
 echo "job $SLURM_JOB_ID on $(hostname) | partition $SLURM_JOB_PARTITION | $(date)"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
