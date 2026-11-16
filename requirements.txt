@@ -12,7 +12,17 @@ tqdm
 manga109api
 
 # Detection / OCR
-# comic-text-detector: cloned separately (see README), not on PyPI
+# comic-text-detector: cloned by scripts/download_models.py, not on PyPI.
+# Its import chain needs these, even though inference only uses shapely/pyclipper:
+shapely
+pyclipper
+packaging
+wandb
+onnx
+onnxruntime
+onnxsim
+torchsummary
+matplotlib
 manga-ocr
 
 # Translation
@@ -22,7 +32,7 @@ peft
 accelerate
 
 # Inpainting
-# LaMa (advimman/lama) + big-lama checkpoint: cloned/downloaded separately (see README)
+# big-lama TorchScript checkpoint: downloaded by scripts/download_models.py
 
 # Evaluation
 sacrebleu

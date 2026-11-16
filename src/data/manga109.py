@@ -117,6 +117,30 @@ class Manga109:
         return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
 
+def load_coo_polygons(root: str | Path, book: str) -> dict[int, list[np.ndarray]]:
+    """Onomatopoeia outlines from the COO annotations (annotations_COO/<book>.xml).
+
+    Returns {page index: [polygon as int32 array of shape (N, 2)], ...}. Empty if the
+    book has no COO file. Sound effects are not in the regular `text` annotations.
+    """
+    import xml.etree.ElementTree as ET
+    path = Path(root) / "annotations_COO" / f"{book}.xml"
+    if not path.exists():
+        return {}
+    out: dict[int, list[np.ndarray]] = {}
+    for page in ET.parse(path).getroot().iter("page"):
+        polys = []
+        for el in page.iter("onomatopoeia"):
+            pts, i = [], 0
+            while f"x{i}" in el.attrib:
+                pts.append((int(el.attrib[f"x{i}"]), int(el.attrib[f"y{i}"])))
+                i += 1
+            if len(pts) >= 3:
+                polys.append(np.array(pts, dtype=np.int32))
+        out[int(page.attrib["index"])] = polys
+    return out
+
+
 def keepout_mask(page: Page, margin: int = 16) -> np.ndarray:
     """uint8 (H, W) mask, 255 inside every text box expanded by `margin` px, clipped to the page.
 

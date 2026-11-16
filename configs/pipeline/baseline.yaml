@@ -1,0 +1,52 @@
+# Minimal end-to-end pipeline with pretrained models (Task #3).
+seed: 0                 # page selection
+device: auto            # auto -> cuda, mps, cpu
+
+detector:
+  name: comic-text-detector
+  repo_dir: third_party/comic-text-detector
+  weights: checkpoints/comictextdetector.pt
+  input_size: 1024
+  conf_thresh: 0.4
+
+ocr:
+  name: manga-ocr
+  model: kha-white/manga-ocr-base
+
+translator:
+  name: nllb            # sentence-level (k = 0); context comes with Experiment 2
+  model: facebook/nllb-200-distilled-600M
+  src_lang: jpn_Jpan
+  tgt_lang: eng_Latn
+  num_beams: 4
+  max_new_tokens: 128
+  batch_size: 8
+  no_repeat_ngram_size: 3   # stops loops like "no, no, no, ..."
+  max_len_ratio: 3.0        # output capped at 3x input tokens + 10
+
+mask:
+  mode: pixel           # pixel | box  (Experiment 1 ablation)
+  dilate: 5             # px
+  exclude_sfx: true     # leave annotated sound effects alone
+
+inpainter:
+  name: lama            # lama | telea
+  weights: checkpoints/big-lama.pt
+
+typeset:
+  font: data/fonts/ComicNeue-Bold.ttf   # OFL; fetched by scripts/download_models.py
+  box_expand: 0.2       # English is longer: grow the text box by 20%
+  min_size: 10
+  max_size: 48
+
+inputs:                 # small demo run: a few pages per dataset
+  openmantra:
+    root: data/openmantra
+    n_pages: 3
+    min_bubbles: 3
+  manga109:
+    root: data/manga109
+    split: test         # held-out titles only
+    split_seed: 0
+    n_pages: 3
+    min_text_boxes: 3
