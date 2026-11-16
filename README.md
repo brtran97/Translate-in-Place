@@ -88,6 +88,9 @@ GPU work runs on Explorer, set up to follow the CS 7150 course guide ("Running N
 cd /courses/CS7150.202710/students/$USER
 git clone git@github.com:brtran97/Translate-in-Place.git && cd Translate-in-Place
 bash scripts/hpc/setup_env.sh    # runs on a courses node: conda env, cu118 torch, requirements, kernel, models, OpenMantra
+TIP=/courses/CS7150.202710/students/$USER/tip
+$TIP/envs/tip/bin/nbstripout --install                         # strip notebook outputs on commit, so pulls aren't blocked
+ln -s "$PWD" ~/Translate-in-Place                               # OnDemand's file browser starts in ~
 ```
 
 Data, weights, env, and caches live in `/courses/CS7150.202710/students/$USER/tip` (`chmod 700`). The repo's `data/` and `checkpoints/` are symlinks into it.
@@ -111,7 +114,7 @@ seff <jobid>                                                                    
 
 `scripts/hpc/run_pipeline.sbatch` is the template for experiment jobs. For an interactive GPU shell, use `bash scripts/hpc/interactive.sh`.
 
-**4. Interactive notebook:** OnDemand → My Interactive Sessions → **JupyterLab (Python)** under Courses. Tick "Local Anaconda install", path `/courses/CS7150.202710/shared/env/cs7150/bin` (the shared course env runs JupyterLab), working directory `/courses/CS7150.202710/students/<user>`, partition `courses-gpu`, CUDA module `cuda/12.1.1`, 1–2 h, 4 CPUs, 16 GB. Open `notebooks/01_explorer_pipeline.ipynb` and pick the **Python (tip)** kernel (our env, registered by `setup_env.sh`). Delete the session when done.
+**4. Interactive notebook:** OnDemand → My Interactive Sessions → **JupyterLab (Python)** under Courses. Tick "Local Anaconda install", path `/courses/CS7150.202710/shared/env/cs7150/bin` (the shared course env runs JupyterLab), working directory `/courses/CS7150.202710/students/<user>`, partition `courses-gpu`, CUDA module `cuda/12.1.1`, 1–2 h, 4 CPUs, 16 GB. In the file browser, open `Translate-in-Place/notebooks/01_explorer_pipeline.ipynb` (through the `~/Translate-in-Place` link from step 1) and pick the **Python (tip)** kernel (our env, registered by `setup_env.sh`). Delete the session when done.
 
 **5. Copy results to your laptop** (run on the laptop):
 
