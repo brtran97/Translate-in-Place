@@ -67,16 +67,73 @@ On an M-series Mac (MPS) a page takes about 4–8 s after the models load (about
 
 Tests: `pytest tests` runs the CPU tests in about 1 s. `RUN_SLOW=1 pytest tests` adds a run with the real models.
 
+## Running on Explorer (Northeastern HPC)
+
+GPU work runs on Explorer, set up to follow the CS 7150 course guide ("Running Notebooks on Explorer"). Batch jobs (`sbatch`) handle real runs; a thin Open OnDemand notebook handles quick interactive checks. Both call the same `src/` code. Each person sets this up on their own account.
+
+**Bigger GPUs:** the general `gpu` / `gpu-short` partitions (A100, H200; 8 h / 2 h max) also accept our account, but their queue was about 1.5 days on 2026-11-15. Add `--big a100` or `--big h200` to `submit.sh` for jobs that need them (e.g. LaMa fine-tuning), and check the wait first with `--test-only`.
+
+**What the course gives us:** account `cs7150.202710`, partition `courses-gpu` (P100 12 GB or V100 32 GB, 1 GPU per job, 2 jobs at a time, up to 24 h), `courses` for CPU-only work, and a private folder `/courses/CS7150.202710/students/<user>` (only you and course staff can see it). `scripts/hpc/config.sh` already has these values; put any personal overrides in `scripts/hpc/config.local.sh` (gitignored).
+
+**Rules from the guide that the scripts follow:**
+- **Never compute on a login node** (a bot reports it). `setup_env.sh` moves itself onto a `courses` node; jobs go through `sbatch`/`srun`.
+- **torch is pinned to the cu118 build** (`torch==2.7.1`, `torchvision==0.22.1`). The guide suggests cu121 (`torch 2.5.1`), but transformers 5 needs `torch>=2.6`. The node driver supports CUDA <= 12.3, and the cu128 wheels lack P100/V100 kernels ("no kernel image is available"), so cu118 is the build that fits. `setup_env.sh` installs it, pins it while installing the rest, and checks for `sm_60`/`sm_70`.
+- **Envs and caches live in your course folder**, not `$HOME` (75 GB, a full home kills OOD sessions) and not `/scratch` (purged monthly).
+- **pip runs as `<env>/bin/python -m pip`**, so nothing lands in `~/.local`.
+- **Free the GPU when done**: idle GPU jobs are cancelled after 1 h, and the pool is shared with the class.
+
+**1. Clone and set up** (once). Log in (`ssh <user>@login.explorer.northeastern.edu`, SSH keys required), add an SSH key made on Explorer to your GitHub account, then:
+
+```bash
+cd /courses/CS7150.202710/students/$USER
+git clone git@github.com:brtran97/Translate-in-Place.git && cd Translate-in-Place
+bash scripts/hpc/setup_env.sh    # runs on a courses node: conda env, cu118 torch, requirements, kernel, models, OpenMantra
+TIP=/courses/CS7150.202710/students/$USER/tip
+$TIP/envs/tip/bin/nbstripout --install                         # strip notebook outputs on commit, so pulls aren't blocked
+ln -s "$PWD" ~/Translate-in-Place                               # OnDemand's file browser starts in ~
+```
+
+Data, weights, env, and caches live in `/courses/CS7150.202710/students/$USER/tip` (`chmod 700`). The repo's `data/` and `checkpoints/` are symlinks into it.
+
+**2. Upload your own Manga109 copy** (from your laptop; the license forbids sharing it, so never put it in shared course space):
+
+```bash
+rsync -av --progress data/manga109/ <user>@xfer.discovery.neu.edu:/courses/CS7150.202710/students/<user>/tip/data/manga109/
+```
+
+**3. Run jobs** (from the repo root on a login node; submitting is fine there):
+
+```bash
+bash scripts/hpc/submit.sh --short scripts/hpc/run_pipeline.sbatch --debug        # 1 page, 1 h limit
+bash scripts/hpc/submit.sh scripts/hpc/run_pipeline.sbatch --run-name demo        # 6 pages
+bash scripts/hpc/submit.sh --test-only --big a100 scripts/hpc/run_pipeline.sbatch  # estimated start on an A100, nothing runs
+squeue -u $USER                                                                   # job status
+tail -f logs/tip-pipeline-<jobid>.out                                             # live log
+seff <jobid>                                                                      # CPU/memory actually used
+```
+
+`scripts/hpc/run_pipeline.sbatch` is the template for experiment jobs. For an interactive GPU shell, use `bash scripts/hpc/interactive.sh`.
+
+**4. Interactive notebook:** OnDemand → My Interactive Sessions → **JupyterLab (Python)** under Courses. Tick "Local Anaconda install", path `/courses/CS7150.202710/shared/env/cs7150/bin` (the shared course env runs JupyterLab), working directory `/courses/CS7150.202710/students/<user>`, partition `courses-gpu`, CUDA module `cuda/12.1.1`, 1–2 h, 4 CPUs, 16 GB. In the file browser, open `Translate-in-Place/notebooks/01_explorer_pipeline.ipynb` (through the `~/Translate-in-Place` link from step 1) and pick the **Python (tip)** kernel (our env, registered by `setup_env.sh`). Delete the session when done.
+
+**5. Copy results to your laptop** (run on the laptop):
+
+```bash
+rsync -av <user>@xfer.discovery.neu.edu:/courses/CS7150.202710/students/<user>/Translate-in-Place/results/pipeline/demo/ results/pipeline/demo-explorer/
+```
+
+**Storage rules:** `/scratch/$USER` is large but **purged monthly and not backed up**: use it only for big temporary outputs (synthetic data, training checkpoints) and copy anything you need to keep back to your course folder.
+
 ## Repo structure
 
 ```
 configs/       YAML configs for data generation and experiments
 src/pipeline/  detection, ocr, translate, inpaint, typeset, run_pipeline.py
 src/data/      Manga109 + OpenMantra loading, synthetic dataset generator (synth/)
-scripts/       download_models.py
+scripts/       download_models.py; hpc/ for Explorer (setup, job template, submit helper)
 src/experiments/  inpainting and translation experiments
 src/eval/      image metrics, residual-text score, MT metrics
-notebooks/     Colab notebooks that call into src/
+notebooks/     Open OnDemand notebooks that call into src/
 results/       metric tables and figures
 demo/          Gradio app
 tests/         CPU tests

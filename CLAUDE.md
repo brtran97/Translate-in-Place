@@ -89,14 +89,21 @@ Manga109 notes (checked against the real data):
 ## Tech stack
 
 - Python 3.10+, PyTorch
-- Training on Google Colab GPU; local machine for code, CPU tests, and small runs
+- **GPU: Northeastern Explorer HPC** (CS 7150 course allocation; both partners have access). Colab is not used. Local machine for code, CPU tests, and small runs (MPS).
+  - `scripts/hpc/`: `config.sh` (per-user values go in the gitignored `config.local.sh`), `setup_env.sh` (conda env `tip`, Jupyter kernel, downloads, `data/` and `checkpoints/` symlinks), `submit.sh` + `run_pipeline.sbatch` (job template), and `interactive.sh`.
+  - Follows the CS 7150 course guide. Account `cs7150.202710`; partition `courses-gpu` (P100 12 GB / V100 32 GB, 1 GPU per job, 2 jobs at a time, 24 h max), `courses` for CPU work. Long training must checkpoint and resume within 24 h jobs. P100 has no fast bf16, so use fp16 mixed precision.
+  - Bigger GPUs: the general `gpu` (8 h) / `gpu-short` (2 h) partitions accept our account (`AllowAccounts=ALL`, no per-user QoS caps) and have A100 and H200, but the queue was about 1.5 days on 2026-11-15. `submit.sh --big a100|h200` targets them; keep routine runs on `courses-gpu`.
+  - torch is pinned to `2.7.1` / torchvision `0.22.1` from the **cu118** index on Explorer (node driver 545 = CUDA <= 12.3; transformers 5 needs torch>=2.6; cu128 wheels lack sm_60/sm_70). The course guide's cu121/2.5.1 is too old for transformers 5. `setup_env.sh` enforces it with a pip constraints file.
+  - Never compute on login nodes; `setup_env.sh` re-runs itself via `srun` on `courses`. Call the env's python directly (`$PY`), not via `conda activate`.
+  - Storage: everything persistent lives in `/courses/CS7150.202710/students/$USER/tip` (private to you and staff), `chmod 700`, including the env and pip/conda/HF caches. `$HOME` (75 GB) stays nearly empty. `/scratch/$USER` is purged monthly and not backed up, so use it only for big temporary outputs.
+  - Login `login.explorer.northeastern.edu` (SSH keys only); transfers go through `xfer.discovery.neu.edu`. Claude can't reach the cluster, so the user runs the cluster commands.
 - Local environment: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`. Run tests with `.venv/bin/python -m pytest tests`.
-- `requirements.txt` is unpinned for now. Pin versions once the Colab environment works.
+- `requirements.txt` is unpinned for now. Pin versions once the Explorer environment works.
 - Key packages (verify current versions before pinning):
   - `manga-ocr`
   - LaMa (advimman/lama repo, big-lama checkpoint)
   - `transformers`, `peft` (NLLB `facebook/nllb-200-distilled-600M`, mBART-50)
-  - `sacrebleu`, `unbabel-comet`
+  - `sacrebleu`; `unbabel-comet` lives in a **separate env** (`requirements-comet.txt`): COMET 2.2.x pins transformers<5, numpy<2, torchmetrics<0.11, which conflict with the main env. COMET scoring runs as its own step on saved translations.
   - `lpips`, `torchmetrics` (SSIM, FID)
   - `opencv-python`, `Pillow`, `numpy`
   - `gradio` (demo)
@@ -133,7 +140,7 @@ translate-in-place/
 │   │   ├── inpainting/        # baselines, LaMa fine-tuning, mask ablation
 │   │   └── translation/       # context-aware inputs, model runs, LLM comparison
 │   └── eval/                  # metrics: image metrics, residual-text score, MT metrics
-├── notebooks/                 # Colab notebooks that call into src/
+├── notebooks/                 # Open OnDemand (Explorer) notebooks that call into src/
 ├── results/                   # metric tables (CSV/JSON) and figures; small files only
 ├── demo/                      # Gradio app
 └── tests/                     # small CPU tests for data generation and metrics
@@ -145,17 +152,19 @@ The repo is **private** while we work on it and will be made **public after the 
 
 Never commit:
 - Dataset images or annotations (Manga109, OpenMantra) or generated synthetic data
-- Model weights or checkpoints (GitHub rejects files over 100 MB, and Git LFS quotas are tight). Store fine-tuned checkpoints on Google Drive or the Hugging Face Hub and provide a download script.
+- Model weights or checkpoints (GitHub rejects files over 100 MB, and Git LFS quotas are tight). Keep fine-tuned checkpoints in Explorer storage (`$TIP_HOME/checkpoints`); publish final ones to the Hugging Face Hub with a download script.
 - API keys or tokens. Keys (e.g., for the LLM translation comparison) live in a `.env` file loaded at runtime.
 
 `.gitignore` must include at least:
 ```
-/data/
-/checkpoints/
+/data
+/checkpoints
 /plans/
 /results/debug/
 /results/pipeline/
 /third_party/
+/logs/
+scripts/hpc/config.local.sh
 *.pt
 *.pth
 *.ckpt
@@ -169,7 +178,7 @@ Start the root-level folders with `/`. A bare `data/` also matches `src/data/`, 
 
 Notebooks: strip outputs before committing (use `nbstripout`) to keep diffs clean and avoid merge conflicts.
 
-Colab access to the private repo: use a fine-grained GitHub personal access token scoped to this repo only (read-only contents, expiring around the submission date), stored in Colab's Secrets panel. Never paste tokens into notebook cells.
+Explorer access to the private repo: add an SSH key created on Explorer to your GitHub account (or use a read-only deploy key for this repo). Never paste tokens into notebooks or scripts. `scripts/hpc/config.local.sh` and `logs/` are gitignored. `data` and `checkpoints` are ignored without a trailing slash, so the cluster's symlinks are ignored too.
 
 Workflow: short-lived branches with pull requests so both partners review each other's code; pull before starting work. Phases map to GitHub Milestones with one issue per task.
 
@@ -182,9 +191,11 @@ If a collaborator uses Codex, copy this file to `AGENTS.md` so both tools share 
 
 ## Conventions
 
-- Logic lives in `src/`; notebooks only call into it so results are reproducible outside Colab.
+- Logic lives in `src/`; notebooks only call into it so results are the same on the laptop, in batch jobs, and in notebooks.
 - Every experiment reads a config and writes results to `results/<experiment>/<run_name>/` with the config copied alongside.
 - Set and log random seeds for every run.
+- Run every condition of an experiment on the same hardware and log the device (and GPU type). The Mac (MPS/CPU) and Explorer (CUDA) runs of the demo differ slightly: boxes shift 1–3 px, which changes OCR on hard regions.
+- When timing LaMa (TorchScript), do a few warm-up runs per input size first: the first runs on each new page size are 5–8 s slower while TorchScript optimizes for that size.
 - Keep `data/` and `checkpoints/` in `.gitignore`.
 - Each script should have a `--help` and a small `--debug` mode that runs on a few samples on CPU.
 - Write results as CSV/JSON so tables and plots can be regenerated for the report.
@@ -207,7 +218,7 @@ If time runs short, protect the two core experiments. Cut in this order: typeset
 - OpenMantra is small: evaluation only; report significance.
 - English is longer than Japanese: fit text to the bubble, not the original text box.
 - Errors compound across stages: report per-stage metrics.
-- Limited GPU: mixed precision, gradient accumulation, frequent checkpoints to Google Drive.
+- Limited GPU: mixed precision, gradient accumulation, frequent checkpoints so training resumes across 8 h Explorer jobs.
 - Seen in the first pipeline run (6 pages):
   - The detector's mask misses furigana and small ・・・ dots, so they survive inpainting. This is a target for the mask ablation.
   - Adjacent narrow vertical columns get overlapping English, because the 20%-expanded boxes collide.

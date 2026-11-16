@@ -221,9 +221,9 @@ __marimo__/
 
 # ===== Translate-in-Place project =====
 # Datasets and generated data (Manga109/OpenMantra licenses forbid redistribution)
-/data/
+/data
 # Model weights
-/checkpoints/
+/checkpoints
 *.pt
 *.pth
 *.ckpt
@@ -240,3 +240,6 @@ wandb/
 /third_party/
 # OS / editor
 .DS_Store
+# Explorer: Slurm job logs and per-user cluster settings
+/logs/
+scripts/hpc/config.local.sh
