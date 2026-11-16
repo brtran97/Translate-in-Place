@@ -6,7 +6,7 @@
 #SBATCH --job-name=tip-pipeline
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=32G
+#SBATCH --mem=16G
 #SBATCH --time=02:00:00
 #SBATCH --output=logs/%x-%j.out
 set -euo pipefail
@@ -16,7 +16,7 @@ activate_env
 
 echo "job $SLURM_JOB_ID on $(hostname) | partition $SLURM_JOB_PARTITION | $(date)"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
-python -c "import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available())"
+"$PY" -c "import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available())"
 
-python -m src.pipeline.run_pipeline --device cuda "$@"
+"$PY" -m src.pipeline.run_pipeline --device cuda "$@"
 echo "finished $(date)"

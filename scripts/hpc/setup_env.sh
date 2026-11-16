@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
-# One-time setup on Explorer. Run on a login node from the repo root:
+# One-time setup on Explorer. From the repo root:
 #     bash scripts/hpc/setup_env.sh
-# Safe to re-run: existing env, symlinks, and downloads are kept.
+# Started on a login node, it re-runs itself on a CPU compute node ("courses" partition):
+# the cluster forbids heavy work on login nodes. Safe to re-run: existing env, symlinks,
+# and downloads are kept.
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 cd "$REPO_DIR"
 
+if on_login_node; then
+    echo "== login node detected: running setup on a $CPU_PARTITION compute node (waits for a slot)"
+    exec srun --partition="$CPU_PARTITION" --account="$ACCOUNT" --cpus-per-task=4 --mem=16G \
+        --time=02:00:00 --pty bash "$REPO_DIR/scripts/hpc/setup_env.sh"
+fi
+
 echo "== storage: $TIP_HOME"
-mkdir -p "$DATA_DIR" "$CKPT_DIR" "$HF_HOME" "$SCRATCH_DIR" "$(dirname "$ENV_PREFIX")"
+mkdir -p "$DATA_DIR" "$CKPT_DIR" "$HF_HOME" "$PIP_CACHE_DIR" "$CONDA_PKGS_DIRS" "$TORCH_HOME" \
+    "$SCRATCH_DIR" "$(dirname "$ENV_PREFIX")"
 chmod 700 "$TIP_HOME"   # Manga109 license: no access for other users
 
 echo "== symlinks: data/ and checkpoints/ -> $TIP_HOME"
@@ -26,27 +35,37 @@ done
 
 echo "== conda env: $ENV_PREFIX (python $PYTHON_VERSION)"
 module load "$CONDA_MODULE"
-eval "$(conda shell.bash hook)"
-if [[ ! -d "$ENV_PREFIX" ]]; then
-    # conda-forge only: avoids the Anaconda "defaults" channel terms-of-service prompt that
-    # newer conda versions show (it would hang a non-interactive setup).
+if [[ ! -x "$PY" ]]; then
+    # conda-forge only: avoids the Anaconda "defaults" channel terms-of-service prompt.
     conda create -y -p "$ENV_PREFIX" -c conda-forge --override-channels "python=$PYTHON_VERSION"
 fi
-conda activate "$ENV_PREFIX"
-pip install --upgrade pip
-pip install -r requirements.txt ipykernel   # Linux torch wheels from PyPI include CUDA
+# Always the env's own python -m pip (course guide: "activate" can silently fail and pip
+# then dumps gigabytes into ~/.local).
+"$PY" -m pip install --upgrade pip
+
+echo "== torch $TORCH_VERSION (cu121: kernels for the course P100/V100, runs on driver 545)"
+"$PY" -m pip install "torch==$TORCH_VERSION" "torchvision==$TORCHVISION_VERSION" --index-url "$TORCH_INDEX"
+# Keep the rest of requirements.txt from swapping in a newer torch built for newer GPUs
+# (that imports fine, then fails with "no kernel image is available").
+constraints="$TIP_HOME/cache/torch-constraints.txt"
+printf 'torch==%s\ntorchvision==%s\n' "$TORCH_VERSION" "$TORCHVISION_VERSION" > "$constraints"
+"$PY" -m pip install -r requirements.txt -c "$constraints" ipykernel
 
 echo "== Jupyter kernel 'tip' (for Open OnDemand)"
-python -m ipykernel install --user --name tip --display-name "Python (tip)"
+"$PY" -m ipykernel install --user --name tip --display-name "Python (tip)"
 
 echo "== models, font, OpenMantra"
-python scripts/download_models.py --datasets
+"$PY" scripts/download_models.py --datasets
 
 echo "== check"
-python - <<'PY'
+"$PY" - <<'PY'
 import os, torch
 print("torch", torch.__version__, "| CUDA build", torch.version.cuda,
-      "| GPU visible:", torch.cuda.is_available(), "(False is expected on a login node)")
+      "| GPU visible:", torch.cuda.is_available(), "(False is expected on a CPU node)")
+arches = torch.cuda.get_arch_list()
+print("compiled for:", " ".join(arches))
+for need in ("sm_60", "sm_70"):
+    print(("ok      " if need in arches else "MISSING ") + need + " kernels (P100 = sm_60, V100 = sm_70)")
 for p in ["data/openmantra/annotation.json", "data/fonts/ComicNeue-Bold.ttf",
           "checkpoints/comictextdetector.pt", "checkpoints/big-lama.pt",
           "third_party/comic-text-detector/inference.py", "data/manga109/books.txt"]:

@@ -69,58 +69,54 @@ Tests: `pytest tests` runs the CPU tests in about 1 s. `RUN_SLOW=1 pytest tests`
 
 ## Running on Explorer (Northeastern HPC)
 
-GPU work runs on Explorer. Batch jobs (`sbatch`) handle real runs: the `gpu` partition gives one GPU for up to 8 h. A thin Open OnDemand notebook handles quick interactive checks. Both call the same `src/` code. Each person sets this up on their own account.
+GPU work runs on Explorer, set up to follow the CS 7150 course guide ("Running Notebooks on Explorer"). Batch jobs (`sbatch`) handle real runs; a thin Open OnDemand notebook handles quick interactive checks. Both call the same `src/` code. Each person sets this up on their own account.
 
-**0. Find your allocation** (once, on a login node: `ssh <user>@login.explorer.northeastern.edu`; SSH keys are required, see the RC "Connecting" docs):
+**What the course gives us:** account `cs7150.202710`, partition `courses-gpu` (P100 12 GB or V100 32 GB, 1 GPU per job, 2 jobs at a time, up to 24 h), `courses` for CPU-only work, and a private folder `/courses/CS7150.202710/students/<user>` (only you and course staff can see it). `scripts/hpc/config.sh` already has these values; put any personal overrides in `scripts/hpc/config.local.sh` (gitignored).
 
-```bash
-sacctmgr show assoc user=$USER format=account,partition,qos -P   # course account and partitions
-sinfo -s                                                          # partitions you can see
-ls -d /courses/*7150* /projects/* 2>/dev/null                     # course or project storage
-module avail anaconda miniconda 2>&1 | head -20                   # conda module name
-```
+**Rules from the guide that the scripts follow:**
+- **Never compute on a login node** (a bot reports it). `setup_env.sh` moves itself onto a `courses` node; jobs go through `sbatch`/`srun`.
+- **torch must be the cu121 build** (`torch==2.5.1`, `torchvision==0.20.1`): the node driver supports CUDA <= 12.3, and newer wheels lack P100/V100 kernels ("no kernel image is available"). `setup_env.sh` installs it and pins it while installing the rest.
+- **Envs and caches live in your course folder**, not `$HOME` (75 GB, a full home kills OOD sessions) and not `/scratch` (purged monthly).
+- **pip runs as `<env>/bin/python -m pip`**, so nothing lands in `~/.local`.
+- **Free the GPU when done**: idle GPU jobs are cancelled after 1 h, and the pool is shared with the class.
 
-`scripts/hpc/config.sh` already has the shared values: account `cs7150.202710`, module `anaconda3/2024.06`, and storage in `$HOME` (private by default, 75 GB). If yours differ, put only the changed lines in `scripts/hpc/config.local.sh` (gitignored), e.g.:
-
-```bash
-GPU_PARTITION="courses-gpu"     # if the course account is allowed on it (24 h max)
-```
-
-**1. Clone and set up** (once, on a login node). Add an SSH key on Explorer to your GitHub account so you can clone the private repo, then:
+**1. Clone and set up** (once). Log in (`ssh <user>@login.explorer.northeastern.edu`, SSH keys required), add an SSH key made on Explorer to your GitHub account, then:
 
 ```bash
+cd /courses/CS7150.202710/students/$USER
 git clone git@github.com:brtran97/Translate-in-Place.git && cd Translate-in-Place
-bash scripts/hpc/setup_env.sh    # conda env "tip", requirements, Jupyter kernel, models, OpenMantra
+bash scripts/hpc/setup_env.sh    # runs on a courses node: conda env, cu121 torch, requirements, kernel, models, OpenMantra
 ```
 
-Data, weights, and the model cache live in `$STORAGE_ROOT/$USER/tip` (or `~/tip`), set to `chmod 700`. The repo's `data/` and `checkpoints/` are symlinks into it.
+Data, weights, env, and caches live in `/courses/CS7150.202710/students/$USER/tip` (`chmod 700`). The repo's `data/` and `checkpoints/` are symlinks into it.
 
 **2. Upload your own Manga109 copy** (from your laptop; the license forbids sharing it, so never put it in shared course space):
 
 ```bash
-rsync -av --progress data/manga109/ <user>@xfer.discovery.neu.edu:<TIP_HOME>/data/manga109/
+rsync -av --progress data/manga109/ <user>@xfer.discovery.neu.edu:/courses/CS7150.202710/students/<user>/tip/data/manga109/
 ```
 
-**3. Run jobs** (from the repo root on a login node):
+**3. Run jobs** (from the repo root on a login node; submitting is fine there):
 
 ```bash
-bash scripts/hpc/submit.sh --short scripts/hpc/run_pipeline.sbatch --debug        # 1 page, gpu-short
-bash scripts/hpc/submit.sh scripts/hpc/run_pipeline.sbatch --run-name demo        # 6 pages, gpu
+bash scripts/hpc/submit.sh --short scripts/hpc/run_pipeline.sbatch --debug        # 1 page, 1 h limit
+bash scripts/hpc/submit.sh scripts/hpc/run_pipeline.sbatch --run-name demo        # 6 pages
 squeue -u $USER                                                                   # job status
 tail -f logs/tip-pipeline-<jobid>.out                                             # live log
+seff <jobid>                                                                      # CPU/memory actually used
 ```
 
 `scripts/hpc/run_pipeline.sbatch` is the template for experiment jobs. For an interactive GPU shell, use `bash scripts/hpc/interactive.sh`.
 
-**4. Interactive notebook:** Open OnDemand → JupyterLab → partition `gpu-interactive`, 1 GPU. Open `notebooks/01_explorer_pipeline.ipynb` with the **Python (tip)** kernel.
+**4. Interactive notebook:** OnDemand → My Interactive Sessions → **JupyterLab (Python)** under Courses. Tick "Local Anaconda install", path `/courses/CS7150.202710/shared/env/cs7150/bin` (the shared course env runs JupyterLab), working directory `/courses/CS7150.202710/students/<user>`, partition `courses-gpu`, CUDA module `cuda/12.1.1`, 1–2 h, 4 CPUs, 16 GB. Open `notebooks/01_explorer_pipeline.ipynb` and pick the **Python (tip)** kernel (our env, registered by `setup_env.sh`). Delete the session when done.
 
 **5. Copy results to your laptop** (run on the laptop):
 
 ```bash
-rsync -av <user>@xfer.discovery.neu.edu:<repo path>/results/pipeline/demo/ results/pipeline/demo-explorer/
+rsync -av <user>@xfer.discovery.neu.edu:/courses/CS7150.202710/students/<user>/Translate-in-Place/results/pipeline/demo/ results/pipeline/demo-explorer/
 ```
 
-**Storage rules:** `$HOME` has a 75 GB quota. `/scratch/$USER` is large but **purged monthly and not backed up**: use it for big temporary outputs (synthetic data, training checkpoints) and copy anything you need to keep back to `$TIP_HOME`.
+**Storage rules:** `/scratch/$USER` is large but **purged monthly and not backed up**: use it only for big temporary outputs (synthetic data, training checkpoints) and copy anything you need to keep back to your course folder.
 
 ## Repo structure
 

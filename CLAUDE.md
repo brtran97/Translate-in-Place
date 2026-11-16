@@ -91,8 +91,10 @@ Manga109 notes (checked against the real data):
 - Python 3.10+, PyTorch
 - **GPU: Northeastern Explorer HPC** (CS 7150 course allocation; both partners have access). Colab is not used. Local machine for code, CPU tests, and small runs (MPS).
   - `scripts/hpc/`: `config.sh` (per-user values go in the gitignored `config.local.sh`), `setup_env.sh` (conda env `tip`, Jupyter kernel, downloads, `data/` and `checkpoints/` symlinks), `submit.sh` + `run_pipeline.sbatch` (job template), and `interactive.sh`.
-  - Partitions: `gpu` (1 GPU, 8 h max) for real runs, `gpu-short` (2 h, higher priority) for debug runs, `gpu-interactive` for Open OnDemand Jupyter, and `multigpu` (needs approval). Long training must checkpoint and resume within 8 h jobs.
-  - Storage: everything persistent lives in `$STORAGE_ROOT/$USER/tip` (or `~/tip`, 75 GB quota), `chmod 700`. `/scratch/$USER` is purged monthly and not backed up, so use it only for big temporary outputs.
+  - Follows the CS 7150 course guide. Account `cs7150.202710`; partition `courses-gpu` (P100 12 GB / V100 32 GB, 1 GPU per job, 2 jobs at a time, 24 h max), `courses` for CPU work. Long training must checkpoint and resume within 24 h jobs. P100 has no fast bf16, so use fp16 mixed precision.
+  - torch is pinned to `2.5.1` / torchvision `0.20.1` from the **cu121** index on Explorer (node driver 545 = CUDA <= 12.3; newer wheels lack sm_60/sm_70 kernels). `setup_env.sh` enforces it with a pip constraints file.
+  - Never compute on login nodes; `setup_env.sh` re-runs itself via `srun` on `courses`. Call the env's python directly (`$PY`), not via `conda activate`.
+  - Storage: everything persistent lives in `/courses/CS7150.202710/students/$USER/tip` (private to you and staff), `chmod 700`, including the env and pip/conda/HF caches. `$HOME` (75 GB) stays nearly empty. `/scratch/$USER` is purged monthly and not backed up, so use it only for big temporary outputs.
   - Login `login.explorer.northeastern.edu` (SSH keys only); transfers go through `xfer.discovery.neu.edu`. Claude can't reach the cluster, so the user runs the cluster commands.
 - Local environment: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`. Run tests with `.venv/bin/python -m pytest tests`.
 - `requirements.txt` is unpinned for now. Pin versions once the Explorer environment works.
