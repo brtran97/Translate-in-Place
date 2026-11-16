@@ -62,7 +62,8 @@ echo "== check"
 import os, torch
 print("torch", torch.__version__, "| CUDA build", torch.version.cuda,
       "| GPU visible:", torch.cuda.is_available(), "(False is expected on a CPU node)")
-arches = torch.cuda.get_arch_list()
+# get_arch_list() is empty without a GPU; the build flags are readable on any node.
+arches = torch._C._cuda_getArchFlags().split() if torch.version.cuda else []
 print("compiled for:", " ".join(arches))
 for need in ("sm_60", "sm_70"):
     print(("ok      " if need in arches else "MISSING ") + need + " kernels (P100 = sm_60, V100 = sm_70)")

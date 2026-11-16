@@ -16,7 +16,7 @@ activate_env
 
 echo "job $SLURM_JOB_ID on $(hostname) | partition $SLURM_JOB_PARTITION | $(date)"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
-"$PY" -c "import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available())"
+"$PY" -c "import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available(), '| arch', torch.cuda.get_arch_list(), '| GPU capability', torch.cuda.get_device_capability() if torch.cuda.is_available() else None)"
 
 "$PY" -m src.pipeline.run_pipeline --device cuda "$@"
 echo "finished $(date)"
