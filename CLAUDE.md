@@ -194,6 +194,8 @@ If a collaborator uses Codex, copy this file to `AGENTS.md` so both tools share 
 - Logic lives in `src/`; notebooks only call into it so results are the same on the laptop, in batch jobs, and in notebooks.
 - Every experiment reads a config and writes results to `results/<experiment>/<run_name>/` with the config copied alongside.
 - Set and log random seeds for every run.
+- Run every condition of an experiment on the same hardware and log the device (and GPU type). The Mac (MPS/CPU) and Explorer (CUDA) runs of the demo differ slightly: boxes shift 1–3 px, which changes OCR on hard regions.
+- When timing LaMa (TorchScript), do a few warm-up runs per input size first: the first runs on each new page size are 5–8 s slower while TorchScript optimizes for that size.
 - Keep `data/` and `checkpoints/` in `.gitignore`.
 - Each script should have a `--help` and a small `--debug` mode that runs on a few samples on CPU.
 - Write results as CSV/JSON so tables and plots can be regenerated for the report.
