@@ -1,0 +1,32 @@
+{
+  "sample_id": "019",
+  "split": "dev",
+  "source_work": "tojime_no_siora",
+  "source_page": "data/raw/open_mantra/tojime_no_siora/ja/016.jpg",
+  "crop_box_xyxy": [
+    486,
+    98,
+    742,
+    354
+  ],
+  "background_category": "architecture",
+  "background": "roofline, wall and garage-door edges",
+  "text": "こんにちは！",
+  "font": "MS Gothic Regular (Windows Fonts/msgothic.ttc)",
+  "font_size_px": 35,
+  "position": "centered",
+  "generator": "scripts/add_text.py",
+  "lettering_style": "action",
+  "layout": "horizontal",
+  "rotation_degrees": 12,
+  "fill": "black",
+  "stroke": "white",
+  "stroke_width_px": 3,
+  "shadow_offset_px": 0,
+  "mask": "0 = keep, 255 = inpaint; all nonzero text alpha; no dilation",
+  "mask_pixels": 4375,
+  "clean": "data/dev/clean/019.png",
+  "input": "data/dev/input/019.png",
+  "mask_image": "data/dev/mask/019.png",
+  "variant_of": "011"
+}

@@ -1,0 +1,18 @@
+{
+  "ocr": {
+    "ocr": "48px"
+  },
+  "render": {
+    "renderer": "default"
+  },
+  "inpainter": {
+    "inpainter": "lama_large"
+  },
+  "translator": {
+    "translator": "sugoi",
+    "target_lang": "ENG"
+  },
+  "detector": {
+    "detector": "default"
+  }
+}

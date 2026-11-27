@@ -1,0 +1,30 @@
+{
+  "sample_id": "001",
+  "split": "dev",
+  "source_work": "balloon_dream",
+  "source_page": "data/raw/open_mantra/balloon_dream/ja/006.jpg",
+  "crop_box_xyxy": [
+    450,
+    890,
+    706,
+    1146
+  ],
+  "background": "halftone, line art, floor texture",
+  "text": "こんにちは！",
+  "font": "Yu Gothic Bold (Windows Fonts/YuGothB.ttc)",
+  "font_size_px": 33,
+  "position": "centered",
+  "generator": "scripts/add_text.py",
+  "mask": "0 = keep, 255 = inpaint; all nonzero text alpha; no dilation",
+  "mask_pixels": 2479,
+  "clean": "data/dev/clean/001.png",
+  "input": "data/dev/input/001.png",
+  "mask_image": "data/dev/mask/001.png",
+  "stroke_width_px": 1,
+  "lettering_style": "standard",
+  "layout": "horizontal",
+  "rotation_degrees": 0,
+  "fill": "black",
+  "stroke": "black",
+  "shadow_offset_px": 0
+}

@@ -1,0 +1,32 @@
+{
+  "sample_id": "017",
+  "split": "dev",
+  "source_work": "balloon_dream",
+  "source_page": "data/raw/open_mantra/balloon_dream/ja/012.jpg",
+  "crop_box_xyxy": [
+    81,
+    824,
+    337,
+    1080
+  ],
+  "background_category": "architecture",
+  "background": "facade, window grid and roof junction",
+  "text": "こんにちは！",
+  "font": "Yu Gothic Bold (Windows Fonts/YuGothB.ttc)",
+  "font_size_px": 48,
+  "position": "centered",
+  "generator": "scripts/add_text.py",
+  "lettering_style": "stacked",
+  "layout": "stacked",
+  "rotation_degrees": -6,
+  "fill": "white",
+  "stroke": "black",
+  "stroke_width_px": 3,
+  "shadow_offset_px": 0,
+  "mask": "0 = keep, 255 = inpaint; all nonzero text alpha; no dilation",
+  "mask_pixels": 7189,
+  "clean": "data/dev/clean/017.png",
+  "input": "data/dev/input/017.png",
+  "mask_image": "data/dev/mask/017.png",
+  "variant_of": "009"
+}

@@ -1,0 +1,32 @@
+{
+  "sample_id": "023",
+  "split": "dev",
+  "source_work": "tojime_no_siora",
+  "source_page": "data/raw/open_mantra/tojime_no_siora/ja/020.jpg",
+  "crop_box_xyxy": [
+    71,
+    240,
+    327,
+    496
+  ],
+  "background_category": "portrait",
+  "background": "face contour, hair strands and dense dot screentone",
+  "text": "こんにちは！",
+  "font": "Yu Gothic Bold (Windows Fonts/YuGothB.ttc)",
+  "font_size_px": 48,
+  "position": "centered",
+  "generator": "scripts/add_text.py",
+  "lettering_style": "stacked",
+  "layout": "stacked",
+  "rotation_degrees": -6,
+  "fill": "white",
+  "stroke": "black",
+  "stroke_width_px": 3,
+  "shadow_offset_px": 0,
+  "mask": "0 = keep, 255 = inpaint; all nonzero text alpha; no dilation",
+  "mask_pixels": 7189,
+  "clean": "data/dev/clean/023.png",
+  "input": "data/dev/input/023.png",
+  "mask_image": "data/dev/mask/023.png",
+  "variant_of": "015"
+}

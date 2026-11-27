@@ -1,0 +1,632 @@
+{
+  "criterion": "Visible glyphs cross a discernible speech balloon, caption, panel or page edge, or collide with adjacent text. Border-only halos and ambiguous near misses are excluded. Unlisted regions have no clear issue observed.",
+  "reviewer": "Single reviewer; mode names visible",
+  "pages": {
+    "000": {
+      "default": [
+        1,
+        3,
+        5,
+        6
+      ],
+      "manga2eng": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "manga2eng_pillow": [
+        1,
+        2,
+        3,
+        5
+      ]
+    },
+    "001": {
+      "default": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "manga2eng": [
+        1,
+        3
+      ],
+      "manga2eng_pillow": [
+        1,
+        3,
+        4
+      ]
+    },
+    "002": {
+      "default": [
+        1
+      ],
+      "manga2eng": [],
+      "manga2eng_pillow": []
+    },
+    "003": {
+      "default": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "manga2eng": [
+        2,
+        7
+      ],
+      "manga2eng_pillow": [
+        3,
+        4,
+        6,
+        7
+      ]
+    },
+    "004": {
+      "default": [
+        1,
+        2,
+        4,
+        6,
+        7,
+        8,
+        10
+      ],
+      "manga2eng": [
+        4,
+        6
+      ],
+      "manga2eng_pillow": [
+        4,
+        6
+      ]
+    },
+    "005": {
+      "default": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        8
+      ],
+      "manga2eng": [
+        4,
+        5
+      ],
+      "manga2eng_pillow": [
+        4,
+        5
+      ]
+    },
+    "006": {
+      "default": [
+        1,
+        2,
+        3,
+        4,
+        6
+      ],
+      "manga2eng": [
+        1,
+        2
+      ],
+      "manga2eng_pillow": [
+        2
+      ]
+    },
+    "007": {
+      "default": [
+        1,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12,
+        14,
+        15,
+        16
+      ],
+      "manga2eng": [
+        6,
+        12,
+        14,
+        15
+      ],
+      "manga2eng_pillow": [
+        6,
+        7,
+        12,
+        14,
+        15
+      ]
+    },
+    "008": {
+      "default": [
+        1,
+        2,
+        4,
+        5,
+        8,
+        9,
+        10,
+        12
+      ],
+      "manga2eng": [],
+      "manga2eng_pillow": [
+        9,
+        10
+      ]
+    },
+    "009": {
+      "default": [
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "manga2eng": [
+        2
+      ],
+      "manga2eng_pillow": [
+        2,
+        3,
+        5,
+        6
+      ]
+    },
+    "010": {
+      "default": [
+        1,
+        2
+      ],
+      "manga2eng": [
+        3,
+        5,
+        6
+      ],
+      "manga2eng_pillow": [
+        3,
+        5
+      ]
+    },
+    "011": {
+      "default": [
+        2,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "manga2eng": [
+        7
+      ],
+      "manga2eng_pillow": [
+        7,
+        8
+      ]
+    },
+    "012": {
+      "default": [
+        3,
+        4,
+        6,
+        7,
+        8
+      ],
+      "manga2eng": [
+        1,
+        8
+      ],
+      "manga2eng_pillow": [
+        1,
+        4,
+        8
+      ]
+    },
+    "013": {
+      "default": [
+        1,
+        4,
+        5,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "manga2eng": [
+        8
+      ],
+      "manga2eng_pillow": [
+        10,
+        12
+      ]
+    },
+    "014": {
+      "default": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        10
+      ],
+      "manga2eng": [
+        1,
+        6,
+        7,
+        8,
+        10
+      ],
+      "manga2eng_pillow": [
+        1,
+        6,
+        7,
+        8,
+        10
+      ]
+    },
+    "015": {
+      "default": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "manga2eng": [],
+      "manga2eng_pillow": [
+        8
+      ]
+    },
+    "016": {
+      "default": [
+        1,
+        2,
+        3,
+        6,
+        8,
+        9,
+        11
+      ],
+      "manga2eng": [
+        6,
+        12
+      ],
+      "manga2eng_pillow": [
+        1,
+        2,
+        3,
+        6,
+        9,
+        12
+      ]
+    },
+    "017": {
+      "default": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "manga2eng": [
+        3
+      ],
+      "manga2eng_pillow": [
+        5
+      ]
+    },
+    "018": {
+      "default": [
+        1,
+        2,
+        3
+      ],
+      "manga2eng": [
+        3
+      ],
+      "manga2eng_pillow": [
+        3
+      ]
+    },
+    "019": {
+      "default": [
+        1,
+        3,
+        4,
+        5,
+        6
+      ],
+      "manga2eng": [
+        6
+      ],
+      "manga2eng_pillow": [
+        1,
+        6
+      ]
+    },
+    "020": {
+      "default": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "manga2eng": [],
+      "manga2eng_pillow": [
+        4,
+        5
+      ]
+    },
+    "021": {
+      "default": [
+        1,
+        2,
+        3,
+        4,
+        7
+      ],
+      "manga2eng": [
+        2,
+        4,
+        9
+      ],
+      "manga2eng_pillow": [
+        2,
+        3,
+        4
+      ]
+    },
+    "022": {
+      "default": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "manga2eng": [
+        3,
+        5,
+        8,
+        9,
+        10
+      ],
+      "manga2eng_pillow": [
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    "023": {
+      "default": [
+        2,
+        3,
+        4,
+        6,
+        8
+      ],
+      "manga2eng": [
+        3,
+        6,
+        8
+      ],
+      "manga2eng_pillow": [
+        3,
+        5,
+        6,
+        8
+      ]
+    },
+    "024": {
+      "default": [
+        3,
+        4,
+        5
+      ],
+      "manga2eng": [
+        3
+      ],
+      "manga2eng_pillow": [
+        3
+      ]
+    },
+    "025": {
+      "default": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8
+      ],
+      "manga2eng": [],
+      "manga2eng_pillow": [
+        4
+      ]
+    },
+    "026": {
+      "default": [
+        1,
+        2,
+        4,
+        6,
+        8,
+        9
+      ],
+      "manga2eng": [
+        8,
+        9
+      ],
+      "manga2eng_pillow": [
+        5,
+        8
+      ]
+    },
+    "027": {
+      "default": [
+        2,
+        4,
+        6,
+        7,
+        11,
+        12
+      ],
+      "manga2eng": [
+        1
+      ],
+      "manga2eng_pillow": [
+        1,
+        8
+      ]
+    },
+    "028": {
+      "default": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "manga2eng": [
+        6,
+        7
+      ],
+      "manga2eng_pillow": [
+        6,
+        7
+      ]
+    },
+    "029": {
+      "default": [
+        3,
+        5,
+        6,
+        7,
+        8
+      ],
+      "manga2eng": [
+        4
+      ],
+      "manga2eng_pillow": []
+    },
+    "030": {
+      "default": [
+        1,
+        2
+      ],
+      "manga2eng": [],
+      "manga2eng_pillow": []
+    },
+    "031": {
+      "default": [
+        1
+      ],
+      "manga2eng": [],
+      "manga2eng_pillow": []
+    },
+    "032": {
+      "default": [
+        2,
+        3,
+        5,
+        6
+      ],
+      "manga2eng": [],
+      "manga2eng_pillow": [
+        3,
+        5
+      ]
+    },
+    "035": {
+      "default": [
+        1,
+        5,
+        6,
+        11,
+        12
+      ],
+      "manga2eng": [
+        11
+      ],
+      "manga2eng_pillow": [
+        11
+      ]
+    },
+    "036": {
+      "default": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "manga2eng": [
+        5,
+        11
+      ],
+      "manga2eng_pillow": [
+        4,
+        5,
+        11
+      ]
+    },
+    "037": {
+      "default": [
+        2,
+        3,
+        4,
+        6,
+        7
+      ],
+      "manga2eng": [
+        3,
+        5
+      ],
+      "manga2eng_pillow": [
+        5
+      ]
+    }
+  }
+}

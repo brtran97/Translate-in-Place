@@ -1,0 +1,31 @@
+{
+  "sample_id": "006",
+  "split": "dev",
+  "source_work": "boureisougi",
+  "source_page": "data/raw/open_mantra/boureisougi/ja/006.jpg",
+  "crop_box_xyxy": [
+    300,
+    800,
+    556,
+    1056
+  ],
+  "background": "halftone",
+  "text": "こんにちは！",
+  "font": "MS Gothic Regular (Windows Fonts/msgothic.ttc)",
+  "font_size_px": 35,
+  "position": "centered",
+  "generator": "scripts/add_text.py",
+  "mask": "0 = keep, 255 = inpaint; all nonzero text alpha; no dilation",
+  "mask_pixels": 4375,
+  "clean": "data/dev/clean/006.png",
+  "input": "data/dev/input/006.png",
+  "mask_image": "data/dev/mask/006.png",
+  "stroke_width_px": 3,
+  "variant_of": "002",
+  "lettering_style": "action",
+  "layout": "horizontal",
+  "rotation_degrees": 12,
+  "fill": "black",
+  "stroke": "white",
+  "shadow_offset_px": 0
+}

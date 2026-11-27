@@ -1,0 +1,30 @@
+{
+  "sample_id": "003",
+  "split": "dev",
+  "source_work": "rasetugari",
+  "source_page": "data/raw/open_mantra/rasetugari/ja/003.jpg",
+  "crop_box_xyxy": [
+    145,
+    92,
+    401,
+    348
+  ],
+  "background": "architectural line art",
+  "text": "こんにちは！",
+  "font": "Yu Gothic Bold (Windows Fonts/YuGothB.ttc)",
+  "font_size_px": 33,
+  "position": "centered",
+  "generator": "scripts/add_text.py",
+  "mask": "0 = keep, 255 = inpaint; all nonzero text alpha; no dilation",
+  "mask_pixels": 2479,
+  "clean": "data/dev/clean/003.png",
+  "input": "data/dev/input/003.png",
+  "mask_image": "data/dev/mask/003.png",
+  "stroke_width_px": 1,
+  "lettering_style": "standard",
+  "layout": "horizontal",
+  "rotation_degrees": 0,
+  "fill": "black",
+  "stroke": "black",
+  "shadow_offset_px": 0
+}

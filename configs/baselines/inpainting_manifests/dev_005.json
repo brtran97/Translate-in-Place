@@ -1,0 +1,31 @@
+{
+  "sample_id": "005",
+  "split": "dev",
+  "source_work": "balloon_dream",
+  "source_page": "data/raw/open_mantra/balloon_dream/ja/006.jpg",
+  "crop_box_xyxy": [
+    450,
+    890,
+    706,
+    1146
+  ],
+  "background": "halftone, line art, floor texture",
+  "text": "こんにちは！",
+  "font": "Meiryo Bold (Windows Fonts/meiryob.ttc)",
+  "font_size_px": 30,
+  "position": "centered",
+  "generator": "scripts/add_text.py",
+  "mask": "0 = keep, 255 = inpaint; all nonzero text alpha; no dilation",
+  "mask_pixels": 2685,
+  "clean": "data/dev/clean/005.png",
+  "input": "data/dev/input/005.png",
+  "mask_image": "data/dev/mask/005.png",
+  "stroke_width_px": 1,
+  "variant_of": "001",
+  "lettering_style": "vertical",
+  "layout": "vertical",
+  "rotation_degrees": 0,
+  "fill": "black",
+  "stroke": "black",
+  "shadow_offset_px": 0
+}
