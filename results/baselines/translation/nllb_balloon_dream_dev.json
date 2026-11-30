@@ -1,0 +1,46 @@
+{
+  "book": "balloon_dream",
+  "context_bubbles": 0,
+  "model": "facebook/nllb-200-distilled-600M",
+  "model_revision": "f8d333a098d19b4fd9a8b18f94170487ad3f821d",
+  "translator_config": {
+    "model": "facebook/nllb-200-distilled-600M",
+    "src_lang": "jpn_Jpan",
+    "tgt_lang": "eng_Latn",
+    "num_beams": 4,
+    "max_new_tokens": 128,
+    "batch_size": 8,
+    "no_repeat_ngram_size": 3,
+    "max_len_ratio": 3.0
+  },
+  "device": "cuda",
+  "torch_version": "2.14.1+cu130",
+  "transformers_version": "5.19.0",
+  "annotation_sha256": "0f50ef5d7f28d61000aa20695851aab8604b7beeb3541cb6d2823db5a3b5e9e3",
+  "pages": [
+    {
+      "page": "004",
+      "annotated": 11,
+      "scored": 11,
+      "chrf": 28.465623522635013
+    },
+    {
+      "page": "006",
+      "annotated": 6,
+      "scored": 6,
+      "chrf": 39.93691889332987
+    },
+    {
+      "page": "012",
+      "annotated": 9,
+      "scored": 9,
+      "chrf": 24.16650686565592
+    }
+  ],
+  "scored": 26,
+  "skipped_empty_source_or_reference": 0,
+  "punctuation_passthrough": 1,
+  "empty_predictions": 0,
+  "chrf": 30.086971798963724,
+  "metric_signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:0|space:no|version:2.6.0"
+}

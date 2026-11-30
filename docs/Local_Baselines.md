@@ -6,6 +6,7 @@ These experiments use the OpenMantra development pages. The repository's main pi
 |---|---|---|
 | Japanese text removal on 24 paired crops | [Error analysis](Baseline_Error_Analysis.md) | [Per-crop metrics](../results/baselines/inpainting/metrics.json), [crop manifests](../configs/baselines/inpainting_manifests/) |
 | MIT Japanese-to-English typesetting on Balloon Dream | [Evaluation report](MIT_Typesetting_Evaluation.md) | [Summary](../results/baselines/mit_typesetting/summary.json), [overflow review](../results/baselines/mit_typesetting/overflow_review.json), [MIT config](../configs/baselines/mit/balloon_dream.json) |
+| NLLB Japanese-to-English translation on Balloon Dream | [Reproduction command](#nllb-translation-development-run) | [Three-page smoke test summary](../results/baselines/translation/nllb_balloon_dream_dev.json) |
 
 ## Local files
 
@@ -25,6 +26,16 @@ python scripts/run_baselines.py
 ```
 
 Repeat the lettering command for the other sample IDs when generating the full dev set. The baseline discovers all paired images in `data/dev/` and writes its scores and previews to `outputs/baselines/`.
+
+## NLLB translation development run
+
+Install the project dependencies from the [project README](../README.md) and place the official OpenMantra dataset under `data/openmantra/`, with `annotation.json` and the `images/` directory at that level. From the repository root, run:
+
+```powershell
+python -m scripts.run_translation_baseline --book balloon_dream --pages 004 006 012 --revision f8d333a098d19b4fd9a8b18f94170487ad3f821d --output outputs/translation_baseline/nllb_balloon_dream_dev
+```
+
+The first run downloads Meta's NLLB checkpoint and caches it locally. The runner translates annotated Japanese bubbles independently using the team's NLLB settings and computes corpus chrF against the human English references. This development run covered 26 regions and scored 30.09 chrF. The local output directory holds `comparison.md` and `predictions.json`. The shared summary records the page IDs, checkpoint, annotation hash, and scoring settings.
 
 ## MIT renderer comparison
 
