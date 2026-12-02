@@ -244,5 +244,21 @@
   "punctuation_passthrough": 10,
   "empty_predictions": 0,
   "chrf": 31.314077965079445,
-  "metric_signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:0|space:no|version:2.6.0"
+  "metric_signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:0|space:no|version:2.6.0",
+  "comet": 0.6766524314880371,
+  "comet_scored": 314,
+  "comet_model": {
+    "model": "Unbabel/wmt22-comet-da",
+    "revision": "2760a223ac957f30acfb18c8aa649b01cf1d75f2",
+    "package": "2.2.7",
+    "sample": "same bubbles with valid output from every compared method"
+  },
+  "score_inputs": [
+    {
+      "method": "NLLB",
+      "path": "outputs/translation_baseline/nllb_balloon_dream_full_dev/predictions.json",
+      "field": "prediction_en",
+      "sha256": "78a93096d340c02be231d6f78b447c7258be6bc594322d281905d68190a086a7"
+    }
+  ]
 }

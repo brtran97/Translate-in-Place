@@ -1,0 +1,24 @@
+{
+  "book": "balloon_dream",
+  "model": "Qwen/Qwen2.5-3B-Instruct",
+  "windows": [0, 2, 4],
+  "max_new_tokens": 96,
+  "targets": [
+    {"bubble": "004/10", "group": "context-sensitive", "focus": "Who goes to the hot springs and who looks after the astronomy club"},
+    {"bubble": "006/05", "group": "context-sensitive", "focus": "Greeting a visitor"},
+    {"bubble": "007/13", "group": "context-sensitive", "focus": "Speaker's planned action versus an instruction to the listener"},
+    {"bubble": "008/05", "group": "control", "focus": "An explicit question about excitement"},
+    {"bubble": "008/12", "group": "context-sensitive", "focus": "Object of the request to inflate something"},
+    {"bubble": "010/06", "group": "context-sensitive", "focus": "Relative clause continuing the previous bubble"},
+    {"bubble": "012/09", "group": "context-sensitive", "focus": "Speaker and object of the obligation"},
+    {"bubble": "013/12", "group": "context-sensitive", "focus": "What is tracked and where they plan to search"},
+    {"bubble": "015/08", "group": "control", "focus": "Explicit description and price of the camera"},
+    {"bubble": "015/09", "group": "context-sensitive", "focus": "What will fall"},
+    {"bubble": "019/08", "group": "control", "focus": "Explicit complaint about overworking"},
+    {"bubble": "019/11", "group": "context-sensitive", "focus": "Father's self-reference in dialogue with his son"},
+    {"bubble": "026/07", "group": "context-sensitive", "focus": "Object of the search while the other person was asleep"},
+    {"bubble": "027/10", "group": "context-sensitive", "focus": "Preserving the spacecraft name Asagao"},
+    {"bubble": "036/11", "group": "context-sensitive", "focus": "Giving up on getting a recommendation"},
+    {"bubble": "037/08", "group": "control", "focus": "Explicit second-person reply about what was just said"}
+  ]
+}

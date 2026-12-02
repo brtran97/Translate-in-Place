@@ -1,12 +1,12 @@
 # Local baseline experiments
 
-These experiments use the OpenMantra development pages. The repository's main pipeline uses the configurations and entry points documented in the [project README](../README.md).
+These experiments use OpenMantra development and held-out pages. The repository's main pipeline uses the configurations and entry points documented in the [project README](../README.md).
 
 | Experiment | Notes | Shared results |
 |---|---|---|
 | Japanese text removal on 24 paired crops | [Error analysis](Baseline_Error_Analysis.md) | [Per-crop metrics](../results/baselines/inpainting/metrics.json), [crop manifests](../configs/baselines/inpainting_manifests/) |
 | MIT Japanese-to-English typesetting on Balloon Dream | [Evaluation report](MIT_Typesetting_Evaluation.md) | [Summary](../results/baselines/mit_typesetting/summary.json), [overflow review](../results/baselines/mit_typesetting/overflow_review.json), [MIT config](../configs/baselines/mit/balloon_dream.json) |
-| NLLB Japanese-to-English translation on Balloon Dream | [Reproduction command](#nllb-translation-development-run) | [Three-page smoke test](../results/baselines/translation/nllb_balloon_dream_dev.json), [full-book development results](../results/baselines/translation/nllb_balloon_dream_full_dev.json) |
+| NLLB Japanese-to-English translation on Balloon Dream | [Reproduction command](#nllb-translation-development-run) | [full-book development results](../results/baselines/translation/nllb_balloon_dream_full_dev.json) |
 
 ## Local files
 
@@ -29,22 +29,66 @@ Repeat the lettering command for the other sample IDs when generating the full d
 
 ## NLLB translation development run
 
-Install the project dependencies from the [project README](../README.md) and place the official OpenMantra dataset under `data/openmantra/`, with `annotation.json` and the `images/` directory at that level. From the repository root, run:
-
-```powershell
-python -m scripts.run_translation_baseline --book balloon_dream --pages 004 006 012 --revision f8d333a098d19b4fd9a8b18f94170487ad3f821d --output outputs/translation_baseline/nllb_balloon_dream_dev
-```
-
-The first run downloads Meta's NLLB checkpoint and caches it locally. The runner translates annotated Japanese bubbles independently using the team's NLLB settings and computes corpus chrF against the human English references. This development run covered 26 regions and scored 30.09 chrF. The local output directory holds `comparison.md` and `predictions.json`. The shared summary records the page IDs, checkpoint, annotation hash, and scoring settings.
-
-To evaluate every eligible page in the development book at the same checkpoint, run the following command.
+Install the project dependencies from the [project README](../README.md) and place the official OpenMantra dataset under `data/openmantra/`, with `annotation.json` and the `images/` directory at that level. From the repository root, reproduce the full-book NLLB translations.
 
 ```powershell
 python -m scripts.run_translation_baseline --book balloon_dream --all-pages --revision f8d333a098d19b4fd9a8b18f94170487ad3f821d --output outputs/translation_baseline/nllb_balloon_dream_full_dev
 ```
 
-The full-book run scored **314 regions across 36 pages** and achieved **31.31 chrF**. Pages `033` and `034` have no annotated Japanese–English pairs.
+The full-book run scored **314 regions across 36 pages** with **31.31 chrF** and **0.6767 COMET**. Pages `033` and `034` have no annotated Japanese–English pairs.
 
+## Translation evaluation
+
+Use the separate [COMET environment](../requirements-comet.txt) to score saved translations. The same command accepts multiple `--score-only METHOD FILE FIELD` arguments. For Qwen, use the relevant nested field, such as `conditions.0.prediction_en`. The scorer checks matching bubble IDs, source text and references. It reports chrF over every target, failures separately, and COMET-22 over the shared valid subset.
+
+```powershell
+python -m scripts.run_heldout_translation_baseline --score-only NLLB outputs/translation_baseline/nllb_balloon_dream_full_dev/predictions.json prediction_en
+```
+
+### Final held-out comparison
+
+The two held-out works contain 316 aligned targets over 66 pages. COMET compares the same 290 successful targets for all five methods.
+The k=4 and fallback outputs are identical on that subset. Failure counts capture the fallback's effect on coverage.
+
+| Method | chrF ↑ | COMET ↑ | Failed outputs |
+|---|---:|---:|---:|
+| NLLB | 26.96 | 0.6562 | 0 |
+| MIT Sugoi | 36.10 | 0.7567 | 0 |
+| Qwen k=0 | 29.28 | 0.7059 | 7 |
+| Qwen k=4 | 29.01 | 0.7149 | 20 |
+| Qwen k=4 + 回退 | 29.89 | 0.7149 | 1 |
+
+The detailed report and raw predictions are under `outputs/translation_baseline/final_five_way/` in the local benchmark archive.
+
+### Qwen context development and confirmation
+
+Each row uses the COMET subset shared by all conditions for that work. Earlier prompts helped diagnose invalid JSON, Japanese text in the response, and context copied into the target. In the retained numbered prompt, the fallback uses k=0 when the k=4 output fails validation.
+
+| Work | COMET bubbles | Condition | chrF ↑ | COMET ↑ | Failed outputs | Recovered |
+|---|---:|---:|---:|---:|---:|---:|
+| balloon_dream | 12 | k=0 | 38.96 | 0.7855 | 0 | — |
+| balloon_dream | 12 | k=2 | 32.23 | 0.7606 | 3 | — |
+| balloon_dream | 12 | k=4 | 36.85 | 0.7540 | 2 | — |
+| balloon_dream | 12 | k=4+fallback | 41.20 | 0.7540 | 0 | 2/2 |
+| boureisougi | 120 | k=0 | 26.04 | 0.6757 | 4 | — |
+| boureisougi | 120 | k=2 | 25.22 | 0.6700 | 13 | — |
+| boureisougi | 120 | k=4 | 25.66 | 0.6722 | 18 | — |
+| boureisougi | 120 | k=4+fallback | 27.24 | 0.6722 | 1 | 17/18 |
+| rasetugari | 148 | k=0 | 27.17 | 0.6765 | 6 | — |
+| rasetugari | 148 | k=4 | 27.07 | 0.6838 | 10 | — |
+| rasetugari | 148 | k=4+fallback | 27.59 | 0.6838 | 4 | 6/10 |
+
+### Sugoi post-editing feasibility
+
+Sugoi scored 37.95 chrF and 0.7549 COMET on the 172 eligible Balloon Dream drafts. The hand-picked 24-bubble pilot included 12 diagnosed errors and 12 acceptable drafts.
+
+| Method | chrF ↑ | COMET ↑ | Fully fixed | Partly fixed | Made incorrect |
+|---|---:|---:|---:|---:|---:|
+| MIT Sugoi V4 | 39.77 | 0.7962 | 0 | 0 | 0 |
+| Sugoi + Qwen, k=0 | 38.45 | 0.7884 | 0 | 0 | 0 |
+| Sugoi + Qwen, k=4 | 41.62 | 0.7970 | 0 | 1 | 0 |
+
+The evidence and individual judgments are in `outputs/translation_baseline/sugoi_postedit_pilot/analysis.md` in the local benchmark archive.
 
 ## MIT renderer comparison
 

@@ -1,0 +1,467 @@
+{
+  "book": "tencho_isoro",
+  "split": "held_out_final",
+  "model": "Qwen/Qwen2.5-3B-Instruct",
+  "windows": [
+    0,
+    4
+  ],
+  "max_new_tokens": 96,
+  "eligibility": "Every target with translatable Japanese, a nonempty English reference, and four immediately preceding same-page bubbles with nonempty Japanese.",
+  "book_pages": 40,
+  "book_annotations": 311,
+  "exclusions": {
+    "fewer_than_four_preceding_bubbles": 141,
+    "no_scorable_source_or_reference": 11,
+    "blank_context_source": 10
+  },
+  "targets": [
+    {
+      "bubble": "000/05"
+    },
+    {
+      "bubble": "000/06"
+    },
+    {
+      "bubble": "001/05"
+    },
+    {
+      "bubble": "001/06"
+    },
+    {
+      "bubble": "001/07"
+    },
+    {
+      "bubble": "001/08"
+    },
+    {
+      "bubble": "002/05"
+    },
+    {
+      "bubble": "002/06"
+    },
+    {
+      "bubble": "002/07"
+    },
+    {
+      "bubble": "002/08"
+    },
+    {
+      "bubble": "002/09"
+    },
+    {
+      "bubble": "002/10"
+    },
+    {
+      "bubble": "002/11"
+    },
+    {
+      "bubble": "002/12"
+    },
+    {
+      "bubble": "003/05"
+    },
+    {
+      "bubble": "003/06"
+    },
+    {
+      "bubble": "003/07"
+    },
+    {
+      "bubble": "003/08"
+    },
+    {
+      "bubble": "003/09"
+    },
+    {
+      "bubble": "003/10"
+    },
+    {
+      "bubble": "003/11"
+    },
+    {
+      "bubble": "003/12"
+    },
+    {
+      "bubble": "004/05"
+    },
+    {
+      "bubble": "004/06"
+    },
+    {
+      "bubble": "004/07"
+    },
+    {
+      "bubble": "005/05"
+    },
+    {
+      "bubble": "007/05"
+    },
+    {
+      "bubble": "007/06"
+    },
+    {
+      "bubble": "008/05"
+    },
+    {
+      "bubble": "008/06"
+    },
+    {
+      "bubble": "008/07"
+    },
+    {
+      "bubble": "008/08"
+    },
+    {
+      "bubble": "008/09"
+    },
+    {
+      "bubble": "009/05"
+    },
+    {
+      "bubble": "009/06"
+    },
+    {
+      "bubble": "010/05"
+    },
+    {
+      "bubble": "010/06"
+    },
+    {
+      "bubble": "010/07"
+    },
+    {
+      "bubble": "010/08"
+    },
+    {
+      "bubble": "010/09"
+    },
+    {
+      "bubble": "011/05"
+    },
+    {
+      "bubble": "011/06"
+    },
+    {
+      "bubble": "011/07"
+    },
+    {
+      "bubble": "011/08"
+    },
+    {
+      "bubble": "011/09"
+    },
+    {
+      "bubble": "011/10"
+    },
+    {
+      "bubble": "011/11"
+    },
+    {
+      "bubble": "011/12"
+    },
+    {
+      "bubble": "011/13"
+    },
+    {
+      "bubble": "012/05"
+    },
+    {
+      "bubble": "012/06"
+    },
+    {
+      "bubble": "012/07"
+    },
+    {
+      "bubble": "012/08"
+    },
+    {
+      "bubble": "014/05"
+    },
+    {
+      "bubble": "014/06"
+    },
+    {
+      "bubble": "014/07"
+    },
+    {
+      "bubble": "014/08"
+    },
+    {
+      "bubble": "015/08"
+    },
+    {
+      "bubble": "015/09"
+    },
+    {
+      "bubble": "015/10"
+    },
+    {
+      "bubble": "017/05"
+    },
+    {
+      "bubble": "017/06"
+    },
+    {
+      "bubble": "017/07"
+    },
+    {
+      "bubble": "017/08"
+    },
+    {
+      "bubble": "018/05"
+    },
+    {
+      "bubble": "018/06"
+    },
+    {
+      "bubble": "018/07"
+    },
+    {
+      "bubble": "018/08"
+    },
+    {
+      "bubble": "019/05"
+    },
+    {
+      "bubble": "019/06"
+    },
+    {
+      "bubble": "019/07"
+    },
+    {
+      "bubble": "020/05"
+    },
+    {
+      "bubble": "020/06"
+    },
+    {
+      "bubble": "020/07"
+    },
+    {
+      "bubble": "020/08"
+    },
+    {
+      "bubble": "020/09"
+    },
+    {
+      "bubble": "020/10"
+    },
+    {
+      "bubble": "020/11"
+    },
+    {
+      "bubble": "020/12"
+    },
+    {
+      "bubble": "020/13"
+    },
+    {
+      "bubble": "021/05"
+    },
+    {
+      "bubble": "021/06"
+    },
+    {
+      "bubble": "021/07"
+    },
+    {
+      "bubble": "021/08"
+    },
+    {
+      "bubble": "021/09"
+    },
+    {
+      "bubble": "021/10"
+    },
+    {
+      "bubble": "021/11"
+    },
+    {
+      "bubble": "022/09"
+    },
+    {
+      "bubble": "023/05"
+    },
+    {
+      "bubble": "023/06"
+    },
+    {
+      "bubble": "024/05"
+    },
+    {
+      "bubble": "024/06"
+    },
+    {
+      "bubble": "024/07"
+    },
+    {
+      "bubble": "024/08"
+    },
+    {
+      "bubble": "024/09"
+    },
+    {
+      "bubble": "024/10"
+    },
+    {
+      "bubble": "026/08"
+    },
+    {
+      "bubble": "026/09"
+    },
+    {
+      "bubble": "026/10"
+    },
+    {
+      "bubble": "027/05"
+    },
+    {
+      "bubble": "027/06"
+    },
+    {
+      "bubble": "027/07"
+    },
+    {
+      "bubble": "027/08"
+    },
+    {
+      "bubble": "027/09"
+    },
+    {
+      "bubble": "028/05"
+    },
+    {
+      "bubble": "028/06"
+    },
+    {
+      "bubble": "028/07"
+    },
+    {
+      "bubble": "028/08"
+    },
+    {
+      "bubble": "028/09"
+    },
+    {
+      "bubble": "029/05"
+    },
+    {
+      "bubble": "029/06"
+    },
+    {
+      "bubble": "029/07"
+    },
+    {
+      "bubble": "029/08"
+    },
+    {
+      "bubble": "029/09"
+    },
+    {
+      "bubble": "029/10"
+    },
+    {
+      "bubble": "029/11"
+    },
+    {
+      "bubble": "030/05"
+    },
+    {
+      "bubble": "030/06"
+    },
+    {
+      "bubble": "031/05"
+    },
+    {
+      "bubble": "031/06"
+    },
+    {
+      "bubble": "031/07"
+    },
+    {
+      "bubble": "031/08"
+    },
+    {
+      "bubble": "031/09"
+    },
+    {
+      "bubble": "031/10"
+    },
+    {
+      "bubble": "031/11"
+    },
+    {
+      "bubble": "031/12"
+    },
+    {
+      "bubble": "031/13"
+    },
+    {
+      "bubble": "031/14"
+    },
+    {
+      "bubble": "032/05"
+    },
+    {
+      "bubble": "032/06"
+    },
+    {
+      "bubble": "032/07"
+    },
+    {
+      "bubble": "034/05"
+    },
+    {
+      "bubble": "034/06"
+    },
+    {
+      "bubble": "034/07"
+    },
+    {
+      "bubble": "034/08"
+    },
+    {
+      "bubble": "037/05"
+    },
+    {
+      "bubble": "037/06"
+    },
+    {
+      "bubble": "038/05"
+    },
+    {
+      "bubble": "038/06"
+    },
+    {
+      "bubble": "038/07"
+    },
+    {
+      "bubble": "039/05"
+    },
+    {
+      "bubble": "039/06"
+    },
+    {
+      "bubble": "039/07"
+    },
+    {
+      "bubble": "039/08"
+    },
+    {
+      "bubble": "039/09"
+    },
+    {
+      "bubble": "039/10"
+    },
+    {
+      "bubble": "039/11"
+    },
+    {
+      "bubble": "039/12"
+    },
+    {
+      "bubble": "039/13"
+    }
+  ]
+}
