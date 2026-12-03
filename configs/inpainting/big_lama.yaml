@@ -1,0 +1,24 @@
+# Exp. 1, condition C1: big-lama (general-purpose LaMa, TorchScript export from Sanster/models), zero-shot.
+# python -m src.experiments.inpainting.run_eval --config configs/inpainting/big_lama.yaml [--debug]
+run_name: big_lama
+data:
+  root: data/synth/test       # written by the generator (Task #5), format in src/data/synth/io.py
+  limit: null
+inpainter:
+  name: lama
+  weights: checkpoints/big-lama.pt   # fetched by scripts/download_models.py
+  sha256: 344c77bbcb158f17dd143070d1e789f38a66c04202311ae3a258ef66667a9ea9   # refused if the file differs
+inference_masks: [pixel, pixel_dil5, box]   # H4 ablation
+metrics:
+  eval_dilate_px: 5           # E = mask_box | dilate(mask_pixel, 5), fixed per sample (decided 2026-12-03)
+  outside_tol: 0              # max |input - target| allowed outside E; raise once degradations are added
+  pred_outside_tol: 2         # max change the raw prediction may make outside the hole; measured 0 on CPU and MPS (2026-12-03)
+  ssim_ring_px: 5             # SSIM averaged over E grown by the window radius
+  lpips_net: alex
+  lpips_pad_px: 16
+  lpips_min_px: 64
+  lpips_pretrained: true      # false = random backbone, for tests only
+device: auto                  # LaMa and LPIPS; run every condition on the same hardware for reported numbers
+seed: 0
+warmup_runs: 2                # TorchScript re-optimizes per input size; the first runs are 5-8 s slower
+save_outputs: true            # PNGs under results/inpainting/<run>/outputs/ (gitignored)

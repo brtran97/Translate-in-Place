@@ -27,6 +27,7 @@ This fetches everything that isn't in git:
 | comic-text-detector code (cloned, not vendored) | `third_party/comic-text-detector/` | GPL-3.0 |
 | `comictextdetector.pt` (manga-image-translator release beta-0.2.1) | `checkpoints/` | — |
 | `big-lama.pt`, a TorchScript export of LaMa (Sanster/models) | `checkpoints/` | Apache-2.0 |
+| `sanster_anime-manga-big-lama.pt`, community manga LaMa (dreMaz/AnimeMangaInpainting, TorchScript re-host by Sanster/models); Exp. 1 condition C2, training data undocumented | `checkpoints/community/` | MIT |
 | Comic Neue Bold font | `data/fonts/` | SIL OFL 1.1 |
 | OpenMantra (with `--datasets`) | `data/openmantra/` | CC BY-NC 4.0 |
 

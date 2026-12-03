@@ -2,6 +2,7 @@
 
 - comic-text-detector code (GPL-3.0) -> third_party/comic-text-detector  (cloned, never vendored)
 - comictextdetector.pt, big-lama.pt  -> checkpoints/                      (sha256-checked)
+- anime-manga-big-lama.pt (community manga LaMa, Exp. 1 C2) -> checkpoints/community/  (sha256-checked)
 - Comic Neue Bold (SIL OFL)          -> data/fonts/
 - with --datasets: OpenMantra (CC BY-NC 4.0) -> data/openmantra
   (Manga109 needs its own academic license: download it yourself into data/manga109)
@@ -28,6 +29,10 @@ FILES = [
      "checkpoints/comictextdetector.pt", "1f90fa60aeeb1eb82e2ac1167a66bf139a8a61b8780acd351ead55268540cccb"),
     ("https://github.com/Sanster/models/releases/download/add_big_lama/big-lama.pt",
      "checkpoints/big-lama.pt", "344c77bbcb158f17dd143070d1e789f38a66c04202311ae3a258ef66667a9ea9"),
+    # dreMaz's manga/anime fine-tune of big-lama (MIT), TorchScript re-host by Sanster
+    ("https://github.com/Sanster/models/releases/download/AnimeMangaInpainting/anime-manga-big-lama.pt",
+     "checkpoints/community/sanster_anime-manga-big-lama.pt",
+     "479d3afdcb7ed2fd944ed4ebcc39ca45b33491f0f2e43eb1000bd623cfb41823"),
     ("https://github.com/google/fonts/raw/main/ofl/comicneue/ComicNeue-Bold.ttf",
      "data/fonts/ComicNeue-Bold.ttf", None),
 ]

@@ -1,0 +1,31 @@
+# Exp. 1, condition C2: community manga LaMa, zero-shot.
+# big-lama fine-tuned on ~300k manga/anime images by dreMaz (HF dreMaz/AnimeMangaInpainting, MIT);
+# this is the TorchScript re-host from Sanster/models (release AnimeMangaInpainting). The three published
+# formats hold bit-identical generator weights (checked 2026-11-18).
+# python -m src.experiments.inpainting.run_eval --config configs/inpainting/community_lama.yaml [--debug]
+run_name: community_lama
+notes: >-
+  C2 caveat: the community model's training data and masks are undocumented and may include
+  Manga109 or OpenMantra, so its scores on our test titles and real pages may be optimistic.
+  State this wherever C2 (or C5) is reported.
+data:
+  root: data/synth/test       # written by the generator (Task #5), format in src/data/synth/io.py
+  limit: null
+inpainter:
+  name: lama
+  weights: checkpoints/community/sanster_anime-manga-big-lama.pt   # fetched by scripts/download_models.py
+  sha256: 479d3afdcb7ed2fd944ed4ebcc39ca45b33491f0f2e43eb1000bd623cfb41823   # refused if the file differs
+inference_masks: [pixel, pixel_dil5, box]   # H4 ablation
+metrics:
+  eval_dilate_px: 5           # E = mask_box | dilate(mask_pixel, 5), fixed per sample (decided 2026-12-03)
+  outside_tol: 0              # max |input - target| allowed outside E; raise once degradations are added
+  pred_outside_tol: 2         # max change the raw prediction may make outside the hole; measured 0 on CPU and MPS (2026-12-03)
+  ssim_ring_px: 5             # SSIM averaged over E grown by the window radius
+  lpips_net: alex
+  lpips_pad_px: 16
+  lpips_min_px: 64
+  lpips_pretrained: true      # false = random backbone, for tests only
+device: auto                  # LaMa and LPIPS; run every condition on the same hardware for reported numbers
+seed: 0
+warmup_runs: 2                # TorchScript re-optimizes per input size; the first runs are 5-8 s slower
+save_outputs: true            # PNGs under results/inpainting/<run>/outputs/ (gitignored)
