@@ -3,7 +3,7 @@
 #     bash scripts/hpc/submit.sh [--short] [--big TYPE] scripts/hpc/run_pipeline.sbatch [args for the job...]
 #   --short       1 h time limit (good for --debug runs); with --big it uses the gpu-short partition
 #   --big TYPE    general "gpu" partition on a big GPU, TYPE = a100 or h200 (8 h max, often a long queue).
-#                 Without it, jobs go to the course partition (courses-gpu: P100/V100, 8 h max, 12 GB RAM).
+#                 Without it, jobs go to the course partition (courses-gpu: P100/V100, 24 h max).
 #   --a100-80g    with --big a100: only the 80 GB A100 (one node; longer queue)
 # Check the expected start first:  sbatch --test-only ... (or add --test-only before the job script here)
 set -euo pipefail

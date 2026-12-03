@@ -2,8 +2,9 @@
 # Defaults follow the CS 7150 course guide ("Running Notebooks on Explorer", Fall 2026).
 # To change a value, put only that line in scripts/hpc/config.local.sh (gitignored).
 
-# --- Slurm (limits per RC docs / neu-hpc skill). courses-gpu: 4 h default, 8 h max, 1 GPU per job,
-# 2 running jobs, 12 GB CPU RAM cap; GPUs are P100 (12 GB) and V100-SXM2 (32 GB).
+# --- Slurm (live values, checked 2026-12-03 with scontrol/sacctmgr; they beat any doc).
+# courses-gpu: 4 h default, 24 h max, 1 GPU per job, 2 GPUs / 2 jobs per user, no memory cap;
+# GPUs are P100 (12 GB) and V100-SXM2 (32 GB).
 # courses (CPU): 4 h default, 24 h max, 256 GB RAM cap. Env setup goes there.
 ACCOUNT="cs7150.202710"                 # CS 7150 course account. Always set it: you may also have other
                                         # course accounts, and Slurm would charge the default one.
@@ -17,7 +18,7 @@ GPU_TYPE=""                             # optional gres type (empty = any GPU)
 # The queue is often a day or more. Use: submit.sh --big a100|h200 (add --a100-80g for the 80 GB card).
 BIG_GPU_PARTITION="gpu"
 BIG_SHORT_PARTITION="gpu-short"
-COURSE_GPU_MEM="12G"                    # courses-gpu CPU RAM cap
+COURSE_GPU_MEM="12G"                    # request size, not a cap (the 6-page demo peaked at 5.5 GB)
 BIG_GPU_MEM="32G"                       # general gpu partitions have no such cap
 
 # --- Software. Drivers: course nodes 545 (CUDA <= 12.3), general gpu nodes 570 (CUDA <= 12.8).

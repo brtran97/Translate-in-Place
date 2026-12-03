@@ -6,7 +6,7 @@
 #SBATCH --job-name=tip-pipeline
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=12G                 # courses-gpu caps CPU RAM at 12 GB (submit.sh sets it per partition)
+#SBATCH --mem=12G                 # demo peaked at 5.5 GB; submit.sh sets it per partition
 #SBATCH --time=02:00:00
 #SBATCH --output=logs/%x-%j.out
 set -euo pipefail

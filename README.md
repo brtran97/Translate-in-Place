@@ -73,7 +73,7 @@ GPU work runs on Explorer, set up to follow the CS 7150 course guide ("Running N
 
 **Bigger GPUs:** the general `gpu` / `gpu-short` partitions (A100 40 or 80 GB, H200 ~140 GB; 8 h / 2 h max; exactly 1 GPU per job; 4 running / 8 submitted jobs on `gpu`) also accept our account, but their queue was about 1.5 days on 2026-11-15. Add `--big a100` or `--big h200` to `submit.sh` for jobs that need them (e.g. LaMa fine-tuning), and check the wait first with `--test-only`. `--big a100` can land on either A100 size; add `--a100-80g` to force the 80 GB card (only one node has it).
 
-**What the course gives us:** account `cs7150.202710`, partition `courses-gpu` (P100 12 GB or V100 32 GB, 1 GPU per job, 2 jobs at a time, 4 h default / **8 h max**, **12 GB CPU RAM cap**), `courses` for CPU-only work (24 h max), and a private folder `/courses/CS7150.202710/students/<user>` (only you and course staff can see it). `scripts/hpc/config.sh` already has these values; put any personal overrides in `scripts/hpc/config.local.sh` (gitignored).
+**What the course gives us:** account `cs7150.202710`, partition `courses-gpu` (P100 12 GB or V100 32 GB, 1 GPU per job, 2 jobs at a time, 4 h default / 24 h max), `courses` for CPU-only work (24 h max), and a private folder `/courses/CS7150.202710/students/<user>` (only you and course staff can see it). `scripts/hpc/config.sh` already has these values; put any personal overrides in `scripts/hpc/config.local.sh` (gitignored).
 
 **Rules from the guide that the scripts follow:**
 - **Never compute on a login node** (a bot reports it). `setup_env.sh` moves itself onto a `courses` node; jobs go through `sbatch`/`srun`.
@@ -89,8 +89,6 @@ GPU work runs on Explorer, set up to follow the CS 7150 course guide ("Running N
 cd /courses/CS7150.202710/students/$USER
 git clone git@github.com:brtran97/Translate-in-Place.git && cd Translate-in-Place
 bash scripts/hpc/setup_env.sh    # runs on a courses node: conda env, cu118 torch, requirements, kernel, models, OpenMantra
-TIP=/courses/CS7150.202710/students/$USER/tip
-$TIP/envs/tip/bin/nbstripout --install                         # strip notebook outputs on commit, so pulls aren't blocked
 ln -s "$PWD" ~/Translate-in-Place                               # OnDemand's file browser starts in ~
 ```
 
@@ -116,7 +114,7 @@ gpu-logs <jobid>                                                                
 
 `scripts/hpc/run_pipeline.sbatch` is the template for experiment jobs. For an interactive GPU shell, use `bash scripts/hpc/interactive.sh`.
 
-**4. Interactive notebook:** OnDemand → My Interactive Sessions → **JupyterLab (Python)** under Courses. Tick "Local Anaconda install", path `/courses/CS7150.202710/shared/env/cs7150/bin` (the shared course env runs JupyterLab), working directory `/courses/CS7150.202710/students/<user>`, partition `courses-gpu`, CUDA module `cuda/12.1.1`, 1–2 h, 4 CPUs, 12 GB (the partition's cap). In the file browser, open `Translate-in-Place/notebooks/01_explorer_pipeline.ipynb` (through the `~/Translate-in-Place` link from step 1) and pick the **Python (tip)** kernel (our env, registered by `setup_env.sh`). Delete the session when done.
+**4. Interactive notebook:** OnDemand → My Interactive Sessions → **JupyterLab (Python)** under Courses. Tick "Local Anaconda install", path `/courses/CS7150.202710/shared/env/cs7150/bin` (the shared course env runs JupyterLab), working directory `/courses/CS7150.202710/students/<user>`, partition `courses-gpu`, CUDA module `cuda/12.1.1`, 1–2 h, 4 CPUs, 12 GB. The Explorer clone is for running, not committing (commit from your laptop), so it has no nbstripout filter: before `git pull` there, run `git checkout -- notebooks/` to drop the outputs JupyterLab saved. In the file browser, open `Translate-in-Place/notebooks/01_explorer_pipeline.ipynb` (through the `~/Translate-in-Place` link from step 1) and pick the **Python (tip)** kernel (our env, registered by `setup_env.sh`). Delete the session when done.
 
 **5. Copy results to your laptop** (run on the laptop):
 
@@ -129,7 +127,7 @@ rsync -av <user>@xfer.discovery.neu.edu:/courses/CS7150.202710/students/<user>/T
 - The course space is **1 TB shared by the whole class**, and **student folders are deleted when the course ends**. Copy final checkpoints and results off Explorer before then (checkpoints go to the Hugging Face Hub).
 - Copies *within* the cluster (scratch ↔ course folder) run on a compute node (`srun -p courses --account=cs7150.202710 --pty bash`), not the login node. `check-quota <path>` (also from a compute node) shows usage.
 
-**Long jobs:** `courses-gpu` and `gpu` stop jobs at 8 h. Longer training must checkpoint and resume, run as a serial job array (`#SBATCH --array=1-N%1`, one task at a time, each loading the latest checkpoint). Routine maintenance is the **first Tuesday of every month**; Slurm won't start a job that can't finish before it.
+**Long jobs:** `courses-gpu` stops jobs at 24 h and `gpu` at 8 h. Longer training must checkpoint and resume, run as a serial job array (`#SBATCH --array=1-N%1`, one task at a time, each loading the latest checkpoint). Routine maintenance is the **first Tuesday of every month**; Slurm won't start a job that can't finish before it.
 
 ## Repo structure
 
