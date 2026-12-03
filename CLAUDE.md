@@ -126,7 +126,7 @@ Manga109 notes (checked against the real data):
   - `Sanster/models` release `AnimeMangaInpainting`, `anime-manga-big-lama.pt`: TorchScript, SHA-256 `479d3afd…`.
   - `mayocream/lama-manga` `lama-manga.safetensors`: SHA-256 `a790515e…`. Same key names as `gen_state_dict`.
 
-  None of its tensors match our big-lama. All three files hold the generator only, with no discriminator. The TorchScript file is `forward(mask, image)`, while our `big-lama.pt` is `forward(img, mask)`, so `LamaInpainter` needs the argument order set per checkpoint. Downloaded to `checkpoints/community/`.
+  None of its tensors match our big-lama. All three files hold the generator only, with no discriminator. The Sanster TorchScript file's outer wrapper is `forward(image, mask)` (it binarizes the mask, then calls an inner module with `(mask, image)`), the same order as our `big-lama.pt` `forward(img, mask)`; checked 2026-12-03. `LamaInpainter` reads the forward's argument names at load and refuses anything but `(img|image, mask)`. Both return the pixels outside the hole unchanged (max diff 0 on CPU and MPS). Downloaded to `checkpoints/community/`.
 - **comic-text-detector quirks:** it was **trained partly on Manga109-s**, so detection on Manga109 pages may look better than on unseen manga. It predates NumPy 2 and modern setuptools, so `src/pipeline/detect.py` applies shims (`np.bool8/int0/float_`, a `pkg_resources.parse_version` stand-in). Its import chain needs wandb/onnx/onnxruntime/onnxsim/torchsummary/matplotlib installed; empty placeholder modules break torch. It also calls `logging.basicConfig(INFO)` on import.
 - Local Mac: MPS works for LaMa (2 s per page vs. 9 s on CPU), manga-ocr, and NLLB. The detector runs on CPU unless CUDA is available.
 
