@@ -17,6 +17,12 @@ Most stages use pretrained models. The research value comes from two controlled 
 - `plans/` also contains one plan per task: `YYYY-MM-DD-short-name.md`, with Goal, Steps, Decisions, and Status.
 - `plans/` is **gitignored and local only**. It isn't shared through GitHub, so each partner keeps their own copy. Anything both partners need to know goes in GitHub issues/PRs or in this file.
 
+## Ownership (decided 2026-12-03)
+
+- **Text removal (Core experiment 1) and the synthetic dataset generator:** brtran97.
+- **Translation (Core experiment 2):** ButterJZ. The design choices for Exp. 2 are theirs, and the Exp. 2 section below stays as originally planned until they update it.
+- Scope is driven by results, not by a fixed cut-off. We decide how far each experiment goes as the numbers come in.
+
 ## Pipeline
 
 ```
@@ -28,14 +34,18 @@ Detection -> OCR -> Translation -> Text removal (inpainting) -> Typesetting
 | Detection | comic-text-detector (pretrained) | Use as-is |
 | OCR | manga-ocr (pretrained) | Use as-is |
 | Translation | NLLB / mBART, with and without context; LLM comparison | **Core experiment 2** |
-| Text removal | OpenCV Telea, LaMa, LaMa fine-tuned | **Core experiment 1** |
+| Text removal | OpenCV Telea, big-lama, community manga LaMa, LaMa fine-tuned | **Core experiment 1** |
 | Typesetting | Rule-based box fit; shape-aware fit as stretch goal | Baseline, stretch |
 
 ## Core experiment 1: Text removal
 
 Question: does fine-tuning LaMa on synthetic manga data improve text removal on real manga pages?
 
-- Approaches: (1) OpenCV Telea inpainting, (2) pretrained LaMa (big-lama) zero-shot, (3) LaMa fine-tuned on our synthetic dataset
+- Approaches: (1) OpenCV Telea inpainting, (2) pretrained LaMa (big-lama) zero-shot, (2b) the community manga LaMa zero-shot (see Tech stack), (3) LaMa fine-tuned on our synthetic dataset
+- **Staged (decided 2026-12-03):** text removal stays a core experiment, run in two stages.
+  - **Stage 1:** the zero-shot conditions (1), (2), (2b) on the synthetic test set and real pages. Also count how much real text sits on each background type, to see how much room fine-tuning has.
+  - **Stage 2:** fine-tuning (3). We commit to it once the generator exists and the stage 1 numbers show a gap worth closing.
+- **Models:** use only the hash-verified checkpoints listed under Tech stack, and record the checkpoint SHA-256 in every run config. The ONNX exports used in the local 24-crop development baselines (PR #8) are not used for Exp. 1, and those numbers count as development notes, not reported results.
 - Ablation: bounding-box mask vs. pixel-level text mask (optionally a dilated pixel mask)
 - Metrics on synthetic test set: PSNR, SSIM, LPIPS, FID
 - Metric on real pages: residual-text score (run OCR on the inpainted output, count leftover characters)
@@ -53,7 +63,7 @@ Question: how much does including previous bubbles (in reading order) improve Ja
 
 ## Synthetic text-removal dataset (our contribution)
 
-Built from Manga109 so every example has exact ground truth.
+Built from Manga109 so every example has exact ground truth. The text removal owner builds it (see Ownership).
 
 1. Load Manga109 pages and their text-box annotations.
 2. Build a keep-out mask from text boxes, expanded by a margin (~16 px).
@@ -110,6 +120,12 @@ Manga109 notes (checked against the real data):
   - `gradio` (demo)
 - `python scripts/download_models.py --datasets` fetches comic-text-detector (cloned into `third_party/`, GPL-3.0, never vendored), its weights and big-lama into `checkpoints/` (SHA-256 checked), the Comic Neue font, and OpenMantra.
 - **LaMa:** the pipeline uses the **TorchScript big-lama export** (`torch.jit.load`). It can't be trained. Which training code to use for fine-tuning gets decided in the Exp. 1 plan.
+- **Community manga LaMa (verified 2026-11-18 by comparing tensors):** big-lama fine-tuned on ~300k manga and anime images. Its training data and masks are undocumented, and it may have seen Manga109 or OpenMantra, so state that caveat wherever it's reported. It's one model in three formats, with all 989 generator tensors bit-identical:
+  - `dreMaz/AnimeMangaInpainting` `lama_large_512px.ckpt`: PyTorch pickle, key `gen_state_dict`, SHA-256 `11d30fbb…`. Load with `weights_only=True`.
+  - `Sanster/models` release `AnimeMangaInpainting`, `anime-manga-big-lama.pt`: TorchScript, SHA-256 `479d3afd…`.
+  - `mayocream/lama-manga` `lama-manga.safetensors`: SHA-256 `a790515e…`. Same key names as `gen_state_dict`.
+
+  None of its tensors match our big-lama. All three files hold the generator only, with no discriminator. The TorchScript file is `forward(mask, image)`, while our `big-lama.pt` is `forward(img, mask)`, so `LamaInpainter` needs the argument order set per checkpoint. Downloaded to `checkpoints/community/`.
 - **comic-text-detector quirks:** it was **trained partly on Manga109-s**, so detection on Manga109 pages may look better than on unseen manga. It predates NumPy 2 and modern setuptools, so `src/pipeline/detect.py` applies shims (`np.bool8/int0/float_`, a `pkg_resources.parse_version` stand-in). Its import chain needs wandb/onnx/onnxruntime/onnxsim/torchsummary/matplotlib installed; empty placeholder modules break torch. It also calls `logging.basicConfig(INFO)` on import.
 - Local Mac: MPS works for LaMa (2 s per page vs. 9 s on CPU), manga-ocr, and NLLB. The detector runs on CPU unless CUDA is available.
 
