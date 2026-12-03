@@ -50,3 +50,28 @@ class LamaInpainter(Inpainter):
             out = self.model(img_t, mask_t)
         out = out[0].permute(1, 2, 0).cpu().numpy()[:H, :W]
         return (out * 255).clip(0, 255).round().astype(np.uint8)
+
+
+def sha256_file(path: str | Path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def build_inpainter(cfg: dict, device: str = "cpu") -> tuple[Inpainter, dict]:
+    """Inpainter from a config block ({name: telea, radius} or {name: lama, weights}).
+
+    Also returns a record for the run config. For LaMa it holds the checkpoint's SHA-256,
+    which CLAUDE.md requires in every Exp. 1 run config.
+    """
+    name = cfg["name"]
+    if name == "telea":
+        radius = cfg.get("radius", 3)
+        return TeleaInpainter(radius), {"name": name, "radius": radius}
+    if name == "lama":
+        inpainter = LamaInpainter(cfg["weights"], device=device)
+        return inpainter, {"name": name, "weights": str(cfg["weights"]), "sha256": sha256_file(cfg["weights"])}
+    raise ValueError(f"unknown inpainter {name!r}")
