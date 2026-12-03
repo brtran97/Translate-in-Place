@@ -13,7 +13,8 @@ Samples use the format in src/data/synth/io.py. Outputs go to results/inpainting
 
 Group PSNR is computed from the group's mean MSE, so exact fills (MSE 0) still count and every
 condition averages over the same samples. A run refuses to write into a folder that already holds
-results unless --overwrite is given (--debug implies it), which clears the folder first.
+results unless --overwrite is given, which clears the folder first. --debug implies it only for a folder
+whose name ends in _debug.
 
 Usage:
     python -m src.experiments.inpainting.run_eval --config configs/inpainting/telea.yaml
@@ -229,7 +230,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--device", default=None, help="auto | cpu | mps | cuda (overrides the config)")
     ap.add_argument("--overwrite", action="store_true", help="replace the results of an earlier run in the same folder")
     ap.add_argument("--debug", action="store_true",
-                    help="3 samples on CPU, run name '<run_name>_debug', overwrites the previous debug run")
+                    help="3 samples on CPU, run name '<run_name>_debug'. Overwrites only a folder whose name "
+                         "ends in _debug, so it can never clear a real run")
     args = ap.parse_args(argv)
 
     cfg = yaml.safe_load(Path(args.config).read_text())
@@ -246,7 +248,9 @@ def main(argv: list[str] | None = None) -> None:
     cfg["run_name"] = run_name
     out_dir = Path(args.out_dir) if args.out_dir else Path("results/inpainting") / run_name
 
-    summary = run(cfg, out_dir, limit, overwrite=args.overwrite or args.debug)
+    # --debug may replace an earlier debug run, never a real one (--overwrite is still explicit).
+    overwrite = args.overwrite or (args.debug and out_dir.name.endswith("_debug"))
+    summary = run(cfg, out_dir, limit, overwrite=overwrite)
     allm = summary["results"].get("all", {})
     print(f"{summary['n_samples']} samples, device={summary['environment']['device']} -> {out_dir}")
     for mode, g in allm.items():

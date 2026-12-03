@@ -75,7 +75,9 @@ def load_sample(sample_dir: str | Path) -> Sample:
 def sample_dirs(root: str | Path, limit: int | None = None) -> list[Path]:
     """Every non-hidden subfolder of `root`, sorted. Each one must be a complete sample:
     load_sample raises on missing files, so a half-written sample can't drop out silently.
-    (The generator should write each sample to a temporary folder and rename it when complete.)"""
+    The generator should write each sample to a temporary folder and rename it when complete.
+    That temporary folder must be hidden (name starting with '.') or live outside `root`: any
+    visible subfolder counts as a sample, and an incomplete one raises."""
     root = Path(root)
     if not root.is_dir():
         raise FileNotFoundError(f"sample root not found: {root}")

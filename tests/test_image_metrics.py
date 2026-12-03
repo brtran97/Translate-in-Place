@@ -392,7 +392,19 @@ def test_cli_debug(tmp_path):
     make_samples(tmp_path / "samples", 4)
     cfg_path = tmp_path / "cfg.yaml"
     cfg_path.write_text(yaml.safe_dump(_cfg(tmp_path / "samples")))
-    for _ in range(2):  # --debug overwrites its previous run
-        main(["--config", str(cfg_path), "--debug", "--out-dir", str(tmp_path / "run")])
-    summary = json.loads((tmp_path / "run" / "summary.json").read_text())
+    for _ in range(2):  # --debug overwrites its previous debug run
+        main(["--config", str(cfg_path), "--debug", "--out-dir", str(tmp_path / "run_debug")])
+    summary = json.loads((tmp_path / "run_debug" / "summary.json").read_text())
     assert summary["n_samples"] == 3 and summary["run_name"] == "telea_debug"
+
+
+def test_cli_debug_never_clears_a_real_run(tmp_path):
+    make_samples(tmp_path / "samples", 2)
+    cfg_path = tmp_path / "cfg.yaml"
+    cfg_path.write_text(yaml.safe_dump(_cfg(tmp_path / "samples")))
+    real = tmp_path / "telea"
+    main(["--config", str(cfg_path), "--out-dir", str(real)])
+    before = (real / "summary.json").read_text()
+    with pytest.raises(FileExistsError, match="--overwrite"):
+        main(["--config", str(cfg_path), "--debug", "--out-dir", str(real)])
+    assert (real / "summary.json").read_text() == before

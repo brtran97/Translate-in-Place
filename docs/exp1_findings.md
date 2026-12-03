@@ -2,6 +2,12 @@
 
 Observations from building and running the text-removal evaluation that may be useful for the report or the presentation. Each entry says what was measured, on what data, and how to reproduce it. Entries measured on fake data are marked as such, and need confirming on the real synthetic test set before they're reported as results.
 
+## Reporting conventions
+
+- **Group PSNR comes from the group's mean squared error**, not from averaging per-sample PSNR. Describe it in the report as "PSNR computed from the mean squared error over the group's samples". This is what `summary.json` reports. It keeps exact fills (MSE 0, where per-sample PSNR is undefined) in every group, so every condition is averaged over the same samples.
+- **Confidence intervals for PSNR** resample the per-sample errors (MSE), recompute the mean MSE, and convert it to PSNR afterwards. Don't resample per-sample PSNR values.
+- **All image metrics are scored inside the fixed per-sample region E** = box mask ∪ pixel mask dilated 5 px, the same for every method and inference mask (see CLAUDE.md, Core experiment 1).
+
 ## 2026-12-03: on screentone, a plain white fill beats Telea on MAE
 
 **Status:** observed on fake samples. To be confirmed in stage 1, step 6, where "fill with white" runs as a trivial reference row next to Telea, big-lama and the community manga LaMa.
