@@ -1,0 +1,22 @@
+# Exp. 1, condition C0: OpenCV Telea on the synthetic test split.
+# python -m src.experiments.inpainting.run_eval --config configs/inpainting/telea.yaml [--debug]
+run_name: telea
+data:
+  root: data/synth/test       # written by the generator (Task #5), format in src/data/synth/io.py
+  limit: null
+inpainter:
+  name: telea
+  radius: 3                   # same as the partner's dev baseline (scripts/run_baselines.py)
+inference_masks: [pixel, pixel_dil5, box]   # H4 ablation
+metrics:
+  eval_dilate_px: 5           # E = mask_box | dilate(mask_pixel, 5), fixed per sample (decided 2026-12-03)
+  outside_tol: 0              # max |input - target| allowed outside E; raise once degradations are added
+  ssim_ring_px: 5             # SSIM averaged over E grown by the window radius
+  lpips_net: alex
+  lpips_pad_px: 16
+  lpips_min_px: 64
+  lpips_pretrained: true      # false = random backbone, for tests only
+device: auto                  # LPIPS only; Telea runs on CPU
+seed: 0
+warmup_runs: 0                # set to 2-3 for LaMa (TorchScript re-optimizes per input size)
+save_outputs: true            # PNGs under results/inpainting/<run>/outputs/ (gitignored)

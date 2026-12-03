@@ -231,7 +231,7 @@ def select_pages(cfg: dict, seed: int, n_override: int | None = None) -> list[Pa
 
 def build_pipeline(cfg: dict, device: str) -> Pipeline:
     from src.pipeline.detect import ComicTextDetector
-    from src.pipeline.inpaint import LamaInpainter, TeleaInpainter
+    from src.pipeline.inpaint import build_inpainter
     from src.pipeline.ocr import MangaOCR
     from src.pipeline.translate import NLLBTranslator
 
@@ -244,12 +244,7 @@ def build_pipeline(cfg: dict, device: str) -> Pipeline:
                                 batch_size=tr.get("batch_size", 8),
                                 no_repeat_ngram_size=tr.get("no_repeat_ngram_size", 3),
                                 max_len_ratio=tr.get("max_len_ratio", 3.0))
-    if inp["name"] == "lama":
-        inpainter = LamaInpainter(inp["weights"], device=device)
-    elif inp["name"] == "telea":
-        inpainter = TeleaInpainter(inp.get("radius", 3))
-    else:
-        raise ValueError(f"unknown inpainter {inp['name']!r}")
+    inpainter, _ = build_inpainter(inp, device)
     return Pipeline(detector, ocr, translator, inpainter, cfg["mask"], cfg["typeset"])
 
 

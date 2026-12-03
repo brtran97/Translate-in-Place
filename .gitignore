@@ -236,6 +236,8 @@ wandb/
 /results/debug/
 # Pipeline outputs contain dataset pages (licensed); keep out of git
 /results/pipeline/
+# Inpainted crops come from Manga109 (licensed); only the CSV/JSON metrics are committed
+/results/inpainting/*/outputs/
 # External code cloned by scripts/download_models.py (e.g. comic-text-detector, GPL-3.0)
 /third_party/
 # OS / editor
