@@ -43,8 +43,9 @@ Question: does fine-tuning LaMa on synthetic manga data improve text removal on 
 
 - Approaches: (1) OpenCV Telea inpainting, (2) pretrained LaMa (big-lama) zero-shot, (2b) the community manga LaMa zero-shot (see Tech stack), (3) LaMa fine-tuned on our synthetic dataset
 - **Staged (decided 2026-12-03):** text removal stays a core experiment, run in two stages.
-  - **Stage 1:** the zero-shot conditions (1), (2), (2b) on the synthetic test set and real pages. Also count how much real text sits on each background type, to see how much room fine-tuning has.
-  - **Stage 2:** fine-tuning (3). We commit to it once the generator exists and the stage 1 numbers show a gap worth closing.
+  - **Stage 1:** the zero-shot conditions (1), (2), (2b) on the synthetic test set and real pages. Also count how much real text sits on each background type.
+  - **Stage 2:** fine-tuning (3), after the generator exists.
+  - Both stages run regardless of the stage 1 results. The split only sets the order of work. Stage 1 results inform how stage 2 is analyzed and reported.
 - **Models:** use only the hash-verified checkpoints listed under Tech stack, and record the checkpoint SHA-256 in every run config. The ONNX exports used in the local 24-crop development baselines (PR #8) are not used for Exp. 1, and those numbers count as development notes, not reported results.
 - Ablation: bounding-box mask vs. pixel-level text mask (optionally a dilated pixel mask)
 - Metrics on synthetic test set: PSNR, SSIM, LPIPS, FID
