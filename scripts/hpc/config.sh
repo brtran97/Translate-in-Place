@@ -2,8 +2,9 @@
 # Defaults follow the CS 7150 course guide ("Running Notebooks on Explorer", Fall 2026).
 # To change a value, put only that line in scripts/hpc/config.local.sh (gitignored).
 
-# --- Slurm. The course partition is courses-gpu: 24 h max, 1 GPU per job, 2 jobs at a time,
-# GPUs are P100 (12 GB) and V100-SXM2 (32 GB). CPU-only work (env setup) goes on "courses".
+# --- Slurm (limits per RC docs / neu-hpc skill). courses-gpu: 4 h default, 8 h max, 1 GPU per job,
+# 2 running jobs, 12 GB CPU RAM cap; GPUs are P100 (12 GB) and V100-SXM2 (32 GB).
+# courses (CPU): 4 h default, 24 h max, 256 GB RAM cap. Env setup goes there.
 ACCOUNT="cs7150.202710"                 # CS 7150 course account. Always set it: you may also have other
                                         # course accounts, and Slurm would charge the default one.
 GPU_PARTITION="courses-gpu"             # batch jobs
@@ -11,12 +12,16 @@ SHORT_PARTITION="courses-gpu"           # --debug jobs (same partition, shorter 
 INTERACTIVE_PARTITION="courses-gpu"     # srun shell
 CPU_PARTITION="courses"                 # env setup and other CPU-only work (never the login node)
 GPU_TYPE=""                             # optional gres type (empty = any GPU)
-# Big GPUs (A100 40/80 GB, H200 141 GB) on the general partitions, open to the course account.
-# 8 h max (gpu) / 2 h (gpu-short), and the queue is often a day or more. Use: submit.sh --big a100|h200
+# Big GPUs (A100 40 or 80 GB, H200 ~140 GB) on the general partitions, open to the course account.
+# gpu: 8 h max, exactly 1 GPU per job, 4 running / 8 submitted. gpu-short: 2 h max, 2 running.
+# The queue is often a day or more. Use: submit.sh --big a100|h200 (add --a100-80g for the 80 GB card).
 BIG_GPU_PARTITION="gpu"
 BIG_SHORT_PARTITION="gpu-short"
+COURSE_GPU_MEM="12G"                    # courses-gpu CPU RAM cap
+BIG_GPU_MEM="32G"                       # general gpu partitions have no such cap
 
-# --- Software. The course nodes' driver (545) supports CUDA <= 12.3, and the P100/V100 need
+# --- Software. Drivers: course nodes 545 (CUDA <= 12.3), general gpu nodes 570 (CUDA <= 12.8).
+# Pip torch bundles its own CUDA runtime, so the cuda module is optional. The P100/V100 need
 # kernels for sm_60/sm_70. transformers 5 needs torch>=2.6, and the cu12x builds of those
 # versions either need a newer driver or dropped sm_60/sm_70 (cu128). The cu118 builds have both.
 CONDA_MODULE="anaconda3/2024.06"
