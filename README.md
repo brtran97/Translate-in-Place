@@ -71,14 +71,15 @@ Tests: `pytest tests` runs the CPU tests in about 1 s. `RUN_SLOW=1 pytest tests`
 
 GPU work runs on Explorer, set up to follow the CS 7150 course guide ("Running Notebooks on Explorer"). Batch jobs (`sbatch`) handle real runs; a thin Open OnDemand notebook handles quick interactive checks. Both call the same `src/` code. Each person sets this up on their own account.
 
-**Bigger GPUs:** the general `gpu` / `gpu-short` partitions (A100, H200; 8 h / 2 h max) also accept our account, but their queue was about 1.5 days on 2026-11-15. Add `--big a100` or `--big h200` to `submit.sh` for jobs that need them (e.g. LaMa fine-tuning), and check the wait first with `--test-only`.
+**Bigger GPUs:** the general `gpu` / `gpu-short` partitions (A100 40 or 80 GB, H200 ~140 GB; 8 h / 2 h max; exactly 1 GPU per job; 4 running / 8 submitted jobs on `gpu`) also accept our account, but their queue was about 1.5 days on 2026-11-15. Add `--big a100` or `--big h200` to `submit.sh` for jobs that need them (e.g. LaMa fine-tuning), and check the wait first with `--test-only`. `--big a100` can land on either A100 size; add `--a100-80g` to force the 80 GB card (only one node has it).
 
-**What the course gives us:** account `cs7150.202710`, partition `courses-gpu` (P100 12 GB or V100 32 GB, 1 GPU per job, 2 jobs at a time, up to 24 h), `courses` for CPU-only work, and a private folder `/courses/CS7150.202710/students/<user>` (only you and course staff can see it). `scripts/hpc/config.sh` already has these values; put any personal overrides in `scripts/hpc/config.local.sh` (gitignored).
+**What the course gives us:** account `cs7150.202710`, partition `courses-gpu` (P100 12 GB or V100 32 GB, 1 GPU per job, 2 jobs at a time, 4 h default / **8 h max**, **12 GB CPU RAM cap**), `courses` for CPU-only work (24 h max), and a private folder `/courses/CS7150.202710/students/<user>` (only you and course staff can see it). `scripts/hpc/config.sh` already has these values; put any personal overrides in `scripts/hpc/config.local.sh` (gitignored).
 
 **Rules from the guide that the scripts follow:**
 - **Never compute on a login node** (a bot reports it). `setup_env.sh` moves itself onto a `courses` node; jobs go through `sbatch`/`srun`.
-- **torch is pinned to the cu118 build** (`torch==2.7.1`, `torchvision==0.22.1`). The guide suggests cu121 (`torch 2.5.1`), but transformers 5 needs `torch>=2.6`. The node driver supports CUDA <= 12.3, and the cu128 wheels lack P100/V100 kernels ("no kernel image is available"), so cu118 is the build that fits. `setup_env.sh` installs it, pins it while installing the rest, and checks for `sm_60`/`sm_70`.
+- **torch is pinned to the cu118 build** (`torch==2.7.1`, `torchvision==0.22.1`). The guide suggests cu121 (`torch 2.5.1`), but transformers 5 needs `torch>=2.6`. The course nodes' driver (545) supports CUDA <= 12.3 (the general `gpu` nodes run 570, CUDA <= 12.8), and the cu128 wheels lack P100/V100 kernels ("no kernel image is available"), so cu118 is the build that fits. `setup_env.sh` installs it, pins it while installing the rest, and checks for `sm_60`/`sm_70`.
 - **Envs and caches live in your course folder**, not `$HOME` (75 GB, a full home kills OOD sessions) and not `/scratch` (purged monthly).
+- **Never `conda init`, never `module load` in `.bashrc`, and don't `module purge`** (it drops the compute nodes' internet proxy; fix with `module load explorer`). The scripts load modules themselves.
 - **pip runs as `<env>/bin/python -m pip`**, so nothing lands in `~/.local`.
 - **Free the GPU when done**: idle GPU jobs are cancelled after 1 h, and the pool is shared with the class.
 
@@ -110,11 +111,12 @@ bash scripts/hpc/submit.sh --test-only --big a100 scripts/hpc/run_pipeline.sbatc
 squeue -u $USER                                                                   # job status
 tail -f logs/tip-pipeline-<jobid>.out                                             # live log
 seff <jobid>                                                                      # CPU/memory actually used
+gpu-logs <jobid>                                                                  # GPU utilization per 5 min (from a compute node)
 ```
 
 `scripts/hpc/run_pipeline.sbatch` is the template for experiment jobs. For an interactive GPU shell, use `bash scripts/hpc/interactive.sh`.
 
-**4. Interactive notebook:** OnDemand → My Interactive Sessions → **JupyterLab (Python)** under Courses. Tick "Local Anaconda install", path `/courses/CS7150.202710/shared/env/cs7150/bin` (the shared course env runs JupyterLab), working directory `/courses/CS7150.202710/students/<user>`, partition `courses-gpu`, CUDA module `cuda/12.1.1`, 1–2 h, 4 CPUs, 16 GB. In the file browser, open `Translate-in-Place/notebooks/01_explorer_pipeline.ipynb` (through the `~/Translate-in-Place` link from step 1) and pick the **Python (tip)** kernel (our env, registered by `setup_env.sh`). Delete the session when done.
+**4. Interactive notebook:** OnDemand → My Interactive Sessions → **JupyterLab (Python)** under Courses. Tick "Local Anaconda install", path `/courses/CS7150.202710/shared/env/cs7150/bin` (the shared course env runs JupyterLab), working directory `/courses/CS7150.202710/students/<user>`, partition `courses-gpu`, CUDA module `cuda/12.1.1`, 1–2 h, 4 CPUs, 12 GB (the partition's cap). In the file browser, open `Translate-in-Place/notebooks/01_explorer_pipeline.ipynb` (through the `~/Translate-in-Place` link from step 1) and pick the **Python (tip)** kernel (our env, registered by `setup_env.sh`). Delete the session when done.
 
 **5. Copy results to your laptop** (run on the laptop):
 
@@ -122,7 +124,12 @@ seff <jobid>                                                                    
 rsync -av <user>@xfer.discovery.neu.edu:/courses/CS7150.202710/students/<user>/Translate-in-Place/results/pipeline/demo/ results/pipeline/demo-explorer/
 ```
 
-**Storage rules:** `/scratch/$USER` is large but **purged monthly and not backed up**: use it only for big temporary outputs (synthetic data, training checkpoints) and copy anything you need to keep back to your course folder.
+**Storage rules:**
+- `/scratch/$USER` is large but **purged monthly and not backed up**: use it only for big temporary outputs (synthetic data) and copy anything you need to keep back to your course folder. Write training checkpoints to the course folder, not scratch, or a purge can take the restart state with it.
+- The course space is **1 TB shared by the whole class**, and **student folders are deleted when the course ends**. Copy final checkpoints and results off Explorer before then (checkpoints go to the Hugging Face Hub).
+- Copies *within* the cluster (scratch ↔ course folder) run on a compute node (`srun -p courses --account=cs7150.202710 --pty bash`), not the login node. `check-quota <path>` (also from a compute node) shows usage.
+
+**Long jobs:** `courses-gpu` and `gpu` stop jobs at 8 h. Longer training must checkpoint and resume, run as a serial job array (`#SBATCH --array=1-N%1`, one task at a time, each loading the latest checkpoint). Routine maintenance is the **first Tuesday of every month**; Slurm won't start a job that can't finish before it.
 
 ## Repo structure
 
