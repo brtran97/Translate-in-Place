@@ -244,7 +244,7 @@ def build_pipeline(cfg: dict, device: str) -> Pipeline:
                                 batch_size=tr.get("batch_size", 8),
                                 no_repeat_ngram_size=tr.get("no_repeat_ngram_size", 3),
                                 max_len_ratio=tr.get("max_len_ratio", 3.0))
-    inpainter, _ = build_inpainter(inp, device)
+    inpainter, cfg["inpainter_record"] = build_inpainter(inp, device)  # holds LaMa's SHA-256
     return Pipeline(detector, ocr, translator, inpainter, cfg["mask"], cfg["typeset"])
 
 
@@ -297,6 +297,8 @@ def main() -> None:
     s = time.perf_counter()
     pipeline = build_pipeline(cfg, device)
     print(f"models loaded in {time.perf_counter() - s:.1f}s")
+    # Rewrite the config now that it holds the inpainter record (checkpoint SHA-256).
+    (out_dir / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True))
     pipeline.run(pages, out_dir)
     print(f"done: {out_dir}")
 

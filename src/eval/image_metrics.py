@@ -10,7 +10,9 @@ sample gets one evaluation region E, the same for every method and every inferen
 A tight inference mask scores the copied-back pixels in E too: they are exact where the input
 already equals the clean target, and leftover text edges count as error.
 
-- MAE, PSNR: RGB in [0, 255] over the pixels in E. PSNR is None when MSE is 0.
+- MAE, MSE, PSNR: RGB in [0, 255] over the pixels in E. Per-sample PSNR is None when MSE is 0 (an
+  exact fill). Group PSNR is computed from the group's mean MSE (decided 2026-12-03), so exact fills
+  still count and every condition averages over the same samples.
 - SSIM: the SSIM map (Gaussian 11x11, sigma 1.5, Wang et al. 2004) averaged over E grown by the
   window radius (5 px), so the seam between fill and original counts.
 - LPIPS (AlexNet): on E's bounding box, padded and enlarged to at least 64x64, clipped to the image.
@@ -81,7 +83,12 @@ def masked_mae_psnr(pred: np.ndarray, target: np.ndarray, region: np.ndarray) ->
         raise ValueError("empty evaluation region")
     d = _rgb(pred)[r].astype(np.float64) - _rgb(target)[r]
     mse = float(np.mean(d ** 2))
-    return {"mae": float(np.mean(np.abs(d))), "psnr": 10 * math.log10(255 ** 2 / mse) if mse else None}
+    return {"mae": float(np.mean(np.abs(d))), "mse": mse, "psnr": psnr_from_mse(mse)}
+
+
+def psnr_from_mse(mse: float) -> float | None:
+    """PSNR in dB for 8-bit data; None when MSE is 0 (an exact fill)."""
+    return 10 * math.log10(255 ** 2 / mse) if mse else None
 
 
 def ssim_map(a: np.ndarray, b: np.ndarray) -> np.ndarray:

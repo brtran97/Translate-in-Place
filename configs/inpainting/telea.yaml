@@ -11,6 +11,7 @@ inference_masks: [pixel, pixel_dil5, box]   # H4 ablation
 metrics:
   eval_dilate_px: 5           # E = mask_box | dilate(mask_pixel, 5), fixed per sample (decided 2026-12-03)
   outside_tol: 0              # max |input - target| allowed outside E; raise once degradations are added
+  pred_outside_tol: 2         # max change the raw prediction may make outside the hole (before compositing)
   ssim_ring_px: 5             # SSIM averaged over E grown by the window radius
   lpips_net: alex
   lpips_pad_px: 16

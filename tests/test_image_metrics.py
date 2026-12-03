@@ -9,6 +9,7 @@ import json
 import math
 import os
 import random
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -19,8 +20,8 @@ from PIL import Image, ImageDraw
 from src.data.mock_manga109 import _draw_screentone, make_page
 from src.data.synth.io import Sample, iter_samples, load_sample, save_sample
 from src.eval.image_metrics import (LPIPSBox, check_outside, composite, eval_region, lpips_box,
-                                    masked_mae_psnr, masked_ssim, score, ssim_map)
-from src.experiments.inpainting.run_eval import inference_mask, main, run
+                                    masked_mae_psnr, masked_ssim, psnr_from_mse, score, ssim_map)
+from src.experiments.inpainting.run_eval import inference_mask, main, run, summarize
 
 RNG = np.random.default_rng(0)
 
@@ -226,26 +227,59 @@ def test_inference_masks_nest():
 
 # ------------------------------------------------------------------ runner
 
+CONFIG = Path(__file__).resolve().parents[1] / "configs" / "inpainting" / "telea.yaml"
+
+
 def _cfg(root: Path) -> dict:
-    cfg = yaml.safe_load(Path("configs/inpainting/telea.yaml").read_text())
+    cfg = yaml.safe_load(CONFIG.read_text())
     cfg["data"]["root"] = str(root)
     cfg["metrics"]["lpips_pretrained"] = False
     cfg["device"] = "cpu"
     return cfg
 
 
+def _rows(path: Path) -> list[dict]:
+    with open(path, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def _use_inpainter(monkeypatch, inpainter, name="fake"):
+    """Make run() use `inpainter` instead of the configured one."""
+    import src.pipeline.inpaint as inpaint_mod
+    monkeypatch.setattr(inpaint_mod, "build_inpainter", lambda cfg, device="cpu": (inpainter, {"name": name}))
+
+
+class Identity:
+    """Leaves the text in."""
+    def inpaint(self, img, mask):
+        return img.copy()
+
+
+class Oracle:
+    """Test-only: fills the hole with the clean ground-truth target, so every score must be perfect."""
+    def __init__(self, samples):
+        self.samples = samples
+
+    def inpaint(self, img, mask):
+        s = next(s for s in self.samples if np.array_equal(s.input, img))
+        return np.where(mask[:, :, None] > 127, s.target, img)
+
+
 def test_run_eval_end_to_end(tmp_path):
     make_samples(tmp_path / "samples", 3)
     out = tmp_path / "run"
-    summary = run(_cfg(tmp_path / "samples"), out)
-    rows = list(csv.DictReader(open(out / "per_sample.csv")))
+    cfg = _cfg(tmp_path / "samples")
+    summary = run(cfg, out)
+    rows = _rows(out / "per_sample.csv")
     assert len(rows) == 9 and {r["inference_mask"] for r in rows} == {"pixel", "pixel_dil5", "box"}
     assert summary["n_samples"] == 3 and summary["inpainter"] == {"name": "telea", "radius": 3}
     assert set(summary["results"]) == {"all", "white_bubble", "screentone", "line_art"}
     assert summary["results"]["all"]["box"]["n"] == 3
     assert summary["environment"]["device"] == "cpu"
+    assert all(r["pred_outside_maxdiff"] == "0" for r in rows)  # Telea leaves the outside alone
     saved = yaml.safe_load((out / "config.yaml").read_text())
     assert saved["inpainter_record"]["radius"] == 3
+    assert summary["run_name"] == saved["run_name"] == cfg["run_name"]
     assert (out / "outputs" / "box" / "s000.png").is_file()
     # every row of a sample is scored on the same region E
     by_sample = {}
@@ -254,13 +288,42 @@ def test_run_eval_end_to_end(tmp_path):
     assert all(len(v) == 1 for v in by_sample.values())
 
 
-def test_telea_beats_doing_nothing(tmp_path):
-    class Identity:
-        def inpaint(self, img, mask):
-            return img.copy()
+def test_group_psnr_from_mean_mse_keeps_exact_fills():
+    rows = [{"background": "white_bubble", "inference_mask": "box", "mae": 0.0, "mse": 0.0, "psnr": None,
+             "ssim": 1.0, "lpips": 0.0, "seconds": 0.1},
+            {"background": "white_bubble", "inference_mask": "box", "mae": 2.0, "mse": 10.0,
+             "psnr": psnr_from_mse(10.0), "ssim": 0.9, "lpips": 0.1, "seconds": 0.1}]
+    g = summarize(rows)["white_bubble"]["box"]
+    assert g["n"] == 2 and g["n_exact"] == 1 and g["mse"] == 5.0
+    assert g["psnr"] == pytest.approx(psnr_from_mse(5.0))  # the exact fill counts
+    assert summarize(rows[:1])["white_bubble"]["box"]["psnr"] is None  # only if every sample is exact
 
-    samples = make_samples(tmp_path, 1)  # white bubble
-    s = samples[0]
+
+def test_oracle_scores_perfect_on_textured_crops(tmp_path, monkeypatch):
+    """Checks the evaluation code (masks, compositing, region, metrics), not any method:
+    copying the ground truth into the hole must score perfectly for every inference mask."""
+    samples = [s for s in make_samples(tmp_path / "samples", 3) if s.background != "white_bubble"]
+    for s in list((tmp_path / "samples").iterdir()):
+        if s.name not in {x.sample_id for x in samples}:
+            shutil.rmtree(s)
+    assert {s.background for s in samples} == {"screentone", "line_art"}
+
+    _use_inpainter(monkeypatch, Oracle(samples), "oracle")
+    run(_cfg(tmp_path / "samples"), tmp_path / "oracle")
+    rows = _rows(tmp_path / "oracle" / "per_sample.csv")
+    assert len(rows) == 6
+    for r in rows:
+        assert float(r["mae"]) == 0 and r["psnr"] == "" and float(r["ssim"]) == pytest.approx(1.0)
+        assert float(r["lpips"]) == pytest.approx(0.0, abs=1e-6)
+
+    _use_inpainter(monkeypatch, Identity(), "identity")
+    run(_cfg(tmp_path / "samples"), tmp_path / "identity")
+    assert all(float(r["mae"]) > 0 for r in _rows(tmp_path / "identity" / "per_sample.csv"))
+
+
+def test_telea_beats_doing_nothing(tmp_path):
+    """Checks C0's own code: Telea must actually remove text on an easy (white bubble) case."""
+    s = make_samples(tmp_path, 1)[0]  # white bubble
     E = eval_region(s.mask_pixel, s.mask_box)
     from src.pipeline.inpaint import TeleaInpainter
     hole = (s.mask_box.astype(np.uint8)) * 255
@@ -276,18 +339,60 @@ def test_run_eval_rejects_bad_samples(tmp_path):
     arr[0, 0] = 0  # input and target now differ far outside E
     Image.fromarray(arr).save(tgt)
     with pytest.raises(ValueError, match="input and target"):
-        run(_cfg(tmp_path / "samples"), tmp_path / "run")
+        run(_cfg(tmp_path / "samples"), tmp_path / "run1")
     cfg = _cfg(tmp_path / "samples")
     cfg["metrics"]["outside_tol"] = 255
     cfg["inference_masks"] = ["pixel_dil9"]  # larger than E's 5 px dilation
     with pytest.raises(ValueError, match="outside the evaluation region"):
-        run(cfg, tmp_path / "run")
+        run(cfg, tmp_path / "run2")
+
+
+def test_inpainter_changing_pixels_outside_hole_fails(tmp_path, monkeypatch):
+    class Shifted:  # e.g. a padding bug: the whole output moves by a pixel
+        def inpaint(self, img, mask):
+            return np.roll(img, 1, axis=1)
+
+    make_samples(tmp_path / "samples", 2)
+    _use_inpainter(monkeypatch, Shifted())
+    with pytest.raises(ValueError, match="changed pixels outside the hole"):
+        run(_cfg(tmp_path / "samples"), tmp_path / "run")
+
+
+def test_out_dir_guard_and_overwrite(tmp_path):
+    make_samples(tmp_path / "samples", 2)
+    cfg, out = _cfg(tmp_path / "samples"), tmp_path / "run"
+    run(cfg, out)
+    (out / "outputs" / "box" / "stale.png").write_bytes(b"old")
+    with pytest.raises(FileExistsError, match="--overwrite"):
+        run(cfg, out)
+    run(cfg, out, overwrite=True)
+    assert not (out / "outputs" / "box" / "stale.png").exists()  # cleared, not mixed
+    other = tmp_path / "not_a_run"
+    other.mkdir()
+    (other / "notes.txt").write_text("keep me")
+    with pytest.raises(FileExistsError, match="no config.yaml"):
+        run(cfg, other, overwrite=True)
+    assert (other / "notes.txt").exists()
+
+
+def test_missing_root_writes_nothing(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        run(_cfg(tmp_path / "nowhere"), tmp_path / "run")
+    assert not (tmp_path / "run").exists()
+
+
+def test_half_written_sample_raises(tmp_path):
+    make_samples(tmp_path / "samples", 2)
+    (tmp_path / "samples" / "s001" / "meta.json").unlink()  # generator killed mid-write
+    with pytest.raises(FileNotFoundError, match="meta.json"):
+        list(iter_samples(tmp_path / "samples"))
 
 
 def test_cli_debug(tmp_path):
     make_samples(tmp_path / "samples", 4)
     cfg_path = tmp_path / "cfg.yaml"
     cfg_path.write_text(yaml.safe_dump(_cfg(tmp_path / "samples")))
-    main(["--config", str(cfg_path), "--debug", "--out-dir", str(tmp_path / "run")])
+    for _ in range(2):  # --debug overwrites its previous run
+        main(["--config", str(cfg_path), "--debug", "--out-dir", str(tmp_path / "run")])
     summary = json.loads((tmp_path / "run" / "summary.json").read_text())
-    assert summary["n_samples"] == 3 and summary["run_name"] == "run"
+    assert summary["n_samples"] == 3 and summary["run_name"] == "telea_debug"

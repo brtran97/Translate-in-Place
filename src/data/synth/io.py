@@ -72,15 +72,22 @@ def load_sample(sample_dir: str | Path) -> Sample:
     return s
 
 
-def iter_samples(root: str | Path, limit: int | None = None) -> Iterator[Sample]:
-    """Samples under `root`, sorted by sample id."""
+def sample_dirs(root: str | Path, limit: int | None = None) -> list[Path]:
+    """Every non-hidden subfolder of `root`, sorted. Each one must be a complete sample:
+    load_sample raises on missing files, so a half-written sample can't drop out silently.
+    (The generator should write each sample to a temporary folder and rename it when complete.)"""
     root = Path(root)
     if not root.is_dir():
         raise FileNotFoundError(f"sample root not found: {root}")
-    dirs = sorted(p for p in root.iterdir() if p.is_dir() and (p / "meta.json").is_file())
+    dirs = sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith("."))
     if not dirs:
-        raise FileNotFoundError(f"no samples (folders with meta.json) under {root}")
-    for d in dirs[:limit]:
+        raise FileNotFoundError(f"no sample folders under {root}")
+    return dirs[:limit]
+
+
+def iter_samples(root: str | Path, limit: int | None = None) -> Iterator[Sample]:
+    """Samples under `root`, sorted by sample id."""
+    for d in sample_dirs(root, limit):
         yield load_sample(d)
 
 
