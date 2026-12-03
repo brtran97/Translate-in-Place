@@ -1,0 +1,264 @@
+{
+  "book": "balloon_dream",
+  "context_bubbles": 0,
+  "model": "facebook/nllb-200-distilled-600M",
+  "model_revision": "f8d333a098d19b4fd9a8b18f94170487ad3f821d",
+  "translator_config": {
+    "model": "facebook/nllb-200-distilled-600M",
+    "src_lang": "jpn_Jpan",
+    "tgt_lang": "eng_Latn",
+    "num_beams": 4,
+    "max_new_tokens": 128,
+    "batch_size": 8,
+    "no_repeat_ngram_size": 3,
+    "max_len_ratio": 3.0
+  },
+  "device": "cuda",
+  "torch_version": "2.14.1+cu130",
+  "transformers_version": "5.19.0",
+  "annotation_sha256": "0f50ef5d7f28d61000aa20695851aab8604b7beeb3541cb6d2823db5a3b5e9e3",
+  "pages": [
+    {
+      "page": "000",
+      "annotated": 6,
+      "scored": 6,
+      "chrf": 47.45501798853146
+    },
+    {
+      "page": "001",
+      "annotated": 5,
+      "scored": 5,
+      "chrf": 50.963739541997235
+    },
+    {
+      "page": "002",
+      "annotated": 2,
+      "scored": 2,
+      "chrf": 13.575205131176658
+    },
+    {
+      "page": "003",
+      "annotated": 12,
+      "scored": 12,
+      "chrf": 35.320003108161934
+    },
+    {
+      "page": "004",
+      "annotated": 11,
+      "scored": 11,
+      "chrf": 28.465623522635013
+    },
+    {
+      "page": "005",
+      "annotated": 9,
+      "scored": 9,
+      "chrf": 30.530798399015257
+    },
+    {
+      "page": "006",
+      "annotated": 6,
+      "scored": 6,
+      "chrf": 39.93691889332987
+    },
+    {
+      "page": "007",
+      "annotated": 15,
+      "scored": 15,
+      "chrf": 25.004450232769994
+    },
+    {
+      "page": "008",
+      "annotated": 13,
+      "scored": 13,
+      "chrf": 37.787364434520825
+    },
+    {
+      "page": "009",
+      "annotated": 16,
+      "scored": 16,
+      "chrf": 34.49827275925843
+    },
+    {
+      "page": "010",
+      "annotated": 6,
+      "scored": 6,
+      "chrf": 42.465601053237364
+    },
+    {
+      "page": "011",
+      "annotated": 8,
+      "scored": 8,
+      "chrf": 41.843787070847924
+    },
+    {
+      "page": "012",
+      "annotated": 9,
+      "scored": 9,
+      "chrf": 24.16650686565592
+    },
+    {
+      "page": "013",
+      "annotated": 12,
+      "scored": 12,
+      "chrf": 28.34840051124292
+    },
+    {
+      "page": "014",
+      "annotated": 13,
+      "scored": 13,
+      "chrf": 23.447642071627143
+    },
+    {
+      "page": "015",
+      "annotated": 10,
+      "scored": 10,
+      "chrf": 39.39119169595299
+    },
+    {
+      "page": "016",
+      "annotated": 12,
+      "scored": 12,
+      "chrf": 36.89388041571978
+    },
+    {
+      "page": "017",
+      "annotated": 6,
+      "scored": 6,
+      "chrf": 35.420812487565975
+    },
+    {
+      "page": "018",
+      "annotated": 3,
+      "scored": 3,
+      "chrf": 16.525341471489508
+    },
+    {
+      "page": "019",
+      "annotated": 11,
+      "scored": 11,
+      "chrf": 29.973727295262165
+    },
+    {
+      "page": "020",
+      "annotated": 6,
+      "scored": 6,
+      "chrf": 27.1463637755607
+    },
+    {
+      "page": "021",
+      "annotated": 10,
+      "scored": 10,
+      "chrf": 38.59292136395726
+    },
+    {
+      "page": "022",
+      "annotated": 11,
+      "scored": 11,
+      "chrf": 22.994407518838994
+    },
+    {
+      "page": "023",
+      "annotated": 9,
+      "scored": 9,
+      "chrf": 27.397891385164673
+    },
+    {
+      "page": "024",
+      "annotated": 5,
+      "scored": 5,
+      "chrf": 14.040784864512181
+    },
+    {
+      "page": "025",
+      "annotated": 8,
+      "scored": 8,
+      "chrf": 25.243639365984134
+    },
+    {
+      "page": "026",
+      "annotated": 9,
+      "scored": 9,
+      "chrf": 36.287169104438334
+    },
+    {
+      "page": "027",
+      "annotated": 12,
+      "scored": 12,
+      "chrf": 19.650623358728637
+    },
+    {
+      "page": "028",
+      "annotated": 9,
+      "scored": 9,
+      "chrf": 23.76300184000959
+    },
+    {
+      "page": "029",
+      "annotated": 8,
+      "scored": 8,
+      "chrf": 29.834596602144792
+    },
+    {
+      "page": "030",
+      "annotated": 2,
+      "scored": 2,
+      "chrf": 12.86512523379582
+    },
+    {
+      "page": "031",
+      "annotated": 2,
+      "scored": 2,
+      "chrf": 19.373211130758396
+    },
+    {
+      "page": "032",
+      "annotated": 6,
+      "scored": 6,
+      "chrf": 24.202457738832734
+    },
+    {
+      "page": "035",
+      "annotated": 13,
+      "scored": 13,
+      "chrf": 28.0198349781495
+    },
+    {
+      "page": "036",
+      "annotated": 11,
+      "scored": 11,
+      "chrf": 38.84144633552223
+    },
+    {
+      "page": "037",
+      "annotated": 8,
+      "scored": 8,
+      "chrf": 28.730613844552934
+    }
+  ],
+  "scored": 314,
+  "pages_without_scorable_pairs": [
+    "033",
+    "034"
+  ],
+  "skipped_empty_source_or_reference": 0,
+  "punctuation_passthrough": 10,
+  "empty_predictions": 0,
+  "chrf": 31.314077965079445,
+  "metric_signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:0|space:no|version:2.6.0",
+  "comet": 0.6766524314880371,
+  "comet_scored": 314,
+  "comet_model": {
+    "model": "Unbabel/wmt22-comet-da",
+    "revision": "2760a223ac957f30acfb18c8aa649b01cf1d75f2",
+    "package": "2.2.7",
+    "sample": "same bubbles with valid output from every compared method"
+  },
+  "score_inputs": [
+    {
+      "method": "NLLB",
+      "path": "outputs/translation_baseline/nllb_balloon_dream_full_dev/predictions.json",
+      "field": "prediction_en",
+      "sha256": "78a93096d340c02be231d6f78b447c7258be6bc594322d281905d68190a086a7"
+    }
+  ]
+}

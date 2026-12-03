@@ -1,0 +1,32 @@
+{
+  "sample_id": "020",
+  "split": "dev",
+  "source_work": "boureisougi",
+  "source_page": "data/raw/open_mantra/boureisougi/ja/012.jpg",
+  "crop_box_xyxy": [
+    310,
+    652,
+    566,
+    908
+  ],
+  "background_category": "screentone",
+  "background": "fine-grained shading and crosshatched food texture",
+  "text": "こんにちは！",
+  "font": "Yu Mincho Demibold (Windows Fonts/yumindb.ttf)",
+  "font_size_px": 34,
+  "position": "centered",
+  "generator": "scripts/add_text.py",
+  "lettering_style": "dramatic",
+  "layout": "horizontal",
+  "rotation_degrees": 0,
+  "fill": "black",
+  "stroke": "white",
+  "stroke_width_px": 2,
+  "shadow_offset_px": 4,
+  "mask": "0 = keep, 255 = inpaint; all nonzero text alpha; no dilation",
+  "mask_pixels": 4327,
+  "clean": "data/dev/clean/020.png",
+  "input": "data/dev/input/020.png",
+  "mask_image": "data/dev/mask/020.png",
+  "variant_of": "012"
+}

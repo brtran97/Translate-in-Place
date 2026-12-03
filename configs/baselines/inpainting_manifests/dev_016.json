@@ -1,0 +1,31 @@
+{
+  "sample_id": "016",
+  "split": "dev",
+  "source_work": "boureisougi",
+  "source_page": "data/raw/open_mantra/boureisougi/ja/022.jpg",
+  "crop_box_xyxy": [
+    472,
+    374,
+    728,
+    630
+  ],
+  "background_category": "portrait",
+  "background": "light face contours and overlapping hair strands",
+  "text": "こんにちは！",
+  "font": "Yu Gothic Bold (Windows Fonts/YuGothB.ttc)",
+  "font_size_px": 33,
+  "position": "centered",
+  "generator": "scripts/add_text.py",
+  "lettering_style": "standard",
+  "layout": "horizontal",
+  "rotation_degrees": 0,
+  "fill": "black",
+  "stroke": "black",
+  "stroke_width_px": 1,
+  "shadow_offset_px": 0,
+  "mask": "0 = keep, 255 = inpaint; all nonzero text alpha; no dilation",
+  "mask_pixels": 2479,
+  "clean": "data/dev/clean/016.png",
+  "input": "data/dev/input/016.png",
+  "mask_image": "data/dev/mask/016.png"
+}

@@ -154,3 +154,7 @@ TODO
 
 ## Results
 TODO
+
+## Local baseline experiments
+
+See the [local baseline guide](docs/Local_Baselines.md) for the OpenMantra inpainting and manga-image-translator typesetting runs, shared results, and reproduction commands.

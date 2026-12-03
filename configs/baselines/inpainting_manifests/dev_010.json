@@ -1,0 +1,31 @@
+{
+  "sample_id": "010",
+  "split": "dev",
+  "source_work": "tencho_isoro",
+  "source_page": "data/raw/open_mantra/tencho_isoro/ja/007.jpg",
+  "crop_box_xyxy": [
+    405,
+    92,
+    661,
+    348
+  ],
+  "background_category": "architecture",
+  "background": "window lattice with a foreground overlap",
+  "text": "こんにちは！",
+  "font": "Yu Gothic Bold (Windows Fonts/YuGothB.ttc)",
+  "font_size_px": 33,
+  "position": "centered",
+  "generator": "scripts/add_text.py",
+  "lettering_style": "standard",
+  "layout": "horizontal",
+  "rotation_degrees": 0,
+  "fill": "black",
+  "stroke": "black",
+  "stroke_width_px": 1,
+  "shadow_offset_px": 0,
+  "mask": "0 = keep, 255 = inpaint; all nonzero text alpha; no dilation",
+  "mask_pixels": 2479,
+  "clean": "data/dev/clean/010.png",
+  "input": "data/dev/input/010.png",
+  "mask_image": "data/dev/mask/010.png"
+}
