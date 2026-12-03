@@ -48,8 +48,8 @@ Question: does fine-tuning LaMa on synthetic manga data improve text removal on 
   - Both stages run regardless of the stage 1 results. The split only sets the order of work. Stage 1 results inform how stage 2 is analyzed and reported.
 - **Models:** use only the hash-verified checkpoints listed under Tech stack, and record the checkpoint SHA-256 in every run config. The ONNX exports used in the local 24-crop development baselines (PR #8) are not used for Exp. 1, and those numbers count as development notes, not reported results.
 - Ablation: bounding-box mask vs. pixel-level text mask (optionally a dilated pixel mask)
-- Metrics on synthetic test set: PSNR, SSIM, LPIPS, FID
-- Metric on real pages: residual-text score (run OCR on the inpainted output, count leftover characters)
+- Metrics on synthetic test set: PSNR, SSIM, LPIPS, FID. **Computed inside the mask** (decided 2026-12-03): MAE/PSNR on masked pixels, SSIM over the mask plus a thin ring, LPIPS on a padded box around the hole, FID on full crops. Every method copies the pixels outside the mask back, so full-crop scores would only dilute the differences and mix in mask size.
+- Metric on real pages: residual-text score (run OCR on the inpainted output, count leftover characters). Page set: all 214 OpenMantra pages plus 10 seeded pages per Manga109 test title (110). It can be raised to 30 per title later.
 - Report results per background type: white bubble, screentone, line art, dark fill
 
 ## Core experiment 2: Context-aware translation
