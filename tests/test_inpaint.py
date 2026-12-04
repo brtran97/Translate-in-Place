@@ -13,7 +13,7 @@ import pytest
 import torch
 import yaml
 
-from src.pipeline.inpaint import LamaInpainter, build_inpainter, sha256_file
+from src.pipeline.inpaint import LamaInpainter, build_inpainter, check_sha256_pin, sha256_file
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs" / "inpainting"
 LAMA_CONFIGS = {"C1": CONFIGS / "big_lama.yaml", "C2": CONFIGS / "community_lama.yaml"}
@@ -76,8 +76,37 @@ def test_sha256_pin(tmp_path):
     path = _save(ImgMask(), tmp_path / "stub.pt")
     with pytest.raises(ValueError, match="does not match"):
         build_inpainter({"name": "lama", "weights": str(path), "sha256": "0" * 64})
-    _, record = build_inpainter({"name": "lama", "weights": str(path), "sha256": sha256_file(path).upper()})
+    _, record = build_inpainter({"name": "lama", "weights": str(path), "sha256": sha256_file(path).upper() + " "})
     assert record["sha256"] == sha256_file(path)
+
+
+def test_sha256_pin_checked_before_loading(tmp_path):
+    """A file that isn't TorchScript: loading it would raise a different error, so this proves the order."""
+    junk = tmp_path / "junk.pt"
+    junk.write_bytes(b"not a model")
+    with pytest.raises(ValueError, match="does not match"):
+        build_inpainter({"name": "lama", "weights": str(junk), "sha256": "0" * 64})
+
+
+@pytest.mark.parametrize("bad", ["0x" + "a" * 62, "a" * 63, "a" * 65, "g" * 64, "a" * 32 + "_" + "a" * 31, 31, None])
+def test_sha256_pin_format(bad, tmp_path):
+    with pytest.raises(ValueError, match="64 hex"):
+        check_sha256_pin(bad)
+    path = _save(ImgMask(), tmp_path / "stub.pt")
+    with pytest.raises(ValueError, match="64 hex"):  # a bad pin is a config error, not a hash mismatch
+        build_inpainter({"name": "lama", "weights": str(path), "sha256": bad})
+
+
+def test_sha256_pin_rejected_for_telea():
+    with pytest.raises(ValueError, match="Telea"):
+        build_inpainter({"name": "telea", "radius": 3, "sha256": "0" * 64})
+
+
+def test_caveat_goes_into_the_record(tmp_path):
+    path = _save(ImgMask(), tmp_path / "stub.pt")
+    _, record = build_inpainter({"name": "lama", "weights": str(path), "caveat": "unknown data"})
+    assert record["caveat"] == "unknown data"
+    assert "caveat" not in build_inpainter({"name": "lama", "weights": str(path)})[1]
 
 
 def test_conditions_are_scored_the_same_way():
@@ -88,9 +117,11 @@ def test_conditions_are_scored_the_same_way():
         assert cfg["inference_masks"] == telea["inference_masks"], cid
         assert cfg["data"] == telea["data"] and cfg["seed"] == telea["seed"], cid
         inp = cfg["inpainter"]
-        assert inp["name"] == "lama" and len(inp["sha256"]) == 64 and int(inp["sha256"], 16) >= 0, cid
+        assert inp["name"] == "lama" and check_sha256_pin(inp["sha256"]) == inp["sha256"], cid
         assert cfg["warmup_runs"] >= 1, cid
-    assert "Manga109" in yaml.safe_load(LAMA_CONFIGS["C2"].read_text())["notes"]
+    caveat = yaml.safe_load(LAMA_CONFIGS["C2"].read_text())["inpainter"]["caveat"]
+    assert "Manga109" in caveat and "OpenMantra" in caveat
+    assert "caveat" not in yaml.safe_load(LAMA_CONFIGS["C1"].read_text())["inpainter"]
 
 
 # ------------------------------------------------------------------ real checkpoints (slow)
@@ -145,5 +176,6 @@ def test_real_checkpoint_through_run_eval(cid, tmp_path):
     saved = yaml.safe_load((out / "config.yaml").read_text())
     assert saved["inpainter_record"]["sha256"] == cfg["inpainter"]["sha256"]
     assert summary["inpainter"]["forward_args"][1] == "mask"
-    if cid == "C2":
-        assert "Manga109" in saved["notes"]
+    if cid == "C2":  # the caveat travels with the numbers
+        assert "Manga109" in summary["inpainter"]["caveat"]
+        assert "Manga109" in saved["inpainter_record"]["caveat"]

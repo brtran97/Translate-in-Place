@@ -4,10 +4,6 @@
 # formats hold bit-identical generator weights (checked 2026-11-18).
 # python -m src.experiments.inpainting.run_eval --config configs/inpainting/community_lama.yaml [--debug]
 run_name: community_lama
-notes: >-
-  C2 caveat: the community model's training data and masks are undocumented and may include
-  Manga109 or OpenMantra, so its scores on our test titles and real pages may be optimistic.
-  State this wherever C2 (or C5) is reported.
 data:
   root: data/synth/test       # written by the generator (Task #5), format in src/data/synth/io.py
   limit: null
@@ -15,6 +11,10 @@ inpainter:
   name: lama
   weights: checkpoints/community/sanster_anime-manga-big-lama.pt   # fetched by scripts/download_models.py
   sha256: 479d3afdcb7ed2fd944ed4ebcc39ca45b33491f0f2e43eb1000bd623cfb41823   # refused if the file differs
+  caveat: >-                  # copied into the inpainter record: config.yaml and summary.json
+    C2 caveat: the community model's training data and masks are undocumented and may include
+    Manga109 or OpenMantra, so its scores on our test titles and real pages may be optimistic.
+    State this wherever C2 (or C5) is reported.
 inference_masks: [pixel, pixel_dil5, box]   # H4 ablation
 metrics:
   eval_dilate_px: 5           # E = mask_box | dilate(mask_pixel, 5), fixed per sample (decided 2026-12-03)
