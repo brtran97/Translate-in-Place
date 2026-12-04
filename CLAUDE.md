@@ -251,5 +251,5 @@ See `plans/status.md` for current progress.
 1. ~~Create the folder structure, `.gitignore`, `requirements.txt`, `.env.example`, `nbstripout` setup, README skeleton.~~ Done (PR #1).
 2. ~~Write `src/data/manga109.py` to load pages and text boxes.~~ Done (PR #2), and checked on the real Manga109.
 3. ~~Wire up a minimal `run_pipeline.py` with pretrained detection, OCR, NLLB, LaMa, and simple box-fit typesetting.~~ Done (`feature/run-pipeline`). Known failure modes are listed under "Known challenges".
-4. Add the OpenCV Telea baseline and image metrics (PSNR, SSIM, LPIPS).
-5. Start the synthetic data generator with a `--debug` mode that produces ~20 samples for visual inspection.
+4. ~~Add the OpenCV Telea baseline and image metrics (PSNR, SSIM, LPIPS).~~ Done (PR #12); big-lama (C1) and the community manga LaMa (C2) configs followed in PR #13.
+5. Start the synthetic data generator with a `--debug` mode that produces ~20 samples for visual inspection. Next (Task #5; see `plans/status.md`).
