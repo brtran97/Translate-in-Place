@@ -119,7 +119,7 @@ Manga109 notes (checked against the real data):
   - `lpips`, `torchmetrics` (SSIM, FID)
   - `opencv-python`, `Pillow`, `numpy`
   - `gradio` (demo)
-- `python scripts/download_models.py --datasets` fetches comic-text-detector (cloned into `third_party/`, GPL-3.0, never vendored), its weights and big-lama into `checkpoints/` (SHA-256 checked), the Comic Neue font, and OpenMantra.
+- `python scripts/download_models.py --datasets` fetches comic-text-detector (cloned into `third_party/`, GPL-3.0, never vendored), its weights and big-lama into `checkpoints/`, the community manga LaMa (Sanster's TorchScript file, Exp. 1 C2) into `checkpoints/community/` (all SHA-256 checked), the Comic Neue font, and OpenMantra.
 - **LaMa:** the pipeline uses the **TorchScript big-lama export** (`torch.jit.load`). It can't be trained. Which training code to use for fine-tuning gets decided in the Exp. 1 plan.
 - **Community manga LaMa (verified 2026-11-18 by comparing tensors):** big-lama fine-tuned on ~300k manga and anime images. Its training data and masks are undocumented, and it may have seen Manga109 or OpenMantra, so state that caveat wherever it's reported. It's one model in three formats, with all 989 generator tensors bit-identical:
   - `dreMaz/AnimeMangaInpainting` `lama_large_512px.ckpt`: PyTorch pickle, key `gen_state_dict`, SHA-256 `11d30fbb…`. Load with `weights_only=True`.

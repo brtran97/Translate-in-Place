@@ -69,6 +69,7 @@ for need in ("sm_60", "sm_70"):
     print(("ok      " if need in arches else "MISSING ") + need + " kernels (P100 = sm_60, V100 = sm_70)")
 for p in ["data/openmantra/annotation.json", "data/fonts/ComicNeue-Bold.ttf",
           "checkpoints/comictextdetector.pt", "checkpoints/big-lama.pt",
+          "checkpoints/community/sanster_anime-manga-big-lama.pt",
           "third_party/comic-text-detector/inference.py", "data/manga109/books.txt"]:
     print(("ok      " if os.path.exists(p) else "MISSING ") + p)
 print("HF_HOME", os.environ.get("HF_HOME"))

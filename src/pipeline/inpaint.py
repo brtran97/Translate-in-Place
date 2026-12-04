@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import cv2
@@ -25,8 +26,18 @@ class TeleaInpainter(Inpainter):
         return cv2.inpaint(img, (mask > 127).astype(np.uint8) * 255, self.radius, cv2.INPAINT_TELEA)
 
 
+_IMAGE_ARG_NAMES = ("img", "image")
+
+
 class LamaInpainter(Inpainter):
-    """Pretrained big-lama (TorchScript export). Runs at native resolution: downscaling destroys screentone."""
+    """LaMa from a TorchScript export: big-lama (C1) or the community manga LaMa (C2, Sanster's file).
+
+    Both files take forward(image, mask) and return the original pixels outside the hole
+    (mask * G(x) + (1 - mask) * image). Sanster's outer wrapper calls an inner module with
+    (mask, image); only the outer order matters here. The argument names are checked at load,
+    so a checkpoint with another order fails here, not with silently bad output.
+    Runs at native resolution: downscaling destroys screentone.
+    """
 
     def __init__(self, weights: str | Path, device: str = "cpu"):
         import torch
@@ -34,7 +45,12 @@ class LamaInpainter(Inpainter):
             raise FileNotFoundError(f"LaMa weights not found at {weights}. Run: python scripts/download_models.py")
         self._torch = torch
         self.device = device
-        self.model = torch.jit.load(str(weights), map_location="cpu").eval().to(device)
+        model = torch.jit.load(str(weights), map_location="cpu").eval()
+        self.forward_args = forward_arg_names(model)
+        if len(self.forward_args) != 2 or self.forward_args[0] not in _IMAGE_ARG_NAMES or self.forward_args[1] != "mask":
+            raise ValueError(f"{weights}: expected a TorchScript forward(image, mask), found forward({', '.join(self.forward_args)}). "
+                             "LamaInpainter passes (image, mask) by position.")
+        self.model = model.to(device)
 
     def inpaint(self, img: np.ndarray, mask: np.ndarray) -> np.ndarray:
         torch = self._torch
@@ -52,6 +68,23 @@ class LamaInpainter(Inpainter):
         return (out * 255).clip(0, 255).round().astype(np.uint8)
 
 
+def forward_arg_names(model) -> list[str]:
+    """Argument names of a TorchScript module's forward, without self."""
+    return [a.name for a in model.forward.schema.arguments][1:]
+
+
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+def check_sha256_pin(pin) -> str:
+    """A config's sha256 pin, normalized: 64 hex characters, lower case. Anything else is a config error
+    (YAML reads e.g. 0x1F as an int, so the type is checked too)."""
+    s = str(pin).strip().lower() if isinstance(pin, str) else None
+    if s is None or not _SHA256.fullmatch(s):
+        raise ValueError(f"sha256 pin must be 64 hex characters (quote it in YAML), got {pin!r}")
+    return s
+
+
 def sha256_file(path: str | Path) -> str:
     import hashlib
     h = hashlib.sha256()
@@ -62,16 +95,30 @@ def sha256_file(path: str | Path) -> str:
 
 
 def build_inpainter(cfg: dict, device: str = "cpu") -> tuple[Inpainter, dict]:
-    """Inpainter from a config block ({name: telea, radius} or {name: lama, weights}).
+    """Inpainter from a config block ({name: telea, radius} or {name: lama, weights, sha256?, caveat?}).
 
     Also returns a record for the run config. For LaMa it holds the checkpoint's SHA-256,
-    which CLAUDE.md requires in every Exp. 1 run config.
+    which CLAUDE.md requires in every Exp. 1 run config, and the forward's argument names.
+    If the config pins `sha256`, a file with another hash is refused before it is loaded.
+    An optional `caveat` is copied into the record, so it reaches config.yaml and summary.json.
     """
     name = cfg["name"]
     if name == "telea":
+        if "sha256" in cfg:
+            raise ValueError("a sha256 pin applies to a weights file; Telea has none")
         radius = cfg.get("radius", 3)
         return TeleaInpainter(radius), {"name": name, "radius": radius}
     if name == "lama":
-        inpainter = LamaInpainter(cfg["weights"], device=device)
-        return inpainter, {"name": name, "weights": str(cfg["weights"]), "sha256": sha256_file(cfg["weights"])}
+        weights = cfg["weights"]
+        if not Path(weights).exists():
+            raise FileNotFoundError(f"LaMa weights not found at {weights}. Run: python scripts/download_models.py")
+        pinned = check_sha256_pin(cfg["sha256"]) if "sha256" in cfg else None
+        digest = sha256_file(weights)  # checked before loading: an unverified file is never loaded
+        if pinned is not None and pinned != digest:
+            raise ValueError(f"{weights}: SHA-256 {digest} does not match the config's pin {pinned}")
+        inpainter = LamaInpainter(weights, device=device)
+        record = {"name": name, "weights": str(weights), "sha256": digest, "forward_args": inpainter.forward_args}
+        if cfg.get("caveat"):
+            record["caveat"] = cfg["caveat"]
+        return inpainter, record
     raise ValueError(f"unknown inpainter {name!r}")

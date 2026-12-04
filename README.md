@@ -27,6 +27,7 @@ This fetches everything that isn't in git:
 | comic-text-detector code (cloned, not vendored) | `third_party/comic-text-detector/` | GPL-3.0 |
 | `comictextdetector.pt` (manga-image-translator release beta-0.2.1) | `checkpoints/` | — |
 | `big-lama.pt`, a TorchScript export of LaMa (Sanster/models) | `checkpoints/` | Apache-2.0 |
+| `sanster_anime-manga-big-lama.pt`, community manga LaMa (dreMaz/AnimeMangaInpainting, TorchScript re-host by Sanster/models); Exp. 1 condition C2, training data undocumented | `checkpoints/community/` | MIT |
 | Comic Neue Bold font | `data/fonts/` | SIL OFL 1.1 |
 | OpenMantra (with `--datasets`) | `data/openmantra/` | CC BY-NC 4.0 |
 
@@ -147,7 +148,24 @@ tests/         CPU tests
 ## Reproducing experiments
 
 ### Experiment 1: Text removal
-TODO
+
+Each condition is one config, scored by the same runner on synthetic samples (`input`, `target`, `mask_pixel`, `mask_box`, `meta.json`; format in `src/data/synth/io.py`):
+
+| Condition | Config | Model |
+|---|---|---|
+| C0 | `configs/inpainting/telea.yaml` | OpenCV Telea, radius 3 |
+| C1 | `configs/inpainting/big_lama.yaml` | big-lama, zero-shot |
+| C2 | `configs/inpainting/community_lama.yaml` | community manga LaMa, zero-shot |
+
+```bash
+python -m src.experiments.inpainting.run_eval --config configs/inpainting/community_lama.yaml
+python -m src.experiments.inpainting.run_eval --config configs/inpainting/community_lama.yaml --debug   # 3 samples, CPU
+```
+
+- The test samples come from the synthetic generator (Task #5) in `data/synth/test`, which is not in the repo yet. `--data-root` points the runner at another sample folder, and `--device` overrides the config.
+- Results go to `results/inpainting/<run_name>/`: `config.yaml`, `per_sample.csv`, `summary.json` (written last), and inpainted PNGs under `outputs/` (gitignored). An existing run is only replaced with `--overwrite`.
+- Every condition runs with three inference masks (pixel, pixel dilated 5 px, box), scored inside a fixed region per sample. LaMa configs pin the checkpoint's SHA-256 and refuse a different file.
+- **C2 caveat:** the community model's training data is undocumented and may include Manga109 or OpenMantra. The caveat is stored in each C2 run's `summary.json` and has to accompany C2 numbers wherever they're reported.
 
 ### Experiment 2: Context-aware translation
 TODO
