@@ -1,0 +1,125 @@
+"""Background type of an image region: white / screentone / line_art / dark_fill.
+
+Used twice in Exp. 1:
+  - the synthetic generator labels the art under a planned text block (src/data/synth/)
+  - the background count (stage 1, step 3) labels the surroundings of real text regions, with
+    the text pixels left out through `valid`
+
+Hand-tuned rules on grayscale features. The features are returned with the label so they can be
+saved and the thresholds revisited. The rules are checked in order:
+  dark_fill   (mean < dark_mean or dark share > dark_frac) and edge share < dark_edge_frac
+              (dense dark hatching or foliage is texture, not fill)
+  white       near-white share > white_frac and edge share < white_edge_frac
+  screentone  share of pixels that are gray after a small box blur (tone_frac) > tone_frac.
+              Dot patterns blur to flat gray; line art and hatching stay mostly white or black
+              (first real-data check, 2026-12-04: hatching 0.25-0.55, tone ~1.0)
+  line_art    everything else
+The spectral peak (periodic_peak) is recorded but not used: line art with regular hatching
+scored as high as screentone on the first real crops.
+In the synthetic generator, `white` regions without a drawn bubble are rejected: the white
+background type comes from drawn bubbles only (io.BACKGROUNDS calls it white_bubble).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import cv2
+import numpy as np
+
+LABELS = ("white", "screentone", "line_art", "dark_fill")
+
+DEFAULTS = {
+    "dark_level": 80,          # gray below this counts as dark
+    "white_level": 215,        # gray above this counts as near-white
+    "dark_mean": 90,
+    "dark_frac": 0.6,
+    "dark_edge_frac": 0.2,
+    "white_frac": 0.92,
+    "white_edge_frac": 0.04,
+    "tone_blur_px": 7,         # box blur that turns dot patterns into flat gray
+    "tone_lo": 50,
+    "tone_hi": 235,
+    "tone_frac": 0.65,
+    "min_valid_px": 256,
+}
+
+
+@dataclass
+class BackgroundResult:
+    label: str
+    features: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return {"label": self.label, "features": self.features}
+
+
+def _gray(img: np.ndarray) -> np.ndarray:
+    if img.ndim == 3:
+        return cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
+    return img
+
+
+def periodic_peak(gray: np.ndarray, valid: np.ndarray, min_period: float = 2.5, max_period: float = 12.0) -> float:
+    """Ratio of the strongest spectral peak (periods min_period..max_period px) to the median
+    magnitude in that band. Invalid pixels are filled with the valid mean. High for screentone."""
+    g = gray.astype(np.float32)
+    if valid is not None and not valid.all():
+        g = np.where(valid, g, g[valid].mean())
+    h, w = g.shape
+    if min(h, w) < 16:
+        return 0.0
+    g = (g - g.mean()) * np.outer(np.hanning(h), np.hanning(w)).astype(np.float32)
+    mag = np.abs(np.fft.fftshift(np.fft.fft2(g)))
+    fy = np.fft.fftshift(np.fft.fftfreq(h))[:, None]
+    fx = np.fft.fftshift(np.fft.fftfreq(w))[None, :]
+    f = np.sqrt(fx ** 2 + fy ** 2)
+    band = (f >= 1 / max_period) & (f <= 1 / min_period)
+    if not band.any():
+        return 0.0
+    vals = mag[band]
+    med = float(np.median(vals))
+    return float(vals.max() / med) if med > 0 else 0.0
+
+
+def features(img: np.ndarray, valid: np.ndarray | None = None, params: dict | None = None) -> dict:
+    p = {**DEFAULTS, **(params or {})}
+    g = _gray(img)
+    if valid is None:
+        valid = np.ones(g.shape, bool)
+    valid = valid.astype(bool)
+    n = int(valid.sum())
+    v = g[valid].astype(np.float32)
+    k = p["tone_blur_px"]
+    gb = cv2.blur(g, (k, k))
+    # a pixel's blurred value is only trusted if its whole blur window is valid
+    win_ok = cv2.blur(valid.astype(np.float32), (k, k)) > 0.999
+    use = valid & win_ok if (valid & win_ok).sum() >= p["min_valid_px"] // 4 else valid
+    tone = (gb[use] > p["tone_lo"]) & (gb[use] < p["tone_hi"])
+    edges = cv2.Canny(g, 60, 160) > 0
+    return {
+        "n_px": n,
+        "mean": round(float(v.mean()), 2) if n else None,
+        "dark_frac": round(float((v < p["dark_level"]).mean()), 4) if n else None,
+        "white_frac": round(float((v > p["white_level"]).mean()), 4) if n else None,
+        "edge_frac": round(float(edges[valid].mean()), 4) if n else None,
+        "tone_frac": round(float(tone.mean()), 4) if tone.size else None,
+        "periodic_peak": round(periodic_peak(g, valid), 2) if n else None,
+    }
+
+
+def classify(img: np.ndarray, valid: np.ndarray | None = None, params: dict | None = None) -> BackgroundResult:
+    """Label an RGB or gray region; `valid` (bool, same HxW) marks the pixels to use."""
+    p = {**DEFAULTS, **(params or {})}
+    f = features(img, valid, p)
+    if f["n_px"] < p["min_valid_px"]:
+        raise ValueError(f"only {f['n_px']} valid pixels (need {p['min_valid_px']})")
+    if (f["mean"] < p["dark_mean"] or f["dark_frac"] > p["dark_frac"]) and f["edge_frac"] < p["dark_edge_frac"]:
+        label = "dark_fill"
+    elif f["white_frac"] > p["white_frac"] and f["edge_frac"] < p["white_edge_frac"]:
+        label = "white"
+    elif f["tone_frac"] > p["tone_frac"]:
+        label = "screentone"
+    else:
+        label = "line_art"
+    return BackgroundResult(label, f)
