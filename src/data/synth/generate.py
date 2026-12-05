@@ -225,8 +225,19 @@ def quadrant_labels(region: np.ndarray, params: dict | None) -> list[str]:
     return out
 
 
-def make_sample(crop: np.ndarray, bg: str, rng: np.random.Generator, pool: list[str], cfg: dict) -> tuple | None:
-    """Try to build one sample of background type `bg` on `crop`.
+def crosses_frame(rect: tuple[int, int, int, int], frames: list[tuple[int, int, int, int]]) -> bool:
+    """True if rect straddles the edge of any panel box (partly inside, partly outside it), or lies
+    inside two boxes at once. Manga109 frames are bounding boxes, so slanted panels' boxes overlap
+    and a slanted border runs through the overlap."""
+    area = (rect[2] - rect[0]) * (rect[3] - rect[1])
+    ov = [_overlap(rect, f) for f in frames]
+    return any(0 < o < area for o in ov) or sum(o == area for o in ov) > 1
+
+
+def make_sample(crop: np.ndarray, bg: str, rng: np.random.Generator, pool: list[str], cfg: dict,
+                frames: list[tuple[int, int, int, int]] | None = None) -> tuple | None:
+    """Try to build one sample of background type `bg` on `crop`. `frames` are the page's panel
+    boxes in crop coordinates; art text regions may not cross their edges.
     Returns (input, target, mask_pixel, mask_box, meta) or None."""
     H, W = crop.shape[:2]
     tc, pl = cfg["text"], cfg["placement"]
@@ -272,9 +283,16 @@ def make_sample(crop: np.ndarray, bg: str, rng: np.random.Generator, pool: list[
                 x = int(rng.integers(m, W - m - lw + 1))
                 y = int(rng.integers(m, H - m - lh + 1))
                 p = pl["region_pad_px"]
-                region = crop[max(0, y - p):y + lh + p, max(0, x - p):x + lw + p]
+                rect = (max(0, x - p), max(0, y - p), min(W, x + lw + p), min(H, y + lh + p))
+                # a region across a panel border mixes two drawings
+                if frames and pl.get("no_frame_crossing", True) and crosses_frame(rect, frames):
+                    continue
+                region = crop[rect[1]:rect[3], rect[0]:rect[2]]
                 res = classify(region, params=cfg.get("classifier"))
                 if res.label != bg:
+                    continue
+                # mostly blank paper with a few lines is an easy fill, not a test of the type
+                if res.features["white_frac"] > pl.get("max_white_frac", 1.0):
                     continue
                 # plain black letters need a light background under their strokes
                 if style.stroke is None and style.fill < 128:
@@ -327,24 +345,42 @@ def make_sample(crop: np.ndarray, bg: str, rng: np.random.Generator, pool: list[
 # ---------------------------------------------------------------- per title
 
 class PageDetector:
-    """comic-text-detector on whole pages, cached per page; reports detected boxes."""
+    """comic-text-detector on whole pages, cached per page. A window is clear if no detected box
+    overlaps it by min_overlap_px and the raw text mask covers fewer than max_mask_px of it (the raw
+    mask also catches stylized titles, handwriting and sound effects that get no box)."""
 
     def __init__(self, dcfg: dict):
         from src.pipeline.detect import ComicTextDetector
         self.min_overlap = dcfg.get("min_overlap_px", 64)
+        self.max_mask_px = dcfg.get("max_mask_px")
+        self.mask_level = dcfg.get("mask_level", 127)
         self.model = ComicTextDetector(dcfg["weights"], repo_dir=dcfg.get("repo_dir", "third_party/comic-text-detector"),
                                        device=dcfg.get("device", "cpu"))
-        self.cache: dict[tuple[str, int], list[tuple[int, int, int, int]]] = {}
+        self.cache: dict[tuple[str, int], tuple[list, np.ndarray, tuple[int, int]]] = {}
 
-    def boxes(self, book: str, page_index: int, img: np.ndarray) -> list[tuple[int, int, int, int]]:
+    def _page(self, book: str, page_index: int, img: np.ndarray):
         key = (book, page_index)
         if key not in self.cache:
-            regions, _ = self.model.detect(img)
-            self.cache[key] = [tuple(r.bbox) for r in regions]
+            regions, _, raw = self.model.detect_with_raw(img)
+            text = raw > self.mask_level
+            self.cache[key] = ([tuple(r.bbox) for r in regions], np.packbits(text, axis=1), text.shape)
         return self.cache[key]
 
+    def boxes(self, book: str, page_index: int, img: np.ndarray) -> list[tuple[int, int, int, int]]:
+        return self._page(book, page_index, img)[0]
+
+    def mask_px(self, book: str, page_index: int, img: np.ndarray, win: tuple[int, int, int, int]) -> int:
+        _, packed, (h, w) = self._page(book, page_index, img)
+        text = np.unpackbits(packed, axis=1, count=w)
+        return int(text[win[1]:win[3], win[0]:win[2]].sum())
+
     def clear(self, book: str, page_index: int, img: np.ndarray, win: tuple[int, int, int, int]) -> bool:
-        return all(_overlap(b, win) < self.min_overlap for b in self.boxes(book, page_index, img))
+        if any(_overlap(b, win) >= self.min_overlap for b in self.boxes(book, page_index, img)):
+            return False
+        return self.max_mask_px is None or self.mask_px(book, page_index, img, win) < self.max_mask_px
+
+    def reset(self) -> None:
+        self.cache.clear()
 
 
 def generate_title(ds: Manga109, book: str, cands: list[dict], need: dict[str, int], pool: list[str],
@@ -355,6 +391,8 @@ def generate_title(ds: Manga109, book: str, cands: list[dict], need: dict[str, i
     need = dict(need)
     used: dict[int, list[tuple[int, int, int, int]]] = {}
     rows = []
+    if detector is not None:
+        detector.reset()  # the cache holds one title's pages
     order = rng.permutation(len(cands))
     # windows still ahead that could host each type: a window goes to its scarcest wanted type
     left = Counter(bg for c in cands for bg in c["types"])
@@ -380,7 +418,8 @@ def generate_title(ds: Manga109, book: str, cands: list[dict], need: dict[str, i
             continue
         crop = img[win[1]:win[3], win[0]:win[2]].copy()
         bg = min(wanted, key=lambda b: ((left[b] + 1) / need[b], BACKGROUNDS.index(b)))
-        made = make_sample(crop, bg, rng, pool, cfg)
+        frames = [(f.xmin - win[0], f.ymin - win[1], f.xmax - win[0], f.ymax - win[1]) for f in page.frames]
+        made = make_sample(crop, bg, rng, pool, cfg, frames)
         if made is None:
             stats[f"failed_{bg}"] += 1
             continue

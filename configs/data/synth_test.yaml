@@ -28,6 +28,7 @@ filters:
     repo_dir: third_party/comic-text-detector
     device: cpu
     min_overlap_px: 64          # a detected box overlapping the crop by this many px rejects it
+    max_mask_px: 300            # ...as do this many raw text-mask px (titles, handwriting, SFX without a box)
 text:
   min_len: 2                    # character cells after normalization
   max_len: 30
@@ -62,6 +63,8 @@ placement:
   region_pad_px: 8              # classified region = text block + this
   min_quadrants_agree: 3        # of the region's 4 quadrants, this many must share the label
   plain_min_gray: 150           # plain black text only where the art under its strokes is this light
+  max_white_frac: 0.85          # art regions may be at most this near-white (sparse lines on paper are too easy)
+  no_frame_crossing: true       # art regions may not cross a Manga109 panel (frame) edge
 mask_box_pad: 4                 # mask_box = text ink bbox + this, clipped
 eval_dilate_px: 5               # E = mask_box | dilate(mask_pixel, 5), as in run_eval
 degradation:                    # text only; target is never degraded (src/data/synth/degrade.py)

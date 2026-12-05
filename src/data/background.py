@@ -8,14 +8,21 @@ Used twice in Exp. 1:
 Hand-tuned rules on grayscale features. The features are returned with the label so they can be
 saved and the thresholds revisited. The rules are checked in order:
   dark_fill   (mean < dark_mean or dark share > dark_frac) and edge share < dark_edge_frac
-              (dense dark hatching or foliage is texture, not fill)
+              (dense dark hatching or foliage is texture, not fill) and tone_frac < dark_tone_max
+              (dark screentone keeps a gray blurred level)
   white       near-white share > white_frac and edge share < white_edge_frac
-  screentone  share of pixels that are gray after a small box blur (tone_frac) > tone_frac.
-              Dot patterns blur to flat gray; line art and hatching stay mostly white or black
-              (first real-data check, 2026-12-04: hatching 0.25-0.55, tone ~1.0)
+  screentone  share of pixels that are gray after a small box blur (tone_frac) > tone_frac,
+              and that gray is even (tone_rough < tone_rough_max). Dot patterns blur to flat
+              gray; dense line art also blurs to gray, but an uneven one. tone_rough is the mean
+              |blurred - its 21 px local mean| over the gray pixels.
   line_art    everything else
 The spectral peak (periodic_peak) is recorded but not used: line art with regular hatching
 scored as high as screentone on the first real crops.
+Tuned against 100 hand-labeled Manga109 train regions (src/data/background_check.py,
+2026-12-05): 60/74 agree with the first rules, 66/74 with tone_rough and dark_tone_max added
+(26 skipped as unclear, 6 of them because real text was in the region). The gain holds for
+tone_frac 0.5-0.6 and tone_rough_max 13-15. Remaining misses: sparse line art on white called
+white, very faint tone called white, dark textured tone called dark_fill or line_art.
 In the synthetic generator, `white` regions without a drawn bubble are rejected: the white
 background type comes from drawn bubbles only (io.BACKGROUNDS calls it white_bubble).
 """
@@ -40,7 +47,10 @@ DEFAULTS = {
     "tone_blur_px": 7,         # box blur that turns dot patterns into flat gray
     "tone_lo": 50,
     "tone_hi": 235,
-    "tone_frac": 0.65,
+    "tone_frac": 0.6,
+    "tone_rough_px": 21,       # local-mean window for tone_rough
+    "tone_rough_max": 15.0,
+    "dark_tone_max": 0.6,
     "min_valid_px": 256,
 }
 
@@ -96,6 +106,9 @@ def features(img: np.ndarray, valid: np.ndarray | None = None, params: dict | No
     win_ok = cv2.blur(valid.astype(np.float32), (k, k)) > 0.999
     use = valid & win_ok if (valid & win_ok).sum() >= p["min_valid_px"] // 4 else valid
     tone = (gb[use] > p["tone_lo"]) & (gb[use] < p["tone_hi"])
+    gf = gb.astype(np.float32)
+    r = p["tone_rough_px"]
+    dev = np.abs(gf - cv2.blur(gf, (r, r)))[use][tone]
     edges = cv2.Canny(g, 60, 160) > 0
     return {
         "n_px": n,
@@ -104,6 +117,7 @@ def features(img: np.ndarray, valid: np.ndarray | None = None, params: dict | No
         "white_frac": round(float((v > p["white_level"]).mean()), 4) if n else None,
         "edge_frac": round(float(edges[valid].mean()), 4) if n else None,
         "tone_frac": round(float(tone.mean()), 4) if tone.size else None,
+        "tone_rough": round(float(dev.mean()), 2) if dev.size else 0.0,
         "periodic_peak": round(periodic_peak(g, valid), 2) if n else None,
     }
 
@@ -114,11 +128,12 @@ def classify(img: np.ndarray, valid: np.ndarray | None = None, params: dict | No
     f = features(img, valid, p)
     if f["n_px"] < p["min_valid_px"]:
         raise ValueError(f"only {f['n_px']} valid pixels (need {p['min_valid_px']})")
-    if (f["mean"] < p["dark_mean"] or f["dark_frac"] > p["dark_frac"]) and f["edge_frac"] < p["dark_edge_frac"]:
+    if (f["mean"] < p["dark_mean"] or f["dark_frac"] > p["dark_frac"]) and f["edge_frac"] < p["dark_edge_frac"] \
+            and f["tone_frac"] < p["dark_tone_max"]:
         label = "dark_fill"
     elif f["white_frac"] > p["white_frac"] and f["edge_frac"] < p["white_edge_frac"]:
         label = "white"
-    elif f["tone_frac"] > p["tone_frac"]:
+    elif f["tone_frac"] > p["tone_frac"] and f["tone_rough"] < p["tone_rough_max"]:
         label = "screentone"
     else:
         label = "line_art"

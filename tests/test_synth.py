@@ -247,3 +247,30 @@ def test_free_windows_avoid_occupied_and_spine():
     for x, y in wins:
         assert not occ[y:y + 512, x:x + 512].any()
         assert x + 512 <= 600 or x >= 600
+
+
+def test_crosses_frame():
+    from src.data.synth.generate import crosses_frame
+    frames = [(0, 0, 100, 100), (110, 0, 200, 100)]
+    assert not crosses_frame((10, 10, 50, 50), frames)        # inside one panel
+    assert crosses_frame((80, 10, 120, 50), frames)           # straddles the gutter
+    assert not crosses_frame((101, 10, 109, 50), frames)      # in the gutter, touches neither
+    assert not crosses_frame((10, 10, 50, 50), [])
+    assert crosses_frame((60, 10, 80, 50), [(0, 0, 100, 100), (50, 0, 200, 100)])  # overlap of slanted panels
+
+
+def test_page_detector_rejects_raw_mask_text():
+    from src.data.synth.generate import PageDetector
+
+    class Fake:
+        def detect_with_raw(self, img):
+            raw = np.zeros(img.shape[:2], np.uint8)
+            raw[0:20, 0:20] = 255  # 400 px of unboxed text in the top-left corner
+            return [], raw, raw
+
+    det = PageDetector.__new__(PageDetector)
+    det.min_overlap, det.max_mask_px, det.mask_level, det.model, det.cache = 64, 300, 127, Fake(), {}
+    img = np.zeros((100, 103, 3), np.uint8)
+    assert det.mask_px("b", 0, img, (0, 0, 50, 50)) == 400
+    assert not det.clear("b", 0, img, (0, 0, 50, 50))
+    assert det.clear("b", 0, img, (50, 50, 100, 100))

@@ -54,3 +54,20 @@ def test_valid_mask_excludes_pixels():
 def test_too_few_valid_pixels_raises():
     with pytest.raises(ValueError):
         classify(_rgb(np.full((10, 10), 255, np.uint8)))
+
+
+def test_dense_strokes_blur_gray_but_uneven_is_line_art():
+    # 3 px strokes every 14 px: a 7 px blur leaves gray, but in uneven bands, unlike tone dots
+    g = np.full((128, 128), 255, np.uint8)
+    for x in range(0, 128, 14):
+        g[:, x:x + 3] = 0
+    f = features(_rgb(g))
+    assert f["tone_frac"] > 0.6 and f["tone_rough"] > 15
+    assert classify(_rgb(g)).label == "line_art"
+
+
+def test_mid_tone_dark_region_is_not_dark_fill():
+    g = np.full((128, 128), 255, np.uint8)
+    g[::2, :] = 0
+    g[:, ::2] = 0  # 75% black fine grid: dark, but blurs to even gray
+    assert classify(_rgb(g)).label == "screentone"
