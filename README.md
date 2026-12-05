@@ -155,11 +155,12 @@ tests/         CPU tests
 Built from Manga109 test titles (split by title), so every sample has an exact clean target. Everything comes from a config and a seed:
 
 ```bash
-python -m src.data.synth.generate --config configs/data/synth_test.yaml            # 600 samples -> data/synth/test
+python -m src.data.synth.generate --config configs/data/synth_test.yaml            # every usable window -> data/synth/test
 python -m src.data.synth.generate --config configs/data/synth_test.yaml --debug    # 5 per type, CPU, + contact sheet
 ```
 
-- Native 512x512 crops clear of annotated text and COO sound effects, never across the spine; 150 samples per background type (white bubble, screentone, line art, dark fill), at most 2 crops per page. A census of each title sets per-title quotas; a type that runs out is reported as a shortfall in `config.yaml`, not filled by relaxing filters.
+- Native 512x512 crops clear of annotated text and COO sound effects, never across the spine, at most 2 per page. Four background types: white bubble, screentone, line art, dark fill.
+- Every usable window is taken, up to 150 per type. The 11 test titles have only 391 pages with a usable window (most fit one), so expect about 60-75 per type; the counts made and the shortfall against 150 are in `config.yaml`. A census of each title sets per-title quotas, with the types sharing each title's pages evenly. Filters are never relaxed to fill a type.
 - Rejected crops: comic-text-detector finds a box or 300+ px of raw text mask (titles, handwriting, SFX), under 3% ink, or colour.
 - One Japanese text block per sample (Manga109 transcriptions of the same split, Noto CJK JP fonts), mostly vertical, laid out character by character. White-bubble samples get a drawn bubble (part of the target); art samples go where the background classifier (`src/data/background.py`) gives the wanted type, at most 85% near-white, not across a panel border.
 - Degradation touches the text only: the text layer is blurred and the input gets one JPEG pass, then the original is pasted back in every 8x8 block the text doesn't touch and outside the scored region. The target is the untouched scan, and the input equals it outside the scored region (`run_eval` checks this exactly).

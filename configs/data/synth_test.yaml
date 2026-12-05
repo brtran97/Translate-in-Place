@@ -5,7 +5,9 @@ split: test
 out_root: data/synth/test
 seed: 0
 crop_px: 512                    # native resolution, never resized
-types:                          # samples per background type (io.BACKGROUNDS)
+# Every usable window is taken (decided 2026-12-05): the 11 test titles can't supply 150 per type
+# (391 pages have a usable window, most only one). 150 is a cap; expect ~60-75 per type.
+types:                          # at most this many samples per background type (io.BACKGROUNDS)
   white_bubble: 150
   screentone: 150
   line_art: 150
@@ -16,7 +18,7 @@ census:
   windows_per_page: 6           # random free windows looked at per page
   probes_per_window: 8          # random regions classified per window
   probe_px: [80, 240]           # probe width/height range
-  capacity_frac: 0.5            # usable share of a title's feasible pages (detector rejections etc.)
+  capacity_frac: 1.0            # quotas = a title's full supply, so no usable window is left unused
   max_pages_per_title: null     # null = all pages
 filters:
   ink_level: 128
