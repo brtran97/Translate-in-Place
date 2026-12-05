@@ -59,7 +59,8 @@ bubble:
   edge_margin_px: 4             # bubbles stay fully inside the crop
 placement:
   edge_margin_px: 8
-  tries: 30                     # positions tried per crop for an art type
+  tries: 30                     # positions tried per text block for an art type
+  art_text_tries: 4             # text blocks (text, size, style) tried per crop before giving up on it
   region_pad_px: 8              # classified region = text block + this
   min_quadrants_agree: 3        # of the region's 4 quadrants, this many must share the label
   plain_min_gray: 150           # plain black text only where the art under its strokes is this light

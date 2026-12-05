@@ -105,7 +105,7 @@ def make_bubble(crop_hw: tuple[int, int], text_wh: tuple[int, int], rng: np.rand
         ratio = cfg.get("max_aspect", 1.8)
         a, b = max(a, b / ratio), max(b, a / ratio)
         size = (a, b)
-    has_tail = rng.random() < cfg.get("tail_p", 0.5)
+    has_tail = rng.random() < cfg.get("tail_p", 0.5) and not is_box  # narration boxes have no tail
     tail_len = float(rng.uniform(0.3, 0.7)) * min(size) if has_tail else 0.0
     reach_x, reach_y = size[0] + tail_len, size[1] + tail_len
     if center is None:

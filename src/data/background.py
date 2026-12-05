@@ -92,30 +92,47 @@ def periodic_peak(gray: np.ndarray, valid: np.ndarray, min_period: float = 2.5, 
     return float(vals.max() / med) if med > 0 else 0.0
 
 
+def _masked_blur(img: np.ndarray, weight: np.ndarray, k: int) -> np.ndarray:
+    """Box blur of img that averages only where weight is 1 (normalized convolution)."""
+    return cv2.blur(img * weight, (k, k)) / np.maximum(cv2.blur(weight, (k, k)), 1e-6)
+
+
+def _params(params: dict | None) -> dict:
+    unknown = set(params or {}) - set(DEFAULTS)
+    if unknown:
+        raise ValueError(f"unknown classifier parameters {sorted(unknown)}")
+    return {**DEFAULTS, **(params or {})}
+
+
 def features(img: np.ndarray, valid: np.ndarray | None = None, params: dict | None = None) -> dict:
-    p = {**DEFAULTS, **(params or {})}
+    p = _params(params)
     g = _gray(img)
     if valid is None:
         valid = np.ones(g.shape, bool)
     valid = valid.astype(bool)
     n = int(valid.sum())
     v = g[valid].astype(np.float32)
+    vf = valid.astype(np.float32)
     k = p["tone_blur_px"]
-    gb = cv2.blur(g, (k, k))
-    # a pixel's blurred value is only trusted if its whole blur window is valid
-    win_ok = cv2.blur(valid.astype(np.float32), (k, k)) > 0.999
-    use = valid & win_ok if (valid & win_ok).sum() >= p["min_valid_px"] // 4 else valid
+    # normalized box blurs: averages over valid pixels only, so masked-out text never leaks in
+    gb = _masked_blur(g.astype(np.float32), vf, k)
+    cover = cv2.blur(vf, (k, k))
+    use = valid & (cover >= 0.5)  # at least half of the blur window is valid
+    if use.sum() < p["min_valid_px"] // 4:
+        use = valid
     tone = (gb[use] > p["tone_lo"]) & (gb[use] < p["tone_hi"])
-    gf = gb.astype(np.float32)
-    r = p["tone_rough_px"]
-    dev = np.abs(gf - cv2.blur(gf, (r, r)))[use][tone]
+    local = _masked_blur(gb, use.astype(np.float32), p["tone_rough_px"])
+    dev = np.abs(gb - local)[use][tone]
+    # Canny marks both sides of a stroke: skip valid pixels within 2 px of an invalid one
     edges = cv2.Canny(g, 60, 160) > 0
+    inner = cv2.erode(valid.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    edge_px = inner if inner.sum() >= p["min_valid_px"] // 4 else valid
     return {
         "n_px": n,
         "mean": round(float(v.mean()), 2) if n else None,
         "dark_frac": round(float((v < p["dark_level"]).mean()), 4) if n else None,
         "white_frac": round(float((v > p["white_level"]).mean()), 4) if n else None,
-        "edge_frac": round(float(edges[valid].mean()), 4) if n else None,
+        "edge_frac": round(float(edges[edge_px].mean()), 4) if n else None,
         "tone_frac": round(float(tone.mean()), 4) if tone.size else None,
         "tone_rough": round(float(dev.mean()), 2) if dev.size else 0.0,
         "periodic_peak": round(periodic_peak(g, valid), 2) if n else None,
@@ -124,7 +141,7 @@ def features(img: np.ndarray, valid: np.ndarray | None = None, params: dict | No
 
 def classify(img: np.ndarray, valid: np.ndarray | None = None, params: dict | None = None) -> BackgroundResult:
     """Label an RGB or gray region; `valid` (bool, same HxW) marks the pixels to use."""
-    p = {**DEFAULTS, **(params or {})}
+    p = _params(params)
     f = features(img, valid, p)
     if f["n_px"] < p["min_valid_px"]:
         raise ValueError(f"only {f['n_px']} valid pixels (need {p['min_valid_px']})")

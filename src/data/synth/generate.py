@@ -95,6 +95,19 @@ def occupancy(page: Page, coo: list[np.ndarray], margin: int) -> np.ndarray:
     return occ
 
 
+def disjoint_count(wins: np.ndarray, size: int, cap: int = 4) -> int:
+    """How many non-overlapping windows a greedy pass picks from `wins` (top-left corners), up to
+    cap: what one page can supply at most."""
+    got: list[tuple[int, int, int, int]] = []
+    for x, y in wins:
+        w = (int(x), int(y), int(x) + size, int(y) + size)
+        if not any(_overlap(w, g) for g in got):
+            got.append(w)
+            if len(got) == cap:
+                break
+    return len(got)
+
+
 def free_windows(occ: np.ndarray, size: int, stride: int = 8) -> np.ndarray:
     """(N, 2) array of top-left (x, y) of size x size windows with no occupied pixel, on a
     `stride` grid, not crossing the vertical centre line (the spine of a two-page spread)."""
@@ -163,12 +176,15 @@ def census_title(ds: Manga109, root: Path, book: str, cfg: dict, rng: np.random.
     if c.get("max_pages_per_title"):
         idx = sorted(rng.choice(len(pages), min(len(pages), c["max_pages_per_title"]), replace=False))
         pages = [pages[i] for i in idx]
+    pl = cfg["placement"]
+    max_white = pl.get("max_white_frac", 1.0)
     cands = []
     for page in pages:
         occ = occupancy(page, coo.get(page.index, []), cfg["keepout_margin"])
         wins = free_windows(occ, size)
         if not len(wins):
             continue
+        page_room = disjoint_count(wins, size)
         img = None
         pick = rng.choice(len(wins), min(len(wins), c["windows_per_page"]), replace=False)
         for x, y in wins[np.sort(pick)]:
@@ -179,36 +195,56 @@ def census_title(ds: Manga109, root: Path, book: str, cfg: dict, rng: np.random.
             if ink < f["min_ink_frac"] or colour_frac(crop) > f["max_colour_frac"]:
                 continue
             types = {"white_bubble"}
+            frames = [(f.xmin - x, f.ymin - y, f.xmax - x, f.ymax - y) for f in page.frames]
             for _ in range(c["probes_per_window"]):
                 pw = int(rng.integers(c["probe_px"][0], c["probe_px"][1] + 1))
                 ph = int(rng.integers(c["probe_px"][0], c["probe_px"][1] + 1))
                 px, py = int(rng.integers(0, size - pw + 1)), int(rng.integers(0, size - ph + 1))
-                label = classify(crop[py:py + ph, px:px + pw], params=cfg.get("classifier")).label
-                if label in ART_TYPES:
-                    types.add(label)
+                # the same cheap rules as placement (make_sample), so capacities aren't inflated
+                if pl.get("no_frame_crossing", True) and crosses_frame((px, py, px + pw, py + ph), frames):
+                    continue
+                res = classify(crop[py:py + ph, px:px + pw], params=cfg.get("classifier"))
+                if res.label in ART_TYPES and res.features["white_frac"] <= max_white:
+                    types.add(res.label)
             cands.append({"page": page.index, "x": int(x), "y": int(y), "ink": round(ink, 4),
-                          "types": sorted(types)})
+                          "page_room": page_room, "types": sorted(types)})
     return cands
 
 
 def compute_quotas(census: dict[str, list[dict]], totals: dict[str, int], cfg: dict) -> dict[str, dict[str, int]]:
-    """Water-fill each type's total over titles: one sample at a time to the title with the fewest
-    so far that still has capacity. Capacity = capacity_frac x max_crops_per_page x pages that
-    can host the type, and at most title_cap_factor x the even share."""
+    """Spread each type's total over titles by water-filling: one sample at a time to the title
+    with the fewest of that type that still has room. A page supplies min(page_room,
+    max_crops_per_page) crops, page_room being how many disjoint free windows it has; times
+    capacity_frac for losses the census can't see (detector, placement). Per (title, type) the cap
+    is that supply over the pages that can host the type, and at most title_cap_factor x the even
+    share; per title, all types together share the supply of all its feasible pages. Types take
+    turns, one sample each per round (scarcest first), so when titles run out of pages every
+    type gets an even share of what is left."""
     titles = sorted(census)
     quotas = {t: {bg: 0 for bg in totals} for t in titles}
+    mc, cf = cfg["max_crops_per_page"], cfg["census"]["capacity_frac"]
+
+    def supply(cands: list[dict]) -> int:
+        room = {c["page"]: min(c.get("page_room", mc), mc) for c in cands}
+        return math.floor(cf * sum(room.values()))
+
+    joint = {t: supply(census[t]) for t in titles}
+    caps = {}
     for bg, total in totals.items():
         cap_title = math.ceil(cfg["title_cap_factor"] * total / max(1, len(titles)))
-        caps = {}
-        for t in titles:
-            pages = {c["page"] for c in census[t] if bg in c["types"]}
-            caps[t] = min(cap_title, math.floor(cfg["census"]["capacity_frac"] * cfg["max_crops_per_page"] * len(pages)))
-        for _ in range(total):
-            open_ = [t for t in titles if quotas[t][bg] < caps[t]]
-            if not open_:
-                break
-            t = min(open_, key=lambda t: (quotas[t][bg], t))
-            quotas[t][bg] += 1
+        caps[bg] = {t: min(cap_title, supply([c for c in census[t] if bg in c["types"]])) for t in titles}
+    order = sorted(totals, key=lambda bg: (sum(caps[bg].values()) / max(1, totals[bg]), BACKGROUNDS.index(bg)))
+    progress = True
+    while progress:
+        progress = False
+        for bg in order:
+            if sum(quotas[t][bg] for t in titles) >= totals[bg]:
+                continue
+            open_ = [t for t in titles if quotas[t][bg] < caps[bg][t] and sum(quotas[t].values()) < joint[t]]
+            if open_:
+                t = min(open_, key=lambda t: (quotas[t][bg], t))
+                quotas[t][bg] += 1
+                progress = True
     return quotas
 
 
@@ -241,6 +277,7 @@ def make_sample(crop: np.ndarray, bg: str, rng: np.random.Generator, pool: list[
     Returns (input, target, mask_pixel, mask_box, meta) or None."""
     H, W = crop.shape[:2]
     tc, pl = cfg["text"], cfg["placement"]
+    art_misses = 0
     for _ in range(tc["tries"]):
         text = pool[int(rng.integers(len(pool)))]
         font = _choice(rng, cfg["fonts"])
@@ -307,7 +344,11 @@ def make_sample(crop: np.ndarray, bg: str, rng: np.random.Generator, pool: list[
                 found = (x, y, res)
                 break
             if found is None:
-                return None  # this crop can't host the type; let the caller move on
+                # no spot for this text block and style; a smaller block or another style may fit
+                art_misses += 1
+                if art_misses >= pl.get("art_text_tries", 4):
+                    return None
+                continue
             x, y, res = found
         mask_pixel = np.zeros((H, W), bool)
         mask_pixel[y:y + lh, x:x + lw] = alpha
@@ -417,11 +458,15 @@ def generate_title(ds: Manga109, book: str, cands: list[dict], need: dict[str, i
             stats["rejected_detector"] += 1
             continue
         crop = img[win[1]:win[3], win[0]:win[2]].copy()
-        bg = min(wanted, key=lambda b: ((left[b] + 1) / need[b], BACKGROUNDS.index(b)))
         frames = [(f.xmin - win[0], f.ymin - win[1], f.xmax - win[0], f.ymax - win[1]) for f in page.frames]
-        made = make_sample(crop, bg, rng, pool, cfg, frames)
-        if made is None:
+        made = None
+        # scarcest wanted type first; if the window can't host it, try the others
+        for bg in sorted(wanted, key=lambda b: ((left[b] + 1) / need[b], BACKGROUNDS.index(b))):
+            made = make_sample(crop, bg, rng, pool, cfg, frames)
+            if made is not None:
+                break
             stats[f"failed_{bg}"] += 1
+        if made is None:
             continue
         inp, target, mask_pixel, mask_box, meta = made
         sid = f"{safe_name(book)}_{page.index:03d}_{len(wins):02d}"
@@ -494,10 +539,21 @@ def run(cfg: dict, overwrite: bool = False, books: list[str] | None = None, log=
     unknown = set(totals) - set(BACKGROUNDS)
     if unknown:
         raise ValueError(f"unknown background types {unknown}")
+    if len({safe_name(t) for t in split_titles}) != len(split_titles):
+        raise ValueError("two titles map to the same sample-id prefix")
+    # everything that can fail fast does so before out_root is touched
+    pool = text_pool(ds, split_titles, [font_cmap(f["path"]) for f in cfg["fonts"]], cfg["text"])
+    if not pool:
+        raise ValueError("empty text pool: no transcription passes the text filters")
+    dcfg = cfg["filters"]["detector"]
+    detector = PageDetector(dcfg) if dcfg.get("enabled") else None
     out_root = Path(cfg["out_root"])
     _prepare_root(out_root, overwrite)
-
-    pool = text_pool(ds, split_titles, [font_cmap(f["path"]) for f in cfg["fonts"]], cfg["text"])
+    # written now so an interrupted run's folder can still be cleared with --overwrite;
+    # complete: true only once every sample and the manifest are written
+    base = {**cfg, "titles": titles, "git_commit": _git_commit(), "python": sys.version.split()[0]}
+    (out_root / "config.yaml").write_text(yaml.safe_dump({**base, "complete": False}, sort_keys=False,
+                                                         allow_unicode=True))
     log(f"{len(titles)} {cfg['split']} titles, text pool {len(pool)} strings")
     census, rngs = {}, {}
     for b in titles:
@@ -508,8 +564,6 @@ def run(cfg: dict, overwrite: bool = False, books: list[str] | None = None, log=
     quotas = compute_quotas(census, totals, cfg)
     (out_root / "census.json").write_text(json.dumps(census, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    dcfg = cfg["filters"]["detector"]
-    detector = PageDetector(dcfg) if dcfg.get("enabled") else None
     stats: Counter = Counter()
     rows = []
     for b in titles:
@@ -526,9 +580,8 @@ def run(cfg: dict, overwrite: bool = False, books: list[str] | None = None, log=
         w.writerows(rows)
     made_by = Counter(r["background"] for r in rows)
     shortfall = {bg: totals[bg] - made_by.get(bg, 0) for bg in totals if made_by.get(bg, 0) < totals[bg]}
-    record = {**cfg, "titles": titles, "quotas": quotas, "made": dict(made_by), "shortfall": shortfall,
-              "stats": dict(stats), "git_commit": _git_commit(), "python": sys.version.split()[0],
-              "seconds": round(time.time() - t0, 1)}
+    record = {**base, "complete": True, "quotas": quotas, "made": dict(made_by), "shortfall": shortfall,
+              "stats": dict(stats), "seconds": round(time.time() - t0, 1)}
     (out_root / "config.yaml").write_text(yaml.safe_dump(record, sort_keys=False, allow_unicode=True))
     return record
 
@@ -538,7 +591,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--config", default="configs/data/synth_test.yaml")
     ap.add_argument("--out-root", default=None, help="override out_root")
     ap.add_argument("--manga109-root", default=None, help="override the Manga109 root (e.g. data/manga109_mock)")
-    ap.add_argument("--books", nargs="+", default=None, help="only these titles (must be in the split)")
+    ap.add_argument("--books", nargs="+", default=None,
+                    help="only these titles (must be in the split). Census and quotas then cover only these "
+                         "titles, so they get the whole split's totals: for debugging, not for sharding")
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--no-detector", action="store_true", help="skip the comic-text-detector filter")
     ap.add_argument("--overwrite", action="store_true", help="replace an earlier run in out_root")

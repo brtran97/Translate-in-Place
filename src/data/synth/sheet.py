@@ -46,10 +46,16 @@ def contact_sheet(root: str | Path, out: str | Path, n: int | None = None, seed:
     dirs = sample_dirs(root)
     if n is not None and n < len(dirs):
         dirs = sorted(random.Random(seed).sample(dirs, n))
+    height = len(dirs) * (size + 22)
+    if height > 65000:
+        raise ValueError(f"{len(dirs)} rows make a {height} px tall sheet (JPEG allows 65535); pass n / --n")
+    if not dirs:
+        raise ValueError(f"no samples in {root}")
     sheet = np.concatenate([_row(load_sample(d), size) for d in dirs], 0)
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(out), cv2.cvtColor(sheet, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])
+    if not cv2.imwrite(str(out), cv2.cvtColor(sheet, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90]):
+        raise RuntimeError(f"could not write {out}")
     return out
 
 

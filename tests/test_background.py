@@ -71,3 +71,24 @@ def test_mid_tone_dark_region_is_not_dark_fill():
     g[::2, :] = 0
     g[:, ::2] = 0  # 75% black fine grid: dark, but blurs to even gray
     assert classify(_rgb(g)).label == "screentone"
+
+
+@pytest.mark.parametrize("period", [4, 6, 8])
+def test_masked_text_does_not_leak_into_features(period):
+    # tone everywhere, a black text column drawn over it and masked out tightly: the features
+    # must match the same tone without text (before the fix, tone_rough rose by ~3)
+    clean = np.full((160, 160), 255, np.uint8)
+    _draw_screentone(clean, (0, 0, 160, 160), period=period)
+    g = clean.copy()
+    g[20:140, 70:90] = 0
+    valid = np.ones_like(g, bool)
+    valid[20:140, 70:90] = False
+    f, f0 = features(_rgb(g), valid), features(_rgb(clean))
+    assert abs(f["tone_rough"] - f0["tone_rough"]) < 1.0
+    assert abs(f["edge_frac"] - f0["edge_frac"]) < 0.003
+    assert classify(_rgb(g), valid).label == "screentone"
+
+
+def test_unknown_param_raises():
+    with pytest.raises(ValueError):
+        classify(_rgb(np.full((96, 96), 252, np.uint8)), params={"tone_fraq": 0.5})

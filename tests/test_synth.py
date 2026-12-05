@@ -41,8 +41,10 @@ def test_tokenize_vertical_forms_rotation_pairs():
     assert cells[6] == Cell("っ", "small")
     assert cells[7] == Cell("!?", "pair") and cells[8] == Cell("12", "pair")
     assert cells[9] == Cell("︙", "upright")
-    # horizontal text keeps the ordinary forms
+    # horizontal text keeps the ordinary forms, one full-width digit or mark per cell
     assert [c.text for c in tokenize("「うー」", vertical=False)] == ["「", "う", "ー", "」"]
+    assert [c.text for c in tokenize("1と12と123!?", vertical=False)] == \
+        ["１", "と", "１", "２", "と", "１", "２", "３", "！", "？"]
     # 3+ digits become full-width, one per cell; odd !/? runs end in a full-width mark
     assert [c.text for c in tokenize("123")] == ["１", "２", "３"]
     assert [c.text for c in tokenize("!!!")] == ["!!", "！"]
@@ -65,6 +67,8 @@ def test_usable_filters():
     assert not usable("OKだよ", cm)       # Latin letters
     assert not usable("あ", cm)           # too short
     assert not usable("あ" * 40, cm)      # too long
+    assert not usable("ーー", cm)          # long marks aren't kana
+    assert not usable("・・ー", cm)
 
 
 @needs_font
@@ -102,6 +106,16 @@ def test_bubble_fits_and_interior_polygon():
         assert poly.ndim == 2 and poly.shape[1] == 2 and len(poly) >= 4
         assert b.meta()["shape"] in ("ellipse", "box")
     assert made >= 10
+
+
+def test_narration_boxes_have_no_tail():
+    rng = np.random.default_rng(3)
+    shapes = []
+    for _ in range(40):
+        b = make_bubble((512, 512), (80, 160), rng, {"font_px": 30, "tail_p": 1.0, "box_p": 0.5})
+        if b is not None:
+            shapes.append((b.shape, b.tail is not None))
+    assert ("box", True) not in shapes and ("box", False) in shapes and ("ellipse", True) in shapes
 
 
 def test_bubble_too_big_returns_none():
@@ -204,6 +218,7 @@ def test_generate_end_to_end(mock_root, tmp_path):
         assert (root / f).is_file()
     saved = yaml.safe_load((root / "config.yaml").read_text())
     assert all(len(f["sha256"]) == 64 for f in saved["fonts"])
+    assert saved["complete"] is True
 
     # same seed -> byte-identical samples
     cfg2 = _gen_cfg(mock_root, tmp_path / "b")
@@ -233,9 +248,20 @@ def test_quotas_water_fill():
     }
     cfg = {"title_cap_factor": 2.0, "max_crops_per_page": 2, "census": {"capacity_frac": 0.5}}
     q = compute_quotas(census, {"white_bubble": 9, "dark_fill": 6}, cfg)
-    assert sum(t["white_bubble"] for t in q.values()) == 9
-    assert {t: q[t]["white_bubble"] for t in q} == {"A": 4, "B": 4, "C": 1}  # C has capacity 1
-    assert q["B"]["dark_fill"] == 0 and q["C"]["dark_fill"] == 1 and q["A"]["dark_fill"] == 4  # cap 2x even share
+    # dark_fill is scarcer, so it picks first each round and takes C's single page
+    assert {t: q[t]["dark_fill"] for t in q} == {"A": 4, "B": 0, "C": 1}  # A: 2x the even share
+    assert {t: q[t]["white_bubble"] for t in q} == {"A": 5, "B": 4, "C": 0}
+    # no title gets more samples than its pages can supply
+    assert all(sum(q[t].values()) <= {"A": 10, "B": 10, "C": 1}[t] for t in q)
+
+
+def test_quotas_share_scarce_pages_evenly():
+    from src.data.synth.generate import compute_quotas
+    # 6 pages with room for one crop each, all hosting both types: the 6 crops split 3/3
+    census = {"A": [{"page": p, "page_room": 1, "types": ["white_bubble", "dark_fill"]} for p in range(6)]}
+    cfg = {"title_cap_factor": 2.0, "max_crops_per_page": 3, "census": {"capacity_frac": 1.0}}
+    q = compute_quotas(census, {"white_bubble": 10, "dark_fill": 10}, cfg)
+    assert q["A"] == {"white_bubble": 3, "dark_fill": 3}
 
 
 def test_free_windows_avoid_occupied_and_spine():
@@ -274,3 +300,29 @@ def test_page_detector_rejects_raw_mask_text():
     assert det.mask_px("b", 0, img, (0, 0, 50, 50)) == 400
     assert not det.clear("b", 0, img, (0, 0, 50, 50))
     assert det.clear("b", 0, img, (50, 50, 100, 100))
+
+
+def test_contact_sheet_refuses_too_tall(tmp_path):
+    from src.data.synth.sheet import contact_sheet
+    from src.data.synth.io import save_sample, Sample
+    img = np.full((64, 64, 3), 255, np.uint8)
+    m = np.zeros((64, 64), bool)
+    m[10:20, 10:20] = True
+    for i in range(3):
+        save_sample(tmp_path, Sample(f"s{i}", img, img, m, m, {"background": "line_art"}))
+    with pytest.raises(ValueError):
+        contact_sheet(tmp_path, tmp_path / "x.jpg", size=30000)
+    assert contact_sheet(tmp_path, tmp_path / "ok.jpg", size=64).is_file()
+
+
+@needs_font
+def test_failed_setup_leaves_out_root_untouched(mock_root, tmp_path):
+    from src.data.synth.generate import run
+    cfg = _gen_cfg(mock_root, tmp_path / "a")
+    run(cfg, log=lambda *a: None)
+    before = sorted(p.name for p in (tmp_path / "a").iterdir())
+    bad = _gen_cfg(mock_root, tmp_path / "a")
+    bad["filters"]["detector"] = {"enabled": True, "weights": str(tmp_path / "missing.pt")}
+    with pytest.raises(FileNotFoundError):
+        run(bad, overwrite=True, log=lambda *a: None)
+    assert sorted(p.name for p in (tmp_path / "a").iterdir()) == before

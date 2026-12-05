@@ -37,7 +37,7 @@ EM_ASCENT = 0.88  # CJK fonts put the ideographic em box from -0.12 em to +0.88 
 _DOT_RUN = re.compile(r"[.．･・]{2,}")
 _BANG_RUN = re.compile(r"[!?！？]{2,}")
 _ASCII_ALPHA = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
-_LETTER = re.compile(r"[\u3041-\u309f\u30a1-\u30ff\u4e00-\u9fff\u3400-\u4dbf々〆]")
+_LETTER = re.compile(r"[\u3041-\u3096\u30a1-\u30fa\u4e00-\u9fff\u3400-\u4dbf々〆]")  # no ー・ or marks
 _FW_DIGITS = str.maketrans("0123456789", "０１２３４５６７８９")
 
 
@@ -62,7 +62,8 @@ class Cell:
 
 
 def tokenize(text: str, vertical: bool = True) -> list[Cell]:
-    """Split normalized text into character cells. Horizontal text keeps every glyph upright."""
+    """Split normalized text into character cells. Horizontal text keeps every glyph upright, one
+    per cell, with full-width digits and !/?; only vertical text shares cells (tate-chu-yoko)."""
     cells: list[Cell] = []
     i = 0
     while i < len(text):
@@ -72,6 +73,10 @@ def tokenize(text: str, vertical: bool = True) -> list[Cell]:
             while j < len(text) and text[j] in "!?":
                 j += 1
             run = text[i:j]
+            if not vertical:  # horizontal: one full-width mark per cell
+                cells.extend(Cell(ch, "upright") for ch in run.translate(str.maketrans("!?", "！？")))
+                i = j
+                continue
             for k in range(0, len(run), 2):
                 chunk = run[k:k + 2]
                 cells.append(Cell(chunk, "pair") if len(chunk) == 2 else Cell(chunk.translate(
@@ -83,7 +88,7 @@ def tokenize(text: str, vertical: bool = True) -> list[Cell]:
             while j < len(text) and text[j].isascii() and text[j].isdigit():
                 j += 1
             run = text[i:j]
-            if len(run) <= 2:
+            if vertical and len(run) <= 2:
                 cells.append(Cell(run, "pair") if len(run) == 2 else Cell(run.translate(_FW_DIGITS), "upright"))
             else:
                 cells.extend(Cell(d, "upright") for d in run.translate(_FW_DIGITS))
@@ -157,7 +162,8 @@ def _font(path: str, px: int) -> ImageFont.FreeTypeFont:
 @lru_cache(maxsize=8)
 def font_cmap(path: str) -> frozenset[int]:
     from fontTools.ttLib import TTFont
-    return frozenset(TTFont(path, lazy=True).getBestCmap())
+    with TTFont(path, lazy=True) as tt:
+        return frozenset(tt.getBestCmap())
 
 
 def _cell_tile(cell: Cell, style: TextStyle, color: int, stroke: int | None) -> Image.Image:
