@@ -23,6 +23,7 @@ onnxruntime
 onnxsim
 torchsummary
 matplotlib
+fonttools                     # font_cmap (synthetic text)
 manga-ocr
 
 # Translation

@@ -72,9 +72,17 @@ Built from Manga109 so every example has exact ground truth. The text removal ow
 4. Filter: reject crops where a text detector still finds text (e.g., unannotated sound effects), reject near-blank crops (low ink), and balance by background type.
 5. For the bubble case, draw an empty synthetic bubble first; that image becomes the ground truth.
 6. Render Japanese text (mostly vertical) with varied fonts, sizes, weights, and white outlines. Text comes from a public-domain corpus or Manga109 transcriptions.
-7. Apply identical degradations (blur, noise, JPEG) to both the clean and text images.
+7. Degrade the text only (decided 2026-12-04): blur the text layer, give the input one JPEG pass, then paste the original back into every 8x8 block the text doesn't touch and everywhere outside the eval region E. The target is the untouched scan, so the input equals it outside E (`outside_tol` 0). Whole-image degradation is only an optional stage 2 training augmentation.
 
 Each sample saves: `input.png` (with text), `target.png` (clean), `mask_pixel.png`, `mask_box.png`, `meta.json` (text, font, size, position, background type).
+
+Generator notes (`src/data/synth/`, config `configs/data/synth_<split>.yaml`; README has the commands):
+- Native 512x512 crops, never resized or across the spine. One text block per sample, mostly vertical, laid out per character (Pillow here has no raqm). Fonts: Noto Serif/Sans CJK JP, SHA-256 pinned.
+- Test split (decided 2026-12-05): **take every usable window**, capped at 150 per type, max 2 crops per page. The 11 test titles (1,093 pages) have a 512 window clear of text on only 391 pages, most fitting one crop, and the detector rejects about half of the windows, so expect ~60-75 per type (dark_fill lowest). Check the bootstrap interval widths of the first baselines before deciding whether that is enough; smaller native crops are the main way to get more. Filters are never relaxed to fill a type. FID per type is meaningless at this size.
+- Quotas: a page supplies min(disjoint free windows, max_crops_per_page) crops; types share each title's supply round by round. A run writes `config.yaml` first with `complete: false` and sets it true at the end.
+- Crop filters: comic-text-detector box or >= 300 px of its raw text mask (it boxes neither stylized titles nor handwriting), < 3% ink, colour. Art placements: the classifier's label, <= 85% near-white, 3 of 4 quadrants agree, not across a Manga109 frame edge or inside two frame boxes (slanted panels).
+- `src/data/background.py` (white / screentone / line_art / dark_fill) is shared with the background count. Rule-based; screentone = blurs to gray (tone_frac) and evenly (tone_rough). 66/74 agreement with hand labels on train regions (`src/data/background_check.py`).
+- `meta.json` also stores the bubble's interior polygon (stage 2's C3 random-mask sampler) and the classifier features.
 
 Rules:
 - **Split train/val/test by manga title**, never by patch, to prevent leakage.
@@ -252,4 +260,4 @@ See `plans/status.md` for current progress.
 2. ~~Write `src/data/manga109.py` to load pages and text boxes.~~ Done (PR #2), and checked on the real Manga109.
 3. ~~Wire up a minimal `run_pipeline.py` with pretrained detection, OCR, NLLB, LaMa, and simple box-fit typesetting.~~ Done (`feature/run-pipeline`). Known failure modes are listed under "Known challenges".
 4. ~~Add the OpenCV Telea baseline and image metrics (PSNR, SSIM, LPIPS).~~ Done (PR #12); big-lama (C1) and the community manga LaMa (C2) configs followed in PR #13.
-5. Start the synthetic data generator with a `--debug` mode that produces ~20 samples for visual inspection. Next (Task #5; see `plans/status.md`).
+5. Start the synthetic data generator with a `--debug` mode that produces ~20 samples for visual inspection. Generator and classifier done (`feature/synth-generator`); full test split next (Task #5; see `plans/status.md`).

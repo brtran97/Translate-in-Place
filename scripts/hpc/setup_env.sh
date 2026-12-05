@@ -70,6 +70,8 @@ for need in ("sm_60", "sm_70"):
 for p in ["data/openmantra/annotation.json", "data/fonts/ComicNeue-Bold.ttf",
           "checkpoints/comictextdetector.pt", "checkpoints/big-lama.pt",
           "checkpoints/community/sanster_anime-manga-big-lama.pt",
+          "data/fonts/NotoSansCJKjp-Regular.otf", "data/fonts/NotoSansCJKjp-Bold.otf",
+          "data/fonts/NotoSerifCJKjp-Regular.otf", "data/fonts/NotoSerifCJKjp-Bold.otf",
           "third_party/comic-text-detector/inference.py", "data/manga109/books.txt"]:
     print(("ok      " if os.path.exists(p) else "MISSING ") + p)
 print("HF_HOME", os.environ.get("HF_HOME"))

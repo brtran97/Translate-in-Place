@@ -29,9 +29,10 @@ This fetches everything that isn't in git:
 | `big-lama.pt`, a TorchScript export of LaMa (Sanster/models) | `checkpoints/` | Apache-2.0 |
 | `sanster_anime-manga-big-lama.pt`, community manga LaMa (dreMaz/AnimeMangaInpainting, TorchScript re-host by Sanster/models); Exp. 1 condition C2, training data undocumented | `checkpoints/community/` | MIT |
 | Comic Neue Bold font | `data/fonts/` | SIL OFL 1.1 |
+| Noto Sans CJK JP and Noto Serif CJK JP, Regular and Bold (synthetic text) | `data/fonts/` | SIL OFL 1.1 |
 | OpenMantra (with `--datasets`) | `data/openmantra/` | CC BY-NC 4.0 |
 
-The weights are checked against SHA-256 hashes. manga-ocr (`kha-white/manga-ocr-base`) and NLLB (`facebook/nllb-200-distilled-600M`) download into `~/.cache/huggingface` on first use: about 450 MB and 2.5 GB.
+The weights and fonts are checked against SHA-256 hashes. manga-ocr (`kha-white/manga-ocr-base`) and NLLB (`facebook/nllb-200-distilled-600M`) download into `~/.cache/huggingface` on first use: about 450 MB and 2.5 GB.
 
 ### Datasets (not included in this repo)
 
@@ -149,6 +150,25 @@ tests/         CPU tests
 
 ### Experiment 1: Text removal
 
+#### Synthetic test set
+
+Built from Manga109 test titles (split by title), so every sample has an exact clean target. Everything comes from a config and a seed:
+
+```bash
+python -m src.data.synth.generate --config configs/data/synth_test.yaml            # every usable window -> data/synth/test
+python -m src.data.synth.generate --config configs/data/synth_test.yaml --debug    # 5 per type, CPU, + contact sheet
+```
+
+- Native 512x512 crops clear of annotated text and COO sound effects, never across the spine, at most 2 per page. Four background types: white bubble, screentone, line art, dark fill.
+- Every usable window is taken, up to 150 per type. The 11 test titles have only 391 pages with a usable window (most fit one), so expect about 60-75 per type; the counts made and the shortfall against 150 are in `config.yaml`. A census of each title sets per-title quotas, with the types sharing each title's pages evenly. Filters are never relaxed to fill a type.
+- Rejected crops: comic-text-detector finds a box or 300+ px of raw text mask (titles, handwriting, SFX), under 3% ink, or colour.
+- One Japanese text block per sample (Manga109 transcriptions of the same split, Noto CJK JP fonts), mostly vertical, laid out character by character. White-bubble samples get a drawn bubble (part of the target); art samples go where the background classifier (`src/data/background.py`) gives the wanted type, at most 85% near-white, not across a panel border.
+- Degradation touches the text only: the text layer is blurred and the input gets one JPEG pass, then the original is pasted back in every 8x8 block the text doesn't touch and outside the scored region. The target is the untouched scan, and the input equals it outside the scored region (`run_eval` checks this exactly).
+- The output root holds `config.yaml` (as run, with font hashes and the git commit), `census.json` and `manifest.csv`. Generated samples are Manga109 pixels: never commit them.
+- The background classifier was checked against 100 hand-labeled train regions: `python -m src.data.background_check make`, label the CSV, then `... score <csv> [--recompute]` (66/74 agree).
+
+#### Conditions
+
 Each condition is one config, scored by the same runner on synthetic samples (`input`, `target`, `mask_pixel`, `mask_box`, `meta.json`; format in `src/data/synth/io.py`):
 
 | Condition | Config | Model |
@@ -162,7 +182,7 @@ python -m src.experiments.inpainting.run_eval --config configs/inpainting/commun
 python -m src.experiments.inpainting.run_eval --config configs/inpainting/community_lama.yaml --debug   # 3 samples, CPU
 ```
 
-- The test samples come from the synthetic generator (Task #5) in `data/synth/test`, which is not in the repo yet. `--data-root` points the runner at another sample folder, and `--device` overrides the config.
+- The test samples are the synthetic test set above, in `data/synth/test`. `--data-root` points the runner at another sample folder, and `--device` overrides the config.
 - Results go to `results/inpainting/<run_name>/`: `config.yaml`, `per_sample.csv`, `summary.json` (written last), and inpainted PNGs under `outputs/` (gitignored). An existing run is only replaced with `--overwrite`.
 - Every condition runs with three inference masks (pixel, pixel dilated 5 px, box), scored inside a fixed region per sample. LaMa configs pin the checkpoint's SHA-256 and refuse a different file.
 - **C2 caveat:** the community model's training data is undocumented and may include Manga109 or OpenMantra. The caveat is stored in each C2 run's `summary.json` and has to accompany C2 numbers wherever they're reported.

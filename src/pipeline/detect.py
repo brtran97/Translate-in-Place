@@ -77,8 +77,14 @@ class ComicTextDetector(TextDetector):
             self._model = build("cpu")
 
     def detect(self, img: np.ndarray) -> tuple[list[TextRegion], np.ndarray]:
+        regions, mask, _ = self.detect_with_raw(img)
+        return regions, mask
+
+    def detect_with_raw(self, img: np.ndarray) -> tuple[list[TextRegion], np.ndarray, np.ndarray]:
+        """Like detect, plus the raw segmentation mask (uint8 0-255) before block filtering. The raw
+        mask also marks text the detector doesn't group into blocks (stylized titles, handwriting)."""
         bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
-        _, mask_refined, blocks = self._model(bgr, refine_mode=self._refine_mode, keep_undetected_mask=False)
+        mask_raw, mask_refined, blocks = self._model(bgr, refine_mode=self._refine_mode, keep_undetected_mask=False)
         regions = [
             TextRegion(
                 bbox=tuple(int(v) for v in b.xyxy),
@@ -89,4 +95,4 @@ class ComicTextDetector(TextDetector):
             )
             for b in blocks
         ]
-        return regions, mask_refined.astype(np.uint8)
+        return regions, mask_refined.astype(np.uint8), np.asarray(mask_raw).astype(np.uint8)

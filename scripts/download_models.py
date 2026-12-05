@@ -4,6 +4,7 @@
 - comictextdetector.pt, big-lama.pt  -> checkpoints/                      (sha256-checked)
 - anime-manga-big-lama.pt (community manga LaMa, Exp. 1 C2) -> checkpoints/community/  (sha256-checked)
 - Comic Neue Bold (SIL OFL)          -> data/fonts/
+- Noto Sans/Serif CJK JP Regular+Bold (SIL OFL, synthetic text rendering) -> data/fonts/  (sha256-checked)
 - with --datasets: OpenMantra (CC BY-NC 4.0) -> data/openmantra
   (Manga109 needs its own academic license: download it yourself into data/manga109)
 
@@ -35,6 +36,18 @@ FILES = [
      "479d3afdcb7ed2fd944ed4ebcc39ca45b33491f0f2e43eb1000bd623cfb41823"),
     ("https://github.com/google/fonts/raw/main/ofl/comicneue/ComicNeue-Bold.ttf",
      "data/fonts/ComicNeue-Bold.ttf", None),
+    # Japanese fonts for the synthetic text-removal generator (src/data/synth/), tagged releases
+    *[(f"https://github.com/notofonts/noto-cjk/raw/{tag}/{face}/OTF/Japanese/{name}",
+       f"data/fonts/{name}", sha) for tag, face, name, sha in [
+        ("Sans2.004", "Sans", "NotoSansCJKjp-Regular.otf",
+         "68a3fc98800b2a27b371f2fb79991daf3633bd89309d4ffaa6946fd587f375b5"),
+        ("Sans2.004", "Sans", "NotoSansCJKjp-Bold.otf",
+         "e53dcb0dcb2922e45d01aae1ebd2f382bb81d4229b18b6b883bd170678af1f76"),
+        ("Serif2.003", "Serif", "NotoSerifCJKjp-Regular.otf",
+         "d9854c7a8ef170b5a7932558856fd64eb8de0b007cd823fed6f9f514ad2803d3"),
+        ("Serif2.003", "Serif", "NotoSerifCJKjp-Bold.otf",
+         "861a2b2c0e24b23745c262be8c3fdef63f12628f0492fb120ee51aa55c503af8"),
+    ]],
 ]
 
 
