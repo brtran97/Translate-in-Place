@@ -15,6 +15,7 @@ Most stages use pretrained models. The research value comes from two controlled 
 **`plans/status.md` holds the live status of the project:** what's done, what's in progress, what's blocked, and what's next. Read it at the start of a session and update it when a task starts, finishes, or gets blocked. This file (CLAUDE.md) holds the stable context and decisions. status.md holds the current state.
 
 - `plans/` also contains one plan per task: `YYYY-MM-DD-short-name.md`, with Goal, Steps, Decisions, and Status.
+- **`docs/decision_log.md` records every decision: what, why, and how it shows up in the report** (Methods, Caveat, Limitation, ...). It's shared through git, unlike `plans/`, and it's the source for the report's Methods and Limitations sections. **When a task finishes, add the decisions it made** (entry format at the top of the file), in the task's PR or as a docs commit. Also log decisions made in discussion. Mark replaced entries "Superseded by", never delete them, and add any new caveat to the index at the top. Exp. 2 entries are ButterJZ's.
 - `plans/` is **gitignored and local only**. It isn't shared through GitHub, so each partner keeps their own copy. Anything both partners need to know goes in GitHub issues/PRs or in this file.
 
 ## Ownership (decided 2026-12-03)
@@ -147,6 +148,7 @@ translate-in-place/
 ├── README.md                  # setup + how to reproduce every experiment
 ├── requirements.txt
 ├── plans/                     # gitignored, local only: status.md (live status) + per-task plans
+├── docs/                      # decision_log.md (all decisions + report relevance), exp1_findings.md, partner's notes
 ├── configs/                   # YAML configs for data generation and each experiment
 │   ├── data/manga109.yaml     # dataset root, split ratios/seed, keep-out margin
 │   └── pipeline/baseline.yaml # models, mask mode, inpainter, typesetting, demo page selection
