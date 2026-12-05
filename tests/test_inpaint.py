@@ -13,7 +13,8 @@ import pytest
 import torch
 import yaml
 
-from src.pipeline.inpaint import LamaInpainter, build_inpainter, check_sha256_pin, sha256_file
+from src.pipeline.inpaint import (LamaInpainter, WhiteFillInpainter, build_inpainter, check_sha256_pin,
+                                  sha256_file)
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs" / "inpainting"
 LAMA_CONFIGS = {"C1": CONFIGS / "big_lama.yaml", "C2": CONFIGS / "community_lama.yaml"}
@@ -102,6 +103,21 @@ def test_sha256_pin_rejected_for_telea():
         build_inpainter({"name": "telea", "radius": 3, "sha256": "0" * 64})
 
 
+def test_white_fill_reference_row():
+    img = np.random.default_rng(0).integers(0, 256, (40, 48, 3), dtype=np.uint8)
+    mask = np.zeros((40, 48), np.uint8)
+    mask[10:20, 5:30] = 255
+    inpainter, record = build_inpainter({"name": "white_fill"})
+    assert isinstance(inpainter, WhiteFillInpainter) and record["name"] == "white_fill"
+    assert "reference" in record["role"]
+    out = inpainter.inpaint(img, mask)
+    assert (out[mask > 127] == 255).all()
+    assert np.array_equal(out[mask == 0], img[mask == 0])  # nothing changes outside the hole
+    assert not np.shares_memory(out, img)
+    with pytest.raises(ValueError, match="white_fill"):
+        build_inpainter({"name": "white_fill", "sha256": "0" * 64})
+
+
 def test_caveat_goes_into_the_record(tmp_path):
     path = _save(ImgMask(), tmp_path / "stub.pt")
     _, record = build_inpainter({"name": "lama", "weights": str(path), "caveat": "unknown data"})
@@ -119,6 +135,10 @@ def test_conditions_are_scored_the_same_way():
         inp = cfg["inpainter"]
         assert inp["name"] == "lama" and check_sha256_pin(inp["sha256"]) == inp["sha256"], cid
         assert cfg["warmup_runs"] >= 1, cid
+    white = yaml.safe_load((CONFIGS / "white_fill.yaml").read_text())
+    assert white["inpainter"] == {"name": "white_fill"}
+    assert {k: v for k, v in white.items() if k not in ("run_name", "inpainter")} == \
+        {k: v for k, v in telea.items() if k not in ("run_name", "inpainter")}
     caveat = yaml.safe_load(LAMA_CONFIGS["C2"].read_text())["inpainter"]["caveat"]
     assert "Manga109" in caveat and "OpenMantra" in caveat
     assert "caveat" not in yaml.safe_load(LAMA_CONFIGS["C1"].read_text())["inpainter"]

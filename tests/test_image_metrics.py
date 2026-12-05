@@ -191,7 +191,7 @@ def make_samples(root: Path, n: int = 3) -> list[Sample]:
             page, _ = make_page(rng, 512, 512)
             target, bg = np.array(page)[100:228, 100:228].copy(), "line_art"
         inp, mp, mb = _add_text(target, 50, 20, rng)
-        s = Sample(f"s{i:03d}", inp, target, mp, mb, {"background": bg})
+        s = Sample(f"s{i:03d}", inp, target, mp, mb, {"background": bg, "book": "Mock", "page": i // 2})
         save_sample(root, s)
         out.append(s)
     return out
@@ -277,6 +277,7 @@ def test_run_eval_end_to_end(tmp_path):
     assert summary["results"]["all"]["box"]["n"] == 3
     assert summary["environment"]["device"] == "cpu"
     assert all(r["pred_outside_maxdiff"] == "0" for r in rows)  # Telea leaves the outside alone
+    assert [(r["book"], r["page"]) for r in rows[::3]] == [("Mock", "0"), ("Mock", "0"), ("Mock", "1")]
     saved = yaml.safe_load((out / "config.yaml").read_text())
     assert saved["inpainter_record"]["radius"] == 3
     assert summary["run_name"] == saved["run_name"] == cfg["run_name"]

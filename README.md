@@ -177,6 +177,7 @@ Each condition is one config, scored by the same runner on synthetic samples (`i
 | C0 | `configs/inpainting/telea.yaml` | OpenCV Telea, radius 3 |
 | C1 | `configs/inpainting/big_lama.yaml` | big-lama, zero-shot |
 | C2 | `configs/inpainting/community_lama.yaml` | community manga LaMa, zero-shot |
+| reference | `configs/inpainting/white_fill.yaml` | paint the hole white (synthetic only; not a hypothesis condition, it shows what pixel metrics reward on textures) |
 
 ```bash
 python -m src.experiments.inpainting.run_eval --config configs/inpainting/community_lama.yaml
@@ -187,6 +188,25 @@ python -m src.experiments.inpainting.run_eval --config configs/inpainting/commun
 - Results go to `results/inpainting/<run_name>/`: `config.yaml`, `per_sample.csv`, `summary.json` (written last), and inpainted PNGs under `outputs/` (gitignored). An existing run is only replaced with `--overwrite`.
 - Every condition runs with three inference masks (pixel, pixel dilated 5 px, box), scored inside a fixed region per sample. LaMa configs pin the checkpoint's SHA-256 and refuse a different file.
 - **C2 caveat:** the community model's training data is undocumented and may include Manga109 or OpenMantra. The caveat is stored in each C2 run's `summary.json` and has to accompany C2 numbers wherever they're reported.
+
+#### Running all conditions on Explorer and comparing them
+
+All conditions go in one Slurm job, so they run on the same GPU. The test split has to be copied to `$TIP_HOME/data/synth/test/` first (it's gitignored).
+
+```bash
+# on Explorer, from the repo: a 3-sample CUDA smoke test, then the full runs
+bash scripts/hpc/submit.sh --short scripts/hpc/run_eval.sbatch --limit 3 --suffix _cuda_smoke configs/inpainting/*.yaml
+bash scripts/hpc/submit.sh scripts/hpc/run_eval.sbatch configs/inpainting/{white_fill,telea,big_lama,community_lama}.yaml
+
+# paired bootstrap over the finished runs (CPU, seconds)
+python -m src.experiments.inpainting.compare \
+    --runs results/inpainting/{white_fill,telea,big_lama,community_lama} --out results/inpainting/stage1_synth
+```
+
+- `compare` resamples **Manga109 pages** within each background type (10,000 replicates, 95% percentile intervals). A page's crops are drawn together, and every condition and inference mask uses the same draws, so differences are paired. Group PSNR comes from the group's mean MSE in every replicate.
+- It writes `table.csv` (estimate and interval per run × inference mask × background × metric), `comparisons.csv` (paired differences between runs at each mask, and between masks within each run), and `summary.json` (input runs with checkpoint SHA-256, device and GPU, and median interval widths per background).
+- It refuses runs that aren't paired: different samples, evaluation regions or inference masks, an incomplete run (no `summary.json`), or a different device or GPU.
+- Caveats for the report: crops from one title are still correlated (11 test titles, too few to resample), and no multiple-comparison correction is applied.
 
 ### Experiment 2: Context-aware translation
 TODO
