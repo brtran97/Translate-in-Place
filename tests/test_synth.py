@@ -326,3 +326,23 @@ def test_failed_setup_leaves_out_root_untouched(mock_root, tmp_path):
     with pytest.raises(FileNotFoundError):
         run(bad, overwrite=True, log=lambda *a: None)
     assert sorted(p.name for p in (tmp_path / "a").iterdir()) == before
+
+
+@needs_font
+def test_classifier_typo_fails_before_out_root_is_touched(mock_root, tmp_path):
+    from src.data.synth.generate import run
+    run(_gen_cfg(mock_root, tmp_path / "a"), log=lambda *a: None)
+    before = sorted(p.name for p in (tmp_path / "a").iterdir())
+    bad = _gen_cfg(mock_root, tmp_path / "a")
+    bad["classifier"] = {"tone_fraq": 0.5}
+    with pytest.raises(ValueError, match="tone_fraq"):
+        run(bad, overwrite=True, log=lambda *a: None)
+    assert sorted(p.name for p in (tmp_path / "a").iterdir()) == before
+
+
+def test_disjoint_count_cap():
+    from src.data.synth.generate import disjoint_count
+    wins = np.array([(x, y) for y in (0, 512) for x in (0, 512, 1024)])  # 6 disjoint windows
+    assert disjoint_count(wins, 512) == 4
+    assert disjoint_count(wins, 512, cap=6) == 6
+    assert disjoint_count(wins, 512, cap=2) == 2

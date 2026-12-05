@@ -97,11 +97,15 @@ def _masked_blur(img: np.ndarray, weight: np.ndarray, k: int) -> np.ndarray:
     return cv2.blur(img * weight, (k, k)) / np.maximum(cv2.blur(weight, (k, k)), 1e-6)
 
 
-def _params(params: dict | None) -> dict:
+def check_params(params: dict | None) -> dict:
+    """DEFAULTS overridden by params; raises ValueError on an unknown key (a typo in a config)."""
     unknown = set(params or {}) - set(DEFAULTS)
     if unknown:
         raise ValueError(f"unknown classifier parameters {sorted(unknown)}")
     return {**DEFAULTS, **(params or {})}
+
+
+_params = check_params
 
 
 def features(img: np.ndarray, valid: np.ndarray | None = None, params: dict | None = None) -> dict:

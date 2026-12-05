@@ -41,7 +41,7 @@ import cv2
 import numpy as np
 import yaml
 
-from src.data.background import classify
+from src.data.background import check_params, classify
 from src.data.manga109 import Manga109, Page, keepout_mask, load_coo_polygons, split_books
 from src.data.synth.bubble import draw_bubble, make_bubble
 from src.data.synth.degrade import make_input
@@ -184,7 +184,7 @@ def census_title(ds: Manga109, root: Path, book: str, cfg: dict, rng: np.random.
         wins = free_windows(occ, size)
         if not len(wins):
             continue
-        page_room = disjoint_count(wins, size)
+        page_room = disjoint_count(wins, size, cap=cfg["max_crops_per_page"])
         img = None
         pick = rng.choice(len(wins), min(len(wins), c["windows_per_page"]), replace=False)
         for x, y in wins[np.sort(pick)]:
@@ -541,6 +541,7 @@ def run(cfg: dict, overwrite: bool = False, books: list[str] | None = None, log=
         raise ValueError(f"unknown background types {unknown}")
     if len({safe_name(t) for t in split_titles}) != len(split_titles):
         raise ValueError("two titles map to the same sample-id prefix")
+    check_params(cfg.get("classifier"))
     # everything that can fail fast does so before out_root is touched
     pool = text_pool(ds, split_titles, [font_cmap(f["path"]) for f in cfg["fonts"]], cfg["text"])
     if not pool:
