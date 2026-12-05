@@ -166,6 +166,7 @@ python -m src.data.synth.generate --config configs/data/synth_test.yaml --debug 
 - Degradation touches the text only: the text layer is blurred and the input gets one JPEG pass, then the original is pasted back in every 8x8 block the text doesn't touch and outside the scored region. The target is the untouched scan, and the input equals it outside the scored region (`run_eval` checks this exactly).
 - The output root holds `config.yaml` (as run, with font hashes and the git commit), `census.json` and `manifest.csv`. Generated samples are Manga109 pixels: never commit them.
 - The background classifier was checked against 100 hand-labeled train regions: `python -m src.data.background_check make`, label the CSV, then `... score <csv> [--recompute]` (66/74 agree).
+- **Caveat for per-type results:** screentone, line art and dark fill are labels from that rule-based classifier, not ground truth. Borderline regions (dense hatching, dark textured tone) can land in either neighbouring type. White bubbles are exact, since the bubble is drawn.
 
 #### Conditions
 
