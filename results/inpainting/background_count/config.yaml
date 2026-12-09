@@ -20,7 +20,7 @@ detector:
   conf_thresh: 0.4
   mask_level: 127
 classifier: {}
-git_commit: 58b6996e2e25c41594f937ff3adec8d6e02bf6b1-dirty
+git_commit: 16a8ee97fba99edeb7e2729a6b6b2dc6895113a9-dirty
 python: 3.14.7
 detector_sha256: 1f90fa60aeeb1eb82e2ac1167a66bf139a8a61b8780acd351ead55268540cccb
 pages:
@@ -29,6 +29,6 @@ pages:
 complete: true
 device: cpu
 detector_cache:
-  hits: 50
-  misses: 1257
-seconds: 724.6
+  hits: 1307
+  misses: 0
+seconds: 20.3

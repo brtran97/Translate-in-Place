@@ -20,15 +20,15 @@ detector:
   conf_thresh: 0.4
   mask_level: 127
 classifier: {}
-git_commit: a5346a43831c2c872272a8e66b6392495847ca61
+git_commit: 16a8ee97fba99edeb7e2729a6b6b2dc6895113a9-dirty
 python: 3.14.7
 detector_sha256: 1f90fa60aeeb1eb82e2ac1167a66bf139a8a61b8780acd351ead55268540cccb
 pages:
   manga109: 1093
   openmantra: 214
 complete: true
-device: cached
+device: cpu
 detector_cache:
   hits: 1307
   misses: 0
-seconds: 21.2
+seconds: 21.6

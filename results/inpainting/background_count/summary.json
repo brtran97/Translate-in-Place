@@ -1,7 +1,8 @@
 {
  "manga109": {
   "n_regions": 15878,
-  "n_pages": 1036,
+  "n_pages": 1093,
+  "n_pages_with_regions": 1036,
   "counts": {
    "white": 13464,
    "screentone": 135,
@@ -116,7 +117,8 @@
  },
  "openmantra": {
   "n_regions": 1592,
-  "n_pages": 209,
+  "n_pages": 214,
+  "n_pages_with_regions": 209,
   "counts": {
    "white": 1292,
    "screentone": 15,

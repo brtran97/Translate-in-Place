@@ -2,6 +2,10 @@
  "n_hand": 100,
  "n_used": 97,
  "n_unclear": 3,
+ "n_blank": 0,
+ "per_dataset_labels": [
+  "line_art"
+ ],
  "agreement": {
   "white": {
    "k": 25,
@@ -44,74 +48,180 @@
    "all_agree": true
   }
  },
+ "agreement_by_dataset": {
+  "manga109": {
+   "white": {
+    "k": 13,
+    "n": 13,
+    "rate": 1.0,
+    "wilson95": [
+     0.7719,
+     1.0
+    ],
+    "all_agree": true
+   },
+   "screentone": {
+    "k": 12,
+    "n": 12,
+    "rate": 1.0,
+    "wilson95": [
+     0.7575,
+     1.0
+    ],
+    "all_agree": true
+   },
+   "line_art": {
+    "k": 1,
+    "n": 13,
+    "rate": 0.0769,
+    "wilson95": [
+     0.0137,
+     0.3331
+    ],
+    "all_agree": false
+   },
+   "dark_fill": {
+    "k": 23,
+    "n": 23,
+    "rate": 1.0,
+    "wilson95": [
+     0.8569,
+     1.0
+    ],
+    "all_agree": true
+   }
+  },
+  "openmantra": {
+   "white": {
+    "k": 12,
+    "n": 12,
+    "rate": 1.0,
+    "wilson95": [
+     0.7575,
+     1.0
+    ],
+    "all_agree": true
+   },
+   "screentone": {
+    "k": 10,
+    "n": 11,
+    "rate": 0.9091,
+    "wilson95": [
+     0.6226,
+     0.9838
+    ],
+    "all_agree": false
+   },
+   "line_art": {
+    "k": 7,
+    "n": 12,
+    "rate": 0.5833,
+    "wilson95": [
+     0.3195,
+     0.8067
+    ],
+    "all_agree": false
+   },
+   "dark_fill": {
+    "k": 1,
+    "n": 1,
+    "rate": 1.0,
+    "wilson95": [
+     0.2065,
+     1.0
+    ],
+    "all_agree": true
+   }
+  }
+ },
  "datasets": {
   "manga109": {
    "count": {
     "white": {
      "raw": 0.8778,
-     "corrected": 0.937,
+     "corrected": 0.9673,
      "ci95": [
-      0.9159,
-      0.9582
-     ]
+      0.9429,
+      0.9836
+     ],
+     "floor": 0.8504
     },
     "screentone": {
      "raw": 0.0088,
-     "corrected": 0.0211,
+     "corrected": 0.0166,
      "ci95": [
-      0.0084,
-      0.0373
-     ]
+      0.0077,
+      0.0332
+     ],
+     "floor": 0.0151
     },
     "line_art": {
      "raw": 0.1058,
-     "corrected": 0.0342,
+     "corrected": 0.0085,
      "ci95": [
-      0.0169,
-      0.055
-     ]
+      0.0,
+      0.0252
+     ],
+     "floor": 0.0018
     },
     "dark_fill": {
      "raw": 0.0076,
      "corrected": 0.0076,
-     "ci95": [
-      0.0076,
-      0.0076
-     ]
+     "ci95": null,
+     "floor": 0.0066
     }
    },
    "area": {
     "white": {
      "raw": 0.8631,
-     "corrected": 0.9241,
+     "corrected": 0.9433,
      "ci95": [
-      0.9023,
-      0.9458
-     ]
+      0.9076,
+      0.972
+     ],
+     "floor": 0.8283
     },
     "screentone": {
      "raw": 0.0151,
-     "corrected": 0.0275,
+     "corrected": 0.0378,
      "ci95": [
-      0.0144,
-      0.0412
-     ]
+      0.0135,
+      0.0733
+     ],
+     "floor": 0.0352
     },
     "line_art": {
      "raw": 0.1088,
-     "corrected": 0.0355,
+     "corrected": 0.006,
      "ci95": [
-      0.0174,
-      0.0566
-     ]
+      0.0,
+      0.0215
+     ],
+     "floor": 0.0021
     },
     "dark_fill": {
      "raw": 0.013,
      "corrected": 0.013,
-     "ci95": [
-      0.013,
-      0.013
-     ]
+     "ci95": null,
+     "floor": 0.0112
+    }
+   },
+   "count_pooled": {
+    "white": {
+     "raw": 0.8778,
+     "corrected": 0.937
+    },
+    "screentone": {
+     "raw": 0.0088,
+     "corrected": 0.0211
+    },
+    "line_art": {
+     "raw": 0.1058,
+     "corrected": 0.0342
+    },
+    "dark_fill": {
+     "raw": 0.0076,
+     "corrected": 0.0076
     }
    }
   },
@@ -119,83 +229,95 @@
    "count": {
     "white": {
      "raw": 0.9599,
-     "corrected": 0.9753,
+     "corrected": 0.9668,
      "ci95": [
-      0.9698,
-      0.9808
-     ]
+      0.9599,
+      0.9736
+     ],
+     "floor": 0.8389
     },
     "screentone": {
      "raw": 0.0111,
-     "corrected": 0.014,
+     "corrected": 0.0152,
      "ci95": [
-      0.0107,
-      0.0177
-     ]
+      0.0102,
+      0.0221
+     ],
+     "floor": 0.0134
     },
     "line_art": {
      "raw": 0.0275,
-     "corrected": 0.0093,
+     "corrected": 0.0165,
      "ci95": [
-      0.0044,
-      0.0148
-     ]
+      0.0092,
+      0.0239
+     ],
+     "floor": 0.0093
     },
     "dark_fill": {
      "raw": 0.0015,
      "corrected": 0.0015,
-     "ci95": [
-      0.0015,
-      0.0015
-     ]
+     "ci95": null,
+     "floor": 0.0013
     }
    },
    "area": {
     "white": {
      "raw": 0.9127,
-     "corrected": 0.9432,
+     "corrected": 0.9173,
      "ci95": [
-      0.9323,
-      0.9541
-     ]
+      0.9127,
+      0.9268
+     ],
+     "floor": 0.7957
     },
     "screentone": {
      "raw": 0.0261,
-     "corrected": 0.0315,
+     "corrected": 0.0393,
      "ci95": [
-      0.0249,
-      0.0391
-     ]
+      0.0244,
+      0.0572
+     ],
+     "floor": 0.0348
     },
     "line_art": {
      "raw": 0.0544,
-     "corrected": 0.0185,
+     "corrected": 0.0366,
      "ci95": [
-      0.0087,
-      0.0284
-     ]
+      0.0174,
+      0.0523
+     ],
+     "floor": 0.0184
     },
     "dark_fill": {
      "raw": 0.0068,
      "corrected": 0.0068,
-     "ci95": [
-      0.0068,
-      0.0068
-     ]
+     "ci95": null,
+     "floor": 0.0059
+    }
+   },
+   "count_pooled": {
+    "white": {
+     "raw": 0.9599,
+     "corrected": 0.9753
+    },
+    "screentone": {
+     "raw": 0.0111,
+     "corrected": 0.014
+    },
+    "line_art": {
+     "raw": 0.0275,
+     "corrected": 0.0093
+    },
+    "dark_fill": {
+     "raw": 0.0015,
+     "corrected": 0.0015
     }
    }
   }
  },
- "agreement_manga109": {
-  "k": 49,
-  "n": 61
- },
- "agreement_openmantra": {
-  "k": 30,
-  "n": 36
- },
  "n_boot": 10000,
  "seed": 0,
- "pooled": "confusion fractions pooled over both datasets",
- "labels_csv": "results/debug/background_count_check/labels.csv"
+ "labels_csv": "results/debug/background_count_check/labels.csv",
+ "method": "each predicted label's regions re-split by P(true | pred) from the hand labels (labels ['line_art'] per dataset, the others pooled over both datasets), summed by true label. area: hand tiles weighted by box area. ci95: 2.5-97.5 percentiles of resampling hand labels within each predicted label (null where no replicate varies); it can't include the precision of a label whose hand labels all agree. floor: the share with that label's own precision at its Wilson 95% lower bound, every other fraction at its estimate."
 }

@@ -283,8 +283,9 @@ def summarize(rows: list[dict], n_pages: dict[str, int] | None = None) -> dict:
             "n_pages": (n_pages or {}).get(dsn),
             "n_pages_with_regions": len({(r["book"], r["page"]) for r in rs}),
             "counts": {k: counts.get(k, 0) for k in OUT_LABELS},
-            "share": {k: round(counts.get(k, 0) / n_lab, 4) if n_lab else None for k in LABELS},
-            "area_share": {k: round(area[k] / tot_area, 4) if tot_area else None for k in LABELS},
+            # 6 decimals so documents round once (e.g. 2 / 1,346 = 0.149% is 0.1%, not 0.0015 -> 0.2%)
+            "share": {k: round(counts.get(k, 0) / n_lab, 6) if n_lab else None for k in LABELS},
+            "area_share": {k: round(area[k] / tot_area, 6) if tot_area else None for k in LABELS},
             "n_colour": sum(1 for r in lab if r["colour"] == 1),
             "per_title": {t: {k: c.get(k, 0) for k in OUT_LABELS} for t, c in sorted(titles.items())},
         }
@@ -524,11 +525,11 @@ def correct(run_dir: Path, labels_csv: Path, n_boot: int = 10000, seed: int = 0,
                 boots[b] = [sb[t] for t in LABELS]
             lo, hi = np.percentile(boots, [2.5, 97.5], axis=0)
         for j, t in enumerate(LABELS):
-            e = {"raw": round(tot[t] / raw, 4), "corrected": round(point[t], 4)}
+            e = {"raw": round(tot[t] / raw, 6), "corrected": round(point[t], 6)}
             if boot:
                 # an interval only where replicates vary (a bucket whose hand labels all agree can't)
-                e["ci95"] = [round(float(lo[j]), 4), round(float(hi[j]), 4)] if hi[j] - lo[j] > 1e-9 else None
-                e["floor"] = round(float(precision_floor(dict(tot), hand, t, ag[t]["wilson95"][0])), 4) if ag[t]["n"] else None
+                e["ci95"] = [round(float(lo[j]), 6), round(float(hi[j]), 6)] if hi[j] - lo[j] > 1e-9 else None
+                e["floor"] = round(float(precision_floor(dict(tot), hand, t, ag[t]["wilson95"][0])), 6) if ag[t]["n"] else None
             res[t] = e
         return res
 
