@@ -251,13 +251,14 @@ def test_correct_writes_files(tmp_path):
     labels = [{"id": 0, "dataset": "openmantra", "book": "b", "page": "0", "region_id": "0", "pred": "white", "true": "w"},
               {"id": 1, "dataset": "openmantra", "book": "b", "page": "0", "region_id": "7", "pred": "screentone", "true": "l"},
               {"id": 2, "dataset": "openmantra", "book": "b", "page": "0", "region_id": "8", "pred": "screentone", "true": "s"},
-              {"id": 3, "dataset": "openmantra", "book": "b", "page": "0", "region_id": "9", "pred": "screentone", "true": "x"}]
+              {"id": 3, "dataset": "openmantra", "book": "b", "page": "0", "region_id": "9", "pred": "screentone", "true": "x"},
+              {"id": 4, "dataset": "openmantra", "book": "b", "page": "0", "region_id": "1", "pred": "white", "true": "r"}]
     with open(tmp_path / "labels.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(labels[0]))
         w.writeheader()
         w.writerows(labels)
     out = bc.correct(run, tmp_path / "labels.csv", n_boot=200)
-    assert out["n_used"] == 3 and out["n_unclear"] == 1
+    assert out["n_used"] == 3 and out["n_unclear"] == 1 and out["n_region_error"] == 1
     cnt = out["datasets"]["openmantra"]["count"]
     assert cnt["white"]["raw"] == 0.7 and cnt["white"]["corrected"] == 0.7
     assert cnt["line_art"]["corrected"] == pytest.approx(0.15)
@@ -267,7 +268,7 @@ def test_correct_writes_files(tmp_path):
     assert (run / "corrected.json").is_file()
     with open(run / "hand_labels.csv", newline="", encoding="utf-8") as f:
         hand = list(csv.DictReader(f))
-    assert [h["true"] for h in hand] == ["white", "line_art", "screentone", "x"]
+    assert [h["true"] for h in hand] == ["white", "line_art", "screentone", "x", "r"]
     assert "x0" not in hand[0]
 
 
