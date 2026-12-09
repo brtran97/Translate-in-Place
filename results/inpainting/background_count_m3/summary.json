@@ -1,0 +1,186 @@
+{
+ "manga109": {
+  "n_regions": 15878,
+  "n_pages": 1093,
+  "n_pages_with_regions": 1036,
+  "counts": {
+   "white": 13000,
+   "screentone": 139,
+   "line_art": 2603,
+   "dark_fill": 118,
+   "too_small": 18,
+   "undetected": 0
+  },
+  "share": {
+   "white": 0.819672,
+   "screentone": 0.008764,
+   "line_art": 0.164124,
+   "dark_fill": 0.00744
+  },
+  "area_share": {
+   "white": 0.80878,
+   "screentone": 0.015252,
+   "line_art": 0.1631,
+   "dark_fill": 0.012868
+  },
+  "n_colour": 0,
+  "per_title": {
+   "AppareKappore": {
+    "white": 976,
+    "screentone": 9,
+    "line_art": 462,
+    "dark_fill": 0,
+    "too_small": 1,
+    "undetected": 0
+   },
+   "HisokaReturns": {
+    "white": 1010,
+    "screentone": 34,
+    "line_art": 155,
+    "dark_fill": 38,
+    "too_small": 0,
+    "undetected": 0
+   },
+   "KarappoHighschool": {
+    "white": 1228,
+    "screentone": 1,
+    "line_art": 300,
+    "dark_fill": 15,
+    "too_small": 0,
+    "undetected": 0
+   },
+   "MagicianLoad": {
+    "white": 990,
+    "screentone": 1,
+    "line_art": 154,
+    "dark_fill": 7,
+    "too_small": 7,
+    "undetected": 0
+   },
+   "MayaNoAkaiKutsu": {
+    "white": 1152,
+    "screentone": 37,
+    "line_art": 79,
+    "dark_fill": 21,
+    "too_small": 2,
+    "undetected": 0
+   },
+   "MeteoSanStrikeDesu": {
+    "white": 1021,
+    "screentone": 20,
+    "line_art": 125,
+    "dark_fill": 13,
+    "too_small": 0,
+    "undetected": 0
+   },
+   "Nekodama": {
+    "white": 1226,
+    "screentone": 9,
+    "line_art": 245,
+    "dark_fill": 7,
+    "too_small": 2,
+    "undetected": 0
+   },
+   "NichijouSoup": {
+    "white": 1655,
+    "screentone": 2,
+    "line_art": 193,
+    "dark_fill": 2,
+    "too_small": 3,
+    "undetected": 0
+   },
+   "OhWareraRettouSeitokai": {
+    "white": 1269,
+    "screentone": 5,
+    "line_art": 346,
+    "dark_fill": 13,
+    "too_small": 1,
+    "undetected": 0
+   },
+   "UchiNoNyan'sDiary": {
+    "white": 1038,
+    "screentone": 13,
+    "line_art": 261,
+    "dark_fill": 1,
+    "too_small": 1,
+    "undetected": 0
+   },
+   "YumeiroCooking": {
+    "white": 1435,
+    "screentone": 8,
+    "line_art": 283,
+    "dark_fill": 1,
+    "too_small": 1,
+    "undetected": 0
+   }
+  }
+ },
+ "openmantra": {
+  "n_regions": 1592,
+  "n_pages": 214,
+  "n_pages_with_regions": 209,
+  "counts": {
+   "white": 1471,
+   "screentone": 16,
+   "line_art": 67,
+   "dark_fill": 3,
+   "too_small": 6,
+   "undetected": 29
+  },
+  "share": {
+   "white": 0.944766,
+   "screentone": 0.010276,
+   "line_art": 0.043031,
+   "dark_fill": 0.001927
+  },
+  "area_share": {
+   "white": 0.902678,
+   "screentone": 0.024323,
+   "line_art": 0.066772,
+   "dark_fill": 0.006227
+  },
+  "n_colour": 1,
+  "per_title": {
+   "balloon_dream": {
+    "white": 282,
+    "screentone": 5,
+    "line_art": 17,
+    "dark_fill": 0,
+    "too_small": 0,
+    "undetected": 10
+   },
+   "boureisougi": {
+    "white": 258,
+    "screentone": 2,
+    "line_art": 4,
+    "dark_fill": 1,
+    "too_small": 4,
+    "undetected": 5
+   },
+   "rasetugari": {
+    "white": 320,
+    "screentone": 6,
+    "line_art": 25,
+    "dark_fill": 1,
+    "too_small": 2,
+    "undetected": 5
+   },
+   "tencho_isoro": {
+    "white": 298,
+    "screentone": 1,
+    "line_art": 7,
+    "dark_fill": 0,
+    "too_small": 0,
+    "undetected": 5
+   },
+   "tojime_no_siora": {
+    "white": 313,
+    "screentone": 2,
+    "line_art": 14,
+    "dark_fill": 1,
+    "too_small": 0,
+    "undetected": 4
+   }
+  }
+ }
+}

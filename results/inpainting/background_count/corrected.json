@@ -1,0 +1,323 @@
+{
+ "n_hand": 100,
+ "n_used": 97,
+ "n_unclear": 3,
+ "n_blank": 0,
+ "per_dataset_labels": [
+  "line_art"
+ ],
+ "agreement": {
+  "white": {
+   "k": 25,
+   "n": 25,
+   "rate": 1.0,
+   "wilson95": [
+    0.8668,
+    1.0
+   ],
+   "all_agree": true
+  },
+  "screentone": {
+   "k": 22,
+   "n": 23,
+   "rate": 0.9565,
+   "wilson95": [
+    0.7901,
+    0.9923
+   ],
+   "all_agree": false
+  },
+  "line_art": {
+   "k": 8,
+   "n": 25,
+   "rate": 0.32,
+   "wilson95": [
+    0.172,
+    0.5159
+   ],
+   "all_agree": false
+  },
+  "dark_fill": {
+   "k": 24,
+   "n": 24,
+   "rate": 1.0,
+   "wilson95": [
+    0.862,
+    1.0
+   ],
+   "all_agree": true
+  }
+ },
+ "agreement_by_dataset": {
+  "manga109": {
+   "white": {
+    "k": 13,
+    "n": 13,
+    "rate": 1.0,
+    "wilson95": [
+     0.7719,
+     1.0
+    ],
+    "all_agree": true
+   },
+   "screentone": {
+    "k": 12,
+    "n": 12,
+    "rate": 1.0,
+    "wilson95": [
+     0.7575,
+     1.0
+    ],
+    "all_agree": true
+   },
+   "line_art": {
+    "k": 1,
+    "n": 13,
+    "rate": 0.0769,
+    "wilson95": [
+     0.0137,
+     0.3331
+    ],
+    "all_agree": false
+   },
+   "dark_fill": {
+    "k": 23,
+    "n": 23,
+    "rate": 1.0,
+    "wilson95": [
+     0.8569,
+     1.0
+    ],
+    "all_agree": true
+   }
+  },
+  "openmantra": {
+   "white": {
+    "k": 12,
+    "n": 12,
+    "rate": 1.0,
+    "wilson95": [
+     0.7575,
+     1.0
+    ],
+    "all_agree": true
+   },
+   "screentone": {
+    "k": 10,
+    "n": 11,
+    "rate": 0.9091,
+    "wilson95": [
+     0.6226,
+     0.9838
+    ],
+    "all_agree": false
+   },
+   "line_art": {
+    "k": 7,
+    "n": 12,
+    "rate": 0.5833,
+    "wilson95": [
+     0.3195,
+     0.8067
+    ],
+    "all_agree": false
+   },
+   "dark_fill": {
+    "k": 1,
+    "n": 1,
+    "rate": 1.0,
+    "wilson95": [
+     0.2065,
+     1.0
+    ],
+    "all_agree": true
+   }
+  }
+ },
+ "datasets": {
+  "manga109": {
+   "count": {
+    "white": {
+     "raw": 0.87782,
+     "corrected": 0.967301,
+     "ci95": [
+      0.942897,
+      0.98357
+     ],
+     "floor": 0.850375
+    },
+    "screentone": {
+     "raw": 0.008802,
+     "corrected": 0.016554,
+     "ci95": [
+      0.007654,
+      0.033206
+     ],
+     "floor": 0.015089
+    },
+    "line_art": {
+     "raw": 0.10575,
+     "corrected": 0.008517,
+     "ci95": [
+      0.0,
+      0.025169
+     ],
+     "floor": 0.001831
+    },
+    "dark_fill": {
+     "raw": 0.007628,
+     "corrected": 0.007628,
+     "ci95": null,
+     "floor": 0.006575
+    }
+   },
+   "area": {
+    "white": {
+     "raw": 0.863126,
+     "corrected": 0.943272,
+     "ci95": [
+      0.907594,
+      0.971964
+     ],
+     "floor": 0.828304
+    },
+    "screentone": {
+     "raw": 0.015071,
+     "corrected": 0.03781,
+     "ci95": [
+      0.013518,
+      0.073337
+     ],
+     "floor": 0.03521
+    },
+    "line_art": {
+     "raw": 0.108838,
+     "corrected": 0.005952,
+     "ci95": [
+      0.0,
+      0.021498
+     ],
+     "floor": 0.002054
+    },
+    "dark_fill": {
+     "raw": 0.012965,
+     "corrected": 0.012965,
+     "ci95": null,
+     "floor": 0.011176
+    }
+   },
+   "count_pooled": {
+    "white": {
+     "raw": 0.87782,
+     "corrected": 0.93704
+    },
+    "screentone": {
+     "raw": 0.008802,
+     "corrected": 0.021109
+    },
+    "line_art": {
+     "raw": 0.10575,
+     "corrected": 0.034223
+    },
+    "dark_fill": {
+     "raw": 0.007628,
+     "corrected": 0.007628
+    }
+   }
+  },
+  "openmantra": {
+   "count": {
+    "white": {
+     "raw": 0.959881,
+     "corrected": 0.966753,
+     "ci95": [
+      0.959881,
+      0.973626
+     ],
+     "floor": 0.838897
+    },
+    "screentone": {
+     "raw": 0.011144,
+     "corrected": 0.015241,
+     "ci95": [
+      0.010175,
+      0.022113
+     ],
+     "floor": 0.013386
+    },
+    "line_art": {
+     "raw": 0.027489,
+     "corrected": 0.01652,
+     "ci95": [
+      0.009163,
+      0.023876
+     ],
+     "floor": 0.009267
+    },
+    "dark_fill": {
+     "raw": 0.001486,
+     "corrected": 0.001486,
+     "ci95": null,
+     "floor": 0.001281
+    }
+   },
+   "area": {
+    "white": {
+     "raw": 0.912718,
+     "corrected": 0.917281,
+     "ci95": [
+      0.912718,
+      0.926795
+     ],
+     "floor": 0.795707
+    },
+    "screentone": {
+     "raw": 0.026076,
+     "corrected": 0.039277,
+     "ci95": [
+      0.024426,
+      0.057222
+     ],
+     "floor": 0.034778
+    },
+    "line_art": {
+     "raw": 0.054412,
+     "corrected": 0.036648,
+     "ci95": [
+      0.017425,
+      0.052343
+     ],
+     "floor": 0.018359
+    },
+    "dark_fill": {
+     "raw": 0.006795,
+     "corrected": 0.006795,
+     "ci95": null,
+     "floor": 0.005857
+    }
+   },
+   "count_pooled": {
+    "white": {
+     "raw": 0.959881,
+     "corrected": 0.975275
+    },
+    "screentone": {
+     "raw": 0.011144,
+     "corrected": 0.013958
+    },
+    "line_art": {
+     "raw": 0.027489,
+     "corrected": 0.009281
+    },
+    "dark_fill": {
+     "raw": 0.001486,
+     "corrected": 0.001486
+    }
+   }
+  }
+ },
+ "n_boot": 10000,
+ "seed": 0,
+ "labels_csv": "results/debug/background_count_check/labels.csv",
+ "method": "each predicted label's regions re-split by P(true | pred) from the hand labels (labels ['line_art'] per dataset, the others pooled over both datasets), summed by true label. area: hand tiles weighted by box area. ci95: 2.5-97.5 percentiles of resampling hand labels within each predicted label (null where no replicate varies); it can't include the precision of a label whose hand labels all agree. floor: the share with that label's own precision at its Wilson 95% lower bound, every other fraction at its estimate."
+}

@@ -168,6 +168,20 @@ python -m src.data.synth.generate --config configs/data/synth_test.yaml --debug 
 - The background classifier was checked against 100 hand-labeled train regions: `python -m src.data.background_check make`, label the CSV, then `... score <csv> [--recompute]` (66/74 agree).
 - **Caveat for per-type results:** screentone, line art and dark fill are labels from that rule-based classifier, not ground truth. Borderline regions (dense hatching, dark textured tone) can land in either neighbouring type. White bubbles are exact, since the bubble is drawn.
 
+#### Background count of real text
+
+How much real text sits on each background type: every annotated text box of the Manga109 test split and every OpenMantra bubble, labeled by the same classifier with the text pixels masked out (detector text mask dilated 3 px). Then a 100-region hand-check corrects the shares.
+
+```bash
+python -m src.experiments.inpainting.background_count run          # ~12 min CPU; detector output cached in data/cache/
+python -m src.experiments.inpainting.background_count run --debug  # 5 pages per dataset + overlays in results/debug/
+python -m src.data.background_check make --from-count results/inpainting/background_count --out results/debug/background_count_check
+python -m src.experiments.inpainting.background_count correct --run results/inpainting/background_count \
+    --labels results/debug/background_count_check/labels.csv
+```
+
+The run folder holds `config.yaml`, `per_region.csv` (ids, labels and features, no coordinates), `summary.json`, `corrected.json` and `hand_labels.csv`. The full commands, including the sensitivity runs and the pages excluded from the hand-check, are in `docs/exp1_findings.md`.
+
 #### Conditions
 
 Each condition is one config, scored by the same runner on synthetic samples (`input`, `target`, `mask_pixel`, `mask_box`, `meta.json`; format in `src/data/synth/io.py`):
@@ -227,6 +241,23 @@ TODO
 \* C2's training data is undocumented and may include Manga109. Background types other than white_bubble come from our rule-based classifier (89% agreement with hand labels).
 
 All metrics, inference masks and 95% paired-bootstrap intervals: `results/inpainting/stage1_synth/table.csv` and `comparisons.csv`. Findings and their interpretation: `docs/exp1_findings.md`. Reproduce with the `run_eval.sbatch` and `compare` commands above.
+
+### Experiment 1, stage 1: background of real text
+
+Share of real text regions by background type, as labeled by our classifier → corrected by a 100-region hand-check (95% interval):
+
+| Background | Manga109 test (15,338 regions) | OpenMantra (1,346 bubbles) |
+|---|---|---|
+| white | 87.8% → 96.7% [94.3, 98.4] | 96.0% → 96.7% [96.0, 97.4] |
+| screentone | 0.9% → 1.7% [0.8, 3.3] | 1.1% → 1.5% [1.0, 2.2] |
+| line art | 10.6% → 0.9% [0.0, 2.5] | 2.7% → 1.7% [0.9, 2.4] |
+| dark fill | 0.8% → ~0.8% | 0.1% → ~0.1% |
+
+- **Almost all real text sits on white**, so white-bubble quality decides most of what a reader sees.
+- **The white interval leaves out the white label's own precision.** All 25 white hand-check tiles were right, which still allows a precision as low as 87%. That puts white at least 85% (Manga109) and 84% (OpenMantra).
+- **The classifier agreed with the hand labels on 79 of 97 regions (81%).** Nearly all of its errors are white regions called line art, caused by leftover strokes of text the detector missed. That confusion differs by dataset, so line art is corrected per dataset.
+- **Left out of the shares:** regions too small to label, 540 (3.4%) on Manga109 and 217 (13.6%) on OpenMantra, plus 29 OpenMantra bubbles (1.8%) where the detector found no text block (1,346 + 217 + 29 = 1,592).
+- Details and caveats: `docs/exp1_findings.md`.
 
 ## Local baseline experiments
 
