@@ -5,7 +5,8 @@ make:  sample text-block-sized regions from text-free crops of Manga109 *train* 
        results/debug/, gitignored) plus a CSV with an empty `true` column.
        With --from-count RUN: sample real text regions from a background-count run instead
        (src/experiments/inpainting/background_count.py), stratified by predicted label and split
-       evenly between Manga109 and OpenMantra. --blind hides the predicted label on the tiles.
+       evenly between Manga109 and OpenMantra. --blind hides the predicted label on the tiles
+       (labels.csv still lists it, so this alone does not make the check blind).
 score: read the CSV after `true` is filled in (w / s / l / d, or the full label; blank = skip,
        x = unclear) and print agreement, the confusion matrix and every disagreement's features.
        The CSV holds only coordinates and labels, no pixels.
@@ -215,7 +216,7 @@ def main() -> None:
     a.add_argument("--n-per-label", type=int, default=25)
     a.add_argument("--seed", type=int, default=0)
     a.add_argument("--from-count", default=None, help="sample real text regions from this background-count run")
-    a.add_argument("--blind", action="store_true", help="hide the predicted label on the tiles")
+    a.add_argument("--blind", action="store_true", help="hide the predicted label on the tiles only: labels.csv still lists it in `pred`, so the check is not blind")
     a.add_argument("--exclude-runs", nargs="*", default=[],
                    help="background-count runs whose pages the labeler has seen (debug overlays); not sampled")
     b = sub.add_parser("score")
