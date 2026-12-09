@@ -53,7 +53,7 @@ The OCR-free raw-pixel ratio ranks the conditions the same way. Every column is 
   - For C0 and C1, pixel_dil5 has the lowest ratio on both datasets. Every difference from it excludes zero except Telea's pixel_dil5 vs. box on OpenMantra (+0.22 [−0.03, +0.49]).
   - For C1, pixel vs. box doesn't separate.
   - For C2, the tight pixel mask is best on OpenMantra (box is worst by a wide margin). On Manga109, pixel and pixel_dil5 can't be told apart (+0.94 [−0.08, +1.96]).
-  - This matches the synthetic result for LaMa: dilated pixel mask best, a tight mask makes LaMa redraw the text.
+  - For big-lama (C1) this matches the synthetic result: dilated pixel mask best, a tight mask makes LaMa redraw the text. C2 departs from its own synthetic result here: on the synthetic set the dilated mask was best for C2 too (LPIPS 0.105 vs. 0.216 with the tight mask), but on real pages the tight mask is best on OpenMantra.
 - **Regions with no letters in:** 33 on OpenMantra and 38 on Manga109. All of them are punctuation-only. They add nothing to Σ letters in.
 - **Other counts:**
   - Pages with no kept region: 5 OpenMantra pages, which have no bubbles.
@@ -75,14 +75,14 @@ The OCR-free raw-pixel ratio ranks the conditions the same way. Every column is 
   - What `m` covers: as applied by the labeler, it covers fill artifacts (smooth blended patches, fills that don't line up with the surrounding art) as well as fragments of the old lettering. Most of the `m` tiles are artifacts, not text.
   - The score flags 24% of them. On 92 of the 122 `m` tiles the detector's raw text mask is empty, so no gate threshold could recover them: they don't look like text to the detector.
   - Don't report the 24% as an undercount of leftover text. It is "the share of visibly imperfect regions the score flags".
-- **Where the flagged artifacts come from:** the score catches text-like artifacts. It flags 44% of C2's `m` tiles (23 of 52) but only about 10% of Telea's (3 of 30) and big-lama's (4 of 41).
+- **Where the flagged artifacts come from:** the score catches text-like artifacts. It flags 44% of C2's `t`/`m` tiles (23 of 52; `m` alone 22 of 51) but only about 10% of Telea's (3 of 30) and big-lama's (4 of 41), which have no `t`.
 - **Telea: a low score doesn't mean a good fill.**
   - The labeler noticed, before unblinding, tiles with a smooth blended background that looked distinct and out of place. They were Telea. On Manga109 with the box mask, 16 of Telea's 27 tiles are `m`.
   - Tile 24 is an example: a smooth grey smear where a character sat near the bubble edge. The score gave Telea + box on Manga109 0.66%.
   - Why: Telea spreads the surrounding colours into the hole, and a smooth smear contains nothing text-like for the detector to find. On flat white bubbles the same spreading is exactly right, which is why Telea also has many clean tiles.
-- **By eye, C0 and C1 leave marks on about the same share of tiles,** 47% (30/64) and 48% (41/86), against 71% (52/73) for C2. The score instead ranks Telea clearly below big-lama.
+- **By eye, C0 and C1 leave marks on about the same share of tiles,** 47% (30/64) and 48% (41/86), against 71% (52/73, `t`/`m`; `m` alone 51/73) for C2. The score instead ranks Telea clearly below big-lama.
   - These shares are descriptive only. The hand-check shows each page at one method × mask combo, so the three methods are seen on different pages and masks, not paired.
-- **The mask ranking agrees with the eye:** marks on 25% of pixel_dil5 tiles (15/60), 59% of pixel (38/64) and 71% of box (70/99).
+- **The mask ranking agrees with the eye:** `t`/`m` on 25% of pixel_dil5 tiles (15/60), 59% of pixel (38/64) and 71% of box (70/99; `m` alone 69/99).
 
 **How to read the real-page score in the report** (E1-28):
 - **It answers "is the text gone?"** More exactly: does anything the detector recognizes as text remain? It does not answer "does the fill look right?". That question is measured on the synthetic set (PSNR / SSIM / LPIPS against the clean target). There, LaMa is far ahead of Telea on textured backgrounds, while all methods are near-exact on white bubbles.

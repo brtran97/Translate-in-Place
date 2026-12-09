@@ -295,7 +295,7 @@ Residual-text score: % of the input page's letters still found as text after inp
 
 \* C2's training data is undocumented and may include Manga109 or OpenMantra. The detector was trained partly on Manga109-s.
 
-- **The score measures whether text is gone, not whether the fill looks right.** In a blind hand-check of 225 regions, readable leftover text appeared on 1 tile, but visible fill artifacts on 55%. The score flags only 24% of those, mostly the community model's text-like marks.
+- **The score measures whether text is gone, not whether the fill looks right.** In a blind hand-check of 225 regions, readable leftover text appeared on 1 tile, but visible marks or fill artifacts on 55%. The score flags only 24% of those, mostly the community model's text-like marks.
   - So Telea's low score doesn't make it the best remover: its smooth fills look wrong on lines and screentone, which the synthetic results above measure.
 - **The community model paints text-like marks into the hole,** most with the box mask, as on the synthetic white bubbles.
 - **The dilated pixel mask is best for Telea and big-lama.**
