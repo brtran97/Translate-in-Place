@@ -47,7 +47,7 @@ import logging
 import random
 import shutil
 import time
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass, field
 from itertools import combinations
 from pathlib import Path
@@ -109,7 +109,8 @@ def freeze(rp: dict) -> list[dict]:
     ms = sel.get("manga109")
     if ms:
         rng = np.random.default_rng(sel["seed"])
-        by_book: dict[str, list[int]] = defaultdict(list)
+        ds, m = _manga109(rp)
+        by_book: dict[str, list[int]] = {b: [] for b in split_books(ds.books(), m["split_ratios"], m["split_seed"])[ms["split"]]}
         for b, i in _split_pages(rp, ms["split"], ms.get("min_text_boxes", 1)):
             by_book[b].append(i)
         for b in sorted(by_book):
@@ -181,8 +182,10 @@ def resolve(rp: dict, ids: list[dict]) -> list[bc.PageRef]:
 
 
 def limit_per_dataset(ids: list[dict], n: int | None) -> list[dict]:
-    if not n:
+    if n is None:
         return ids
+    if n < 1:
+        raise ValueError(f"limit per dataset must be at least 1, got {n}")
     seen: Counter = Counter()
     out = []
     for r in ids:
@@ -190,6 +193,13 @@ def limit_per_dataset(ids: list[dict], n: int | None) -> list[dict]:
             out.append(r)
             seen[r["dataset"]] += 1
     return out
+
+
+def imwrite(path: Path, rgb: np.ndarray, params: list | None = None) -> None:
+    """cv2.imwrite of an RGB image that raises on failure (OpenCV only returns False, e.g. when the disk
+    or quota is full)."""
+    if not cv2.imwrite(str(path), cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), params or []):
+        raise OSError(f"could not write {path}")
 
 
 def page_name(dataset: str, book: str, page: int) -> str:
@@ -242,7 +252,7 @@ def prepare_page(ref: bc.PageRef, det, ocr, rp: dict, coo: list, ocr_dir: Path |
             tmp.replace(cache)
     level = Gate.from_cfg(rp["gate"]).raw_level
     pi = PageInput(ref, img, text.astype(np.uint8) * 255, raw, [str(i) for i in kept], boxes,
-                   len(regions) - len(kept), texts, score_input(boxes, texts, raw, level))
+                   sum(r.is_sfx for r in regions), texts, score_input(boxes, texts, raw, level))
     # background behind each region, as in the background count (text masked out, other regions excluded)
     bcfg = rp["background"]
     regs = [bc.Region(ref.dataset, ref.book, ref.index, rid, b, rect=b) for rid, b in zip(pi.region_ids, boxes)]
@@ -401,10 +411,10 @@ def run(icfg: dict, rp: dict, out_dir: str | Path, ids: list[dict], list_sha: st
     coo_cache: dict[str, dict] = {}
     m109_root = _manga109(rp)[0].root if any(r.dataset == "manga109" for r in refs) else None
     n_empty_pixel = n_with_regions = 0
+    (out_dir / "outputs").mkdir(exist_ok=True)
     with open(out_dir / "per_region.csv", "w", newline="", encoding="utf-8") as fr, \
-            open(out_dir / "per_page.csv", "w", newline="", encoding="utf-8") as fp:
-        (out_dir / "outputs").mkdir(exist_ok=True)
-        fj = open(out_dir / "outputs" / "regions.jsonl", "w", encoding="utf-8")
+            open(out_dir / "per_page.csv", "w", newline="", encoding="utf-8") as fp, \
+            open(out_dir / "outputs" / "regions.jsonl", "w", encoding="utf-8") as fj:
         wr = csv.DictWriter(fr, fieldnames=REGION_FIELDS)
         wp = csv.DictWriter(fp, fieldnames=PAGE_FIELDS)
         wr.writeheader()
@@ -464,12 +474,11 @@ def run(icfg: dict, rp: dict, out_dir: str | Path, ids: list[dict], list_sha: st
                 wp.writerow(prow)
                 page_rows.append(prow)
                 (out_dir / "outputs" / mode).mkdir(parents=True, exist_ok=True)
-                cv2.imwrite(str(out_dir / "outputs" / mode / f"{name}.png"), cv2.cvtColor(out, cv2.COLOR_RGB2BGR))
+                imwrite(out_dir / "outputs" / mode / f"{name}.png", out)
                 if overlay_dir is not None and regions:
                     overlay_dir.mkdir(parents=True, exist_ok=True)
                     vis = draw_overlay(pi, out, scores)
-                    cv2.imwrite(str(overlay_dir / f"{name}_{mode}.jpg"), cv2.cvtColor(vis, cv2.COLOR_RGB2BGR),
-                                [cv2.IMWRITE_JPEG_QUALITY, 85])
+                    imwrite(overlay_dir / f"{name}_{mode}.jpg", vis, [cv2.IMWRITE_JPEG_QUALITY, 85])
                     tsv = overlay_dir / "texts.tsv"  # OCR strings (cv2 can't draw Japanese); results/debug only
                     new_file = not tsv.is_file()
                     with open(tsv, "a", encoding="utf-8") as ft:
@@ -485,7 +494,6 @@ def run(icfg: dict, rp: dict, out_dir: str | Path, ids: list[dict], list_sha: st
             fj.flush()
             if (k + 1) % 25 == 0:
                 log(f"  {k + 1}/{len(refs)} pages, {time.time() - t0:.0f} s")
-        fj.close()
 
     summary = {"run_name": out_dir.name, "page_source": page_source, "page_list_sha256": list_sha,
                "n_pages": {d: sum(r.dataset == d for r in refs) for d in DATASETS if any(r.dataset == d for r in refs)},
@@ -496,7 +504,8 @@ def run(icfg: dict, rp: dict, out_dir: str | Path, ids: list[dict], list_sha: st
                "n_pages_with_regions_but_empty_pixel_hole": n_empty_pixel,
                "environment": json.loads(json.dumps(_environment(device))),  # plain types (torch.__version__ is a str subclass)
                "results": summarize(page_rows, region_rows)}
-    if n_with_regions and n_empty_pixel == n_with_regions * sum(m.startswith("pixel") for m in modes):
+    n_pixel_modes = sum(m.startswith("pixel") for m in modes)
+    if n_pixel_modes and n_with_regions and n_empty_pixel == n_with_regions * n_pixel_modes:
         raise ValueError("every pixel-mode hole was empty: the text mask did not reach build_mask as uint8 0/255")
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     record = {**base, "complete": True,
@@ -547,6 +556,9 @@ def check_compatible(runs: list[RealRun]) -> None:
         if r.config["real_pages"].get("gate") != ref.config["real_pages"].get("gate") or \
                 r.config["real_pages"].get("ocr") != ref.config["real_pages"].get("ocr"):
             raise ValueError(f"gate or OCR settings differ between {ref.name} and {r.name}")
+        devs = [{side: sorted(d) for side, d in (x.config.get("detector_devices") or {}).items()} for x in (ref, r)]
+        if devs[0] != devs[1]:  # the detector falls back to CPU if CUDA fails at load; the cache tag can't show that
+            raise ValueError(f"detector devices differ: {ref.name} {devs[0]}, {r.name} {devs[1]}")
         for k in ("device", "gpu"):
             a, b = ref.summary["environment"].get(k), r.summary["environment"].get(k)
             if a != b:
@@ -558,8 +570,9 @@ def check_compatible(runs: list[RealRun]) -> None:
                 raise ValueError(f"{key}: hole_px or letters_in differs between {r.name} and {ref.name}")
         for key, row in r.regions.items():
             o = ref.regions[key]
-            if row["hole_px"] != o["hole_px"] or row["background"] != o["background"]:
-                raise ValueError(f"{key}: hole_px or background differs between {r.name} and {ref.name}")
+            for c in ("hole_px", "background", "letters_in", "punct_in", "raw_px_in"):
+                if row[c] != o[c]:
+                    raise ValueError(f"{key}: {c} differs between {r.name} and {ref.name}")
 
 
 def _ratio_reps(num: np.ndarray, den: np.ndarray | None, W: np.ndarray) -> tuple[float | None, np.ndarray]:
@@ -634,8 +647,10 @@ def compare(run_paths: list[str | Path], out_dir: str | Path, n_boot: int = 10_0
             def add(kind, a, b, run_name, mode_name, ka, kb, metric):
                 (pa, ra, va), (pb, rb, vb) = est[ka], est[kb]
                 d = None if pa is None or pb is None else pb - pa
-                lo, hi = interval(rb - ra) if va and vb and d is not None else (None, None)
-                excl = lo is not None and not (lo <= 0 <= hi)
+                with np.errstate(invalid="ignore"):  # inf - inf in sparse groups; interval() then gives None
+                    dreps = rb - ra
+                lo, hi = interval(dreps) if va and vb and d is not None else (None, None)
+                excl = None if lo is None else not (lo <= 0 <= hi)  # None: no interval (blank, as in compare.py)
                 comps.append({"kind": kind, "a": a, "b": b, "run": run_name, "inference_mask": mode_name,
                               "dataset": dsn, "background": gname, "metric": metric, "a_estimate": pa,
                               "b_estimate": pb, "diff": d, "ci_low": lo, "ci_high": hi, "excludes_zero": excl,
@@ -674,8 +689,9 @@ def compare(run_paths: list[str | Path], out_dir: str | Path, n_boot: int = 10_0
 # ---------------------------------------------------------------- hand-check (blind)
 
 CODES = ("0", "t", "m", "x")  # clean, readable leftover text, marks/fragments, unclear
-TILE = 150
+TILE = 220     # px per half tile: a 450 px tall box keeps furigana a few px wide
 CONTEXT = 24
+SHEET_COLS, SHEET_ROWS = 4, 6
 
 
 def _region_lookup(run_dir: Path) -> dict[tuple, dict]:
@@ -713,8 +729,13 @@ def check_make(rp: dict, run_dirs: list[Path], out: Path, n_per_dataset: int = 1
     all combos), every scored region as input | output. Neither the sheet nor labels.csv shows the run,
     mask, score or OCR; key.json maps tile ids back."""
     runs = [RealRun(p) for p in run_dirs]
+    if len(runs) >= 2:
+        check_compatible(runs)  # same pages, regions, holes, detector, gate; distinct names (check score keys on them)
     modes = runs[0].config["inference_masks"]
-    ids, _ = read_list(rp["page_list"])
+    ids, list_sha = read_list(rp["page_list"])
+    for r in runs:
+        if r.config.get("page_list_sha256") != list_sha:
+            raise ValueError(f"{r.name} was not run on {rp['page_list']} (page-list SHA-256 differs; a smoke or debug run?)")
     seen = {(r["dataset"], r["book"], r["page"]) for r in side_pages(rp, "debug")}
     rng = np.random.default_rng(seed)
     combos = [(r, m) for r in range(len(runs)) for m in modes]
@@ -730,40 +751,49 @@ def check_make(rp: dict, run_dirs: list[Path], out: Path, n_per_dataset: int = 1
         for j, i in enumerate(rng.permutation(len(pick))):
             assign[pick[i]] = combo_order[(j + d_i * n_per_dataset) % len(combo_order)]
         chosen += pick
-    if out.exists() and any(out.iterdir()) and not overwrite:
-        raise FileExistsError(f"{out} is not empty; pass --overwrite")
+    # every file needed, before anything is written (outputs live on Explorer; copy these to the Mac)
+    needed = [r.path / "outputs" / "regions.jsonl" for r in runs]
+    needed += [runs[ri].path / "outputs" / mode / f"{page_name(pg[0], pg[1], int(pg[2]))}.png"
+               for pg, (ri, mode) in assign.items()]
+    missing = [str(x) for x in needed if not x.is_file()]
+    if missing:
+        raise FileNotFoundError(f"{len(missing)} files missing (copy them from Explorer first):\n  " + "\n  ".join(missing))
+    if out.exists() and any(out.iterdir()):
+        if not overwrite:
+            raise FileExistsError(f"{out} is not empty; pass --overwrite")
+        for f in [*out.glob("sheet_*.jpg"), out / "labels.csv", out / "key.json"]:
+            f.unlink(missing_ok=True)  # no stale sheets from an earlier, larger sample
     out.mkdir(parents=True, exist_ok=True)
     refs = {(p.dataset, p.book, str(p.index)): p for p in resolve(rp, [{"dataset": d, "book": b, "page": int(pg)}
                                                                         for d, b, pg in chosen])}
     lookups = [_region_lookup(r.path) for r in runs]
-    tiles, key, labels, missing = [], {}, [], []
+    items = []
     for page in chosen:
         ri, mode = assign[page]
-        run = runs[ri]
-        png = run.path / "outputs" / mode / f"{page_name(page[0], page[1], int(page[2]))}.png"
-        if not png.is_file():
-            missing.append(str(png))
-            continue
-        inp = bc.load_image(refs[page].image_path)
-        outp = bc.load_image(str(png))
-        rids = sorted({k[3] for k in run.regions if k[:3] == page and k[4] == mode}, key=int)
-        for rid in rids:
-            tid = len(tiles) + 1
-            box = lookups[ri][(*page, rid, mode)]["box"]
-            tiles.append(_pair_tile(inp, outp, box, tid))
-            key[str(tid)] = {"run": run.name, "inference_mask": mode, "dataset": page[0], "book": page[1],
-                             "page": page[2], "region_id": rid}
-            labels.append({"tile_id": tid, "label": ""})
-    if missing:
-        raise FileNotFoundError(f"{len(missing)} output pages missing (copy them from Explorer first), e.g. {missing[0]}")
-    per_sheet, cols = 48, 6
-    for s in range(0, len(tiles), per_sheet):
-        chunk = tiles[s:s + per_sheet]
-        while len(chunk) % cols:
+        rids = sorted({k[3] for k in runs[ri].regions if k[:3] == page and k[4] == mode}, key=int)
+        items += [(page, ri, mode, rid) for rid in rids]
+    # shuffled, so one page's regions (all at one combo) don't sit together on the sheet
+    items = [items[i] for i in rng.permutation(len(items))]
+    imgs: dict = {}
+    tiles, key, labels = [], {}, []
+    for tid, (page, ri, mode, rid) in enumerate(items, 1):
+        if (page, ri, mode) not in imgs:
+            png = runs[ri].path / "outputs" / mode / f"{page_name(page[0], page[1], int(page[2]))}.png"
+            imgs[(page, ri, mode)] = (bc.load_image(refs[page].image_path), bc.load_image(str(png)))
+        inp, outp = imgs[(page, ri, mode)]
+        tiles.append(_pair_tile(inp, outp, lookups[ri][(*page, rid, mode)]["box"], tid))
+        key[str(tid)] = {"run": runs[ri].name, "inference_mask": mode, "dataset": page[0], "book": page[1],
+                         "page": page[2], "region_id": rid}
+        labels.append({"tile_id": tid, "label": ""})
+    if not tiles:
+        raise ValueError("no regions to put on the sheet")
+    per_sheet = SHEET_COLS * SHEET_ROWS
+    for s_ in range(0, len(tiles), per_sheet):
+        chunk = tiles[s_:s_ + per_sheet]
+        while len(chunk) % SHEET_COLS:
             chunk.append(np.full_like(chunk[0], 255))
-        grid = np.concatenate([np.concatenate(chunk[r:r + cols], 1) for r in range(0, len(chunk), cols)], 0)
-        cv2.imwrite(str(out / f"sheet_{s // per_sheet + 1:02d}.jpg"), cv2.cvtColor(grid, cv2.COLOR_RGB2BGR),
-                    [cv2.IMWRITE_JPEG_QUALITY, 92])
+        grid = np.concatenate([np.concatenate(chunk[r:r + SHEET_COLS], 1) for r in range(0, len(chunk), SHEET_COLS)], 0)
+        imwrite(out / f"sheet_{s_ // per_sheet + 1:02d}.jpg", grid, [cv2.IMWRITE_JPEG_QUALITY, 92])
     with open(out / "labels.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["tile_id", "label"])
         w.writeheader()
@@ -775,11 +805,21 @@ def check_make(rp: dict, run_dirs: list[Path], out: Path, n_per_dataset: int = 1
 
 
 def check_score(sheet_dir: Path, out_json: Path) -> dict:
-    """Join the labels with the score: recall P(flagged | t), P(flagged | t or m), false flags P(flagged | 0)."""
+    """Join the labels with the score: recall P(flagged | t) and P(letters_out > 0 | t), P(flagged | t or m),
+    false flags P(flagged | 0); overall and by dataset, run and mask. labels.csv must cover key.json exactly."""
     key = json.loads((sheet_dir / "key.json").read_text())
     runs = {Path(p).name: RealRun(p) for p in key["runs"]}
     with open(sheet_dir / "labels.csv", newline="", encoding="utf-8") as f:
-        labels = {r["tile_id"]: r["label"].strip().lower() for r in csv.DictReader(f)}
+        raw_rows = [(r["tile_id"].strip(), (r["label"] or "").strip().lower()) for r in csv.DictReader(f)]
+    ids = [t for t, _ in raw_rows]
+    dup = sorted({t for t in ids if ids.count(t) > 1})
+    if dup:
+        raise ValueError(f"labels.csv lists tile ids more than once: {dup[:10]}")
+    if set(ids) != set(key["tiles"]):
+        gone, extra = sorted(set(key["tiles"]) - set(ids), key=int), sorted(set(ids) - set(key["tiles"]))
+        raise ValueError(f"labels.csv doesn't match key.json: {len(gone)} tiles missing (e.g. {gone[:5]}), "
+                         f"{len(extra)} unknown ids (e.g. {extra[:5]})")
+    labels = dict(raw_rows)
     bad = sorted({v for v in labels.values() if v not in CODES})
     if bad:
         raise ValueError(f"labels must be one of {CODES}; found {bad} (blank = not labeled yet)")
@@ -791,8 +831,8 @@ def check_score(sheet_dir: Path, out_json: Path) -> dict:
                      "flagged": int(r["gated_out"]), "letters_out": int(r["letters_out"]),
                      "ocr_letters_out": int(r["ocr_letters_out"]), "raw_px_out": int(r["raw_px_out"])})
 
-    def rate(sel):
-        k, n = sum(r["flagged"] for r in sel), len(sel)
+    def rate(sel, hit=lambda r: r["flagged"]):
+        k, n = sum(bool(hit(r)) for r in sel), len(sel)
         lo, hi = bc.wilson(k, n)
         return {"k": k, "n": n, "rate": round(k / n, 4) if n else None,
                 "wilson95": [round(lo, 4), round(hi, 4)] if n else None}
@@ -800,11 +840,15 @@ def check_score(sheet_dir: Path, out_json: Path) -> dict:
     def block(rs):
         return {"counts": dict(Counter(r["label"] for r in rs)),
                 "recall_t": rate([r for r in rs if r["label"] == "t"]),
+                # the headline's own undercount: flagged regions can still add 0 letters (OCR read none, or the cap)
+                "recall_t_letters": rate([r for r in rs if r["label"] == "t"], lambda r: r["letters_out"] > 0),
                 "recall_t_or_m": rate([r for r in rs if r["label"] in ("t", "m")]),
                 "false_flag_0": rate([r for r in rs if r["label"] == "0"])}
     res = {"n_tiles": len(rows), **block(rows),
            "by_dataset": {d: block([r for r in rows if r["dataset"] == d]) for d in sorted({r["dataset"] for r in rows})},
            "by_run": {n: block([r for r in rows if r["run"] == n]) for n in sorted({r["run"] for r in rows})},
+           "by_mask": {m: block([r for r in rows if r["inference_mask"] == m])
+                       for m in sorted({r["inference_mask"] for r in rows})},
            "labels": "0 clean, t readable leftover text, m marks/fragments, x unclear (x excluded from every rate)",
            "design": "blind: run, mask, flag and OCR hidden from the sheet and labels.csv; input | output tiles"}
     out_json.parent.mkdir(parents=True, exist_ok=True)
@@ -870,8 +914,10 @@ def main(argv: list[str] | None = None) -> None:
         print(f"{len(rows)} pages {dict(Counter(r['dataset'] for r in rows))} -> {path} (sha256 {sha[:12]})")
         return
     if args.cmd == "compare":
-        out = args.out.rstrip("/") + ("_debug" if args.debug else "")
-        s = compare(args.runs, out, 200 if args.debug else args.n_boot, args.seed,
+        out = args.out.rstrip("/")
+        if args.debug and not out.endswith("_debug"):
+            out += "_debug"
+        s = compare(args.runs, out, min(args.n_boot, 200) if args.debug else args.n_boot, args.seed,
                     overwrite=args.overwrite or args.debug)
         print(f"compared {[r['name'] for r in s['runs']]} -> {out}")
         return

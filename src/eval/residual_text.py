@@ -62,7 +62,7 @@ def raw_px(raw: np.ndarray, box: Box, level: int) -> int:
 class Gate:
     overlap: float = 0.5        # an output block must cover this share of the smaller box...
     raw_level: int = 127        # ...or the raw mask (uint8 0-255) above this level...
-    min_raw_px: int = 100       # ...must have at least this many pixels in the box
+    min_raw_px: int = 20        # ...must have at least this many pixels in the box (set on train pages, 2026-12-09)
     min_raw_frac: float | None = None  # and, if set, at least this share of the box area
 
     @classmethod
@@ -114,6 +114,8 @@ def score_output(boxes: Sequence[Box], texts: Sequence[str], out_blocks: Sequenc
     score, the gated counts capped at the region's own input counts (decided 2026-12-09): manga-ocr can
     read a whole invented sentence from a few leftover dots, and a region can't keep more text than it
     had. Without `scores_in` nothing is capped."""
+    if scores_in is not None and len(scores_in) != len(boxes):
+        raise ValueError(f"{len(scores_in)} input scores for {len(boxes)} regions")
     out = []
     for i, (b, t) in enumerate(zip(boxes, texts, strict=True)):
         hit = any(overlaps(b, o, gate.overlap) for o in out_blocks)

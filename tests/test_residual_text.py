@@ -157,7 +157,6 @@ def test_freeze_is_seeded_and_complete(roots, tmp_path):
     Path(rp["page_list"]).write_text(text)
     rows, sha = rpg.read_list(rp["page_list"])
     assert rows == a and sha == rpg.text_sha(text)
-    rp["selection"]["seed"] = 5
     with pytest.raises(ValueError):
         rp["selection"]["manga109"]["per_title"] = 99
         rpg.freeze(rp)
@@ -242,8 +241,13 @@ def test_run_end_to_end(roots, tmp_path):
     assert om_box["n_pages"] == 3 and om_box["n_pages_with_regions"] == 2
     assert om_box["letters_in"] == sum(int(r["letters_in"]) for r in regions
                                        if r["dataset"] == "openmantra" and r["inference_mask"] == "box") > 0
-    for r in regions:  # the input reference doesn't depend on the mask, and pixel holes aren't empty
-        assert int(r["hole_px"]) > 0 or r["inference_mask"] != "box"
+    for p in pages:  # every inference mask, pixel ones included, makes a hole on a page with regions
+        assert (int(p["hole_px"]) > 0) == (int(p["n_regions"]) > 0)
+    by_key = {}
+    for r in regions:  # the input reference doesn't depend on the mask
+        by_key.setdefault((r["dataset"], r["book"], r["page"], r["region_id"]), set()).add(
+            (r["letters_in"], r["punct_in"], r["raw_px_in"]))
+    assert all(len(v) == 1 for v in by_key.values())
     assert summ["n_pages_with_regions_but_empty_pixel_hole"] == 0
     jl = [json.loads(line) for line in (out / "outputs" / "regions.jsonl").read_text().splitlines()]
     assert len(jl) == len(regions) and {"box", "text_in", "text_out"} <= set(jl[0])
@@ -307,3 +311,108 @@ def test_hand_check_is_blind(roots, tmp_path):
     out = rpg.check_score(sheet, tmp_path / "hc.json")
     assert sum(out["counts"].values()) == len(labels)
     assert out["recall_t"]["n"] == sum(r["label"] == "t" for r in labels)
+
+
+# ---------------------------------------------------------------- review fixes (PR #19)
+
+def test_cap_at_letters_in_zero():
+    raw = np.full((20, 20), 255, np.uint8)
+    (s,) = rt.score_output([(0, 0, 20, 20)], ["それはそうだけど"], [], raw, rt.Gate(min_raw_px=5),
+                           [{"letters_in": 0, "punct_in": 6}])  # a dots-only region read as a sentence
+    assert s["gated_out"] == 1 and s["letters_out_uncapped"] == 8 and s["letters_out"] == 0
+    with pytest.raises(ValueError):
+        rt.score_output([(0, 0, 20, 20)], ["あ"], [], raw, rt.Gate(), [])
+
+
+def test_limit_per_dataset_rejects_nonpositive():
+    ids = [{"dataset": "openmantra", "book": "b", "page": i} for i in range(3)]
+    assert rpg.limit_per_dataset(ids, None) == ids and len(rpg.limit_per_dataset(ids, 2)) == 2
+    for n in (0, -1):
+        with pytest.raises(ValueError):
+            rpg.limit_per_dataset(ids, n)
+
+
+def test_box_only_run_finishes(roots, tmp_path):
+    rp = _rp(roots, tmp_path)
+    ids = rpg.freeze(rp)
+    out = tmp_path / "box_only"
+    s = rpg.run({"inpainter": {"name": "telea"}, "inference_masks": ["box"]}, rp, out, ids,
+                rpg.text_sha(rpg.list_text(ids)), "test", "cpu", det=StubDetector(rp), ocr=StubOCR(),
+                out_det=stub_out_det, log=lambda *a: None)
+    assert set(s["results"]["openmantra"]) == {"box"}
+    assert yaml.safe_load((out / "config.yaml").read_text())["complete"] is True
+
+
+def test_failed_image_write_raises(roots, tmp_path, monkeypatch):
+    rp = _rp(roots, tmp_path)
+    monkeypatch.setattr(rpg.cv2, "imwrite", lambda *a, **k: False)  # what OpenCV does on a full disk or quota
+    with pytest.raises(OSError, match="could not write"):
+        _run(rp, tmp_path)
+    assert yaml.safe_load((tmp_path / "telea_real" / "config.yaml").read_text())["complete"] is False
+
+
+def test_sfx_blocks_are_dropped(roots, tmp_path):
+    rp = _rp(roots, tmp_path)
+    ref = next(r for r in rpg.resolve(rp, rpg.freeze(rp)) if r.dataset == "openmantra" and r.index == 0)
+    blocks = StubDetector(rp)._boxes(ref)
+    x0, y0, x1, y1 = blocks[0]
+    coo = [np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], np.int32)]  # covers the first block entirely
+    pi = rpg.prepare_page(ref, StubDetector(rp), StubOCR(), rp, coo, None)
+    assert pi.n_sfx == 1 and pi.region_ids == [str(i) for i in range(1, len(blocks))]
+
+
+def test_compare_blank_when_no_interval_and_device_check(roots, tmp_path):
+    rp = _rp(roots, tmp_path)
+    a, _ = _run(rp, tmp_path, "telea")
+    b, _ = _run(rp, tmp_path, "white_fill")
+    rpg.compare([a, b], tmp_path / "cmp", n_boot=50)
+    with open(tmp_path / "cmp" / "comparisons.csv", newline="") as f:
+        comps = list(csv.DictReader(f))
+    for c in comps:  # excludes_zero is blank exactly where there is no interval
+        assert (c["ci_low"] == "") == (c["excludes_zero"] == "")
+        if c["excludes_zero"] == "":
+            assert c["favours"] == ""
+    cfg = yaml.safe_load((b / "config.yaml").read_text())
+    cfg["detector_devices"]["output"] = {"cpu": 9}  # CUDA failed at load in this run only
+    (b / "config.yaml").write_text(yaml.safe_dump(cfg))
+    with pytest.raises(ValueError, match="detector devices differ"):
+        rpg.compare([a, b], tmp_path / "cmp2", n_boot=10)
+
+
+def test_check_score_needs_exact_labels(roots, tmp_path):
+    rp = _rp(roots, tmp_path)
+    a, ids = _run(rp, tmp_path, "telea")
+    b, _ = _run(rp, tmp_path, "white_fill")
+    Path(rp["page_list"]).write_text(rpg.list_text(ids))
+    sheet = tmp_path / "sheet"
+    rpg.check_make(rp, [a, b], sheet, n_per_dataset=10, seed=0)
+    with open(sheet / "labels.csv", newline="") as f:
+        labels = list(csv.DictReader(f))
+    key = json.loads((sheet / "key.json").read_text())
+    assert [r["tile_id"] for r in labels] == [str(i) for i in range(1, len(labels) + 1)] == sorted(key["tiles"], key=int)
+    pages_in_order = [(key["tiles"][r["tile_id"]]["book"], key["tiles"][r["tile_id"]]["page"]) for r in labels]
+    assert pages_in_order != sorted(pages_in_order)  # shuffled, not page by page
+
+    def write(rows):
+        with open(sheet / "labels.csv", "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=["tile_id", "label"])
+            w.writeheader()
+            w.writerows(rows)
+    filled = [{**r, "label": "t"} for r in labels]
+    write(filled[1:])  # a deleted row
+    with pytest.raises(ValueError, match="missing"):
+        rpg.check_score(sheet, tmp_path / "hc.json")
+    write(filled + filled[:1])  # a duplicated row
+    with pytest.raises(ValueError, match="more than once"):
+        rpg.check_score(sheet, tmp_path / "hc.json")
+    write(filled)
+    out = rpg.check_score(sheet, tmp_path / "hc.json")
+    assert out["recall_t"]["n"] == out["recall_t_letters"]["n"] == len(labels)
+    assert out["recall_t_letters"]["k"] <= out["recall_t"]["k"] and set(out["by_mask"]) <= {"pixel", "pixel_dil2", "box"}  # few mock pages: not every combo is drawn
+    # --overwrite leaves no stale sheets; a run on another page list is refused
+    (sheet / "sheet_99.jpg").write_bytes(b"x")
+    rpg.check_make(rp, [a, b], sheet, n_per_dataset=10, seed=0, overwrite=True)
+    assert not (sheet / "sheet_99.jpg").exists()
+    Path(rp["page_list"]).write_text(rpg.list_text(ids[:-1]))
+    with pytest.raises(ValueError, match="page-list SHA-256"):
+        rpg.check_make(rp, [a, b], sheet, n_per_dataset=10, seed=0, overwrite=True)
