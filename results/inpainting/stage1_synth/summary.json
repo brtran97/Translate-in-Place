@@ -1,0 +1,174 @@
+{
+  "runs": [
+    {
+      "path": "results/inpainting/white_fill",
+      "run_name": "white_fill",
+      "inpainter": "white_fill",
+      "role": "reference row, not a hypothesis condition",
+      "sha256": null,
+      "caveat": null,
+      "n_samples": 296,
+      "device": "cuda",
+      "gpu": "Tesla P100-PCIE-12GB",
+      "git_commit": "0059b27011fd94a6a670d16a63a10d17ec57fb09",
+      "max_pred_outside_maxdiff": 0
+    },
+    {
+      "path": "results/inpainting/telea",
+      "run_name": "telea",
+      "inpainter": "telea",
+      "role": null,
+      "sha256": null,
+      "caveat": null,
+      "n_samples": 296,
+      "device": "cuda",
+      "gpu": "Tesla P100-PCIE-12GB",
+      "git_commit": "0059b27011fd94a6a670d16a63a10d17ec57fb09",
+      "max_pred_outside_maxdiff": 0
+    },
+    {
+      "path": "results/inpainting/big_lama",
+      "run_name": "big_lama",
+      "inpainter": "lama",
+      "role": null,
+      "sha256": "344c77bbcb158f17dd143070d1e789f38a66c04202311ae3a258ef66667a9ea9",
+      "caveat": null,
+      "n_samples": 296,
+      "device": "cuda",
+      "gpu": "Tesla P100-PCIE-12GB",
+      "git_commit": "0059b27011fd94a6a670d16a63a10d17ec57fb09",
+      "max_pred_outside_maxdiff": 0
+    },
+    {
+      "path": "results/inpainting/community_lama",
+      "run_name": "community_lama",
+      "inpainter": "lama",
+      "role": null,
+      "sha256": "479d3afdcb7ed2fd944ed4ebcc39ca45b33491f0f2e43eb1000bd623cfb41823",
+      "caveat": "C2 caveat: the community model's training data and masks are undocumented and may include Manga109 or OpenMantra, so its scores on our test titles and real pages may be optimistic. State this wherever C2 (or C5) is reported.",
+      "n_samples": 296,
+      "device": "cuda",
+      "gpu": "Tesla P100-PCIE-12GB",
+      "git_commit": "0059b27011fd94a6a670d16a63a10d17ec57fb09",
+      "max_pred_outside_maxdiff": 0
+    }
+  ],
+  "n_boot": 10000,
+  "seed": 0,
+  "unit": "Manga109 page (book, page), resampled within each background type",
+  "groups": {
+    "dark_fill": {
+      "n": 38,
+      "n_pages": 37
+    },
+    "line_art": {
+      "n": 102,
+      "n_pages": 101
+    },
+    "screentone": {
+      "n": 64,
+      "n_pages": 64
+    },
+    "white_bubble": {
+      "n": 92,
+      "n_pages": 88
+    },
+    "all": {
+      "n": 296,
+      "n_pages": 276
+    }
+  },
+  "median_ci_width": {
+    "dark_fill": {
+      "mae": {
+        "estimate": 10.074940151090246,
+        "diff": 12.11275768495982
+      },
+      "psnr": {
+        "estimate": 2.818367163776431,
+        "diff": 2.4150258321277716
+      },
+      "ssim": {
+        "estimate": 0.09256543446052856,
+        "diff": 0.0823841810145509
+      },
+      "lpips": {
+        "estimate": 0.08646183306349114,
+        "diff": 0.08539995066272922
+      }
+    },
+    "line_art": {
+      "mae": {
+        "estimate": 5.872973934784174,
+        "diff": 5.158307539458431
+      },
+      "psnr": {
+        "estimate": 1.166688004124322,
+        "diff": 0.990833068801164
+      },
+      "ssim": {
+        "estimate": 0.04639484730581492,
+        "diff": 0.026491152934033785
+      },
+      "lpips": {
+        "estimate": 0.0400014550852979,
+        "diff": 0.03708234051053646
+      }
+    },
+    "screentone": {
+      "mae": {
+        "estimate": 5.0873587484255935,
+        "diff": 7.6897564480566665
+      },
+      "psnr": {
+        "estimate": 1.631838041887545,
+        "diff": 1.9459614117825161
+      },
+      "ssim": {
+        "estimate": 0.0476628550233168,
+        "diff": 0.043566608503999696
+      },
+      "lpips": {
+        "estimate": 0.05228085283124527,
+        "diff": 0.06003857863615847
+      }
+    },
+    "white_bubble": {
+      "mae": {
+        "estimate": 0.41659644863332335,
+        "diff": 0.9180489683005171
+      },
+      "psnr": {
+        "estimate": 1.8926488242979573,
+        "diff": 3.6496495596490908
+      },
+      "ssim": {
+        "estimate": 0.007710578092481324,
+        "diff": 0.014583652265596707
+      },
+      "lpips": {
+        "estimate": 0.02257717890809894,
+        "diff": 0.02592866033898498
+      }
+    },
+    "all": {
+      "mae": {
+        "estimate": 2.668942032070179,
+        "diff": 3.007394034063296
+      },
+      "psnr": {
+        "estimate": 0.881209733892856,
+        "diff": 0.8692200086344957
+      },
+      "ssim": {
+        "estimate": 0.0252684558808014,
+        "diff": 0.01850993160709603
+      },
+      "lpips": {
+        "estimate": 0.02539468209085638,
+        "diff": 0.024738335005159123
+      }
+    }
+  },
+  "median_ci_width_note": "per background and metric: median width of the 95% intervals over run x mask ('estimate') and over the between-run differences ('diff')"
+}

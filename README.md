@@ -212,7 +212,21 @@ python -m src.experiments.inpainting.compare \
 TODO
 
 ## Results
-TODO
+
+### Experiment 1, stage 1: zero-shot text removal on the synthetic test split
+
+296 crops from the 11 Manga109 test titles, scored inside the evaluation region E. All four runs used one NVIDIA P100. LPIPS (lower is better), dilated pixel mask:
+
+| Background (n) | White fill (reference) | Telea (C0) | big-lama (C1) | community LaMa (C2)* |
+|---|---|---|---|---|
+| white_bubble (92) | 0.001 | 0.001 | 0.002 | 0.054 |
+| screentone (64) | 0.558 | 0.440 | 0.126 | 0.107 |
+| line_art (102) | 0.411 | 0.381 | 0.169 | 0.150 |
+| dark_fill (38) | 0.688 | 0.234 | 0.106 | 0.102 |
+
+\* C2's training data is undocumented and may include Manga109. Background types other than white_bubble come from our rule-based classifier (89% agreement with hand labels).
+
+All metrics, inference masks and 95% paired-bootstrap intervals: `results/inpainting/stage1_synth/table.csv` and `comparisons.csv`. Findings and their interpretation: `docs/exp1_findings.md`. Reproduce with the `run_eval.sbatch` and `compare` commands above.
 
 ## Local baseline experiments
 

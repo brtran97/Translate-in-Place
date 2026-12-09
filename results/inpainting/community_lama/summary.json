@@ -1,0 +1,196 @@
+{
+  "run_name": "community_lama",
+  "out_dir": "results/inpainting/community_lama",
+  "n_samples": 296,
+  "inference_masks": [
+    "pixel",
+    "pixel_dil5",
+    "box"
+  ],
+  "eval_region": "mask_box | dilate(mask_pixel, 5)",
+  "psnr": "group PSNR from the group's mean MSE; n_exact counts samples with MSE 0",
+  "inpainter": {
+    "name": "lama",
+    "weights": "checkpoints/community/sanster_anime-manga-big-lama.pt",
+    "sha256": "479d3afdcb7ed2fd944ed4ebcc39ca45b33491f0f2e43eb1000bd623cfb41823",
+    "forward_args": [
+      "image",
+      "mask"
+    ],
+    "caveat": "C2 caveat: the community model's training data and masks are undocumented and may include Manga109 or OpenMantra, so its scores on our test titles and real pages may be optimistic. State this wherever C2 (or C5) is reported."
+  },
+  "seed": 0,
+  "environment": {
+    "device": "cuda",
+    "platform": "Linux-5.14.0-362.13.1.el9_3.x86_64-x86_64-with-glibc2.34",
+    "python": "3.11.18",
+    "opencv": "5.0.0",
+    "numpy": "2.4.6",
+    "torch": "2.7.1+cu118",
+    "git_commit": "0059b27011fd94a6a670d16a63a10d17ec57fb09",
+    "lpips": "0.1.4",
+    "gpu": "Tesla P100-PCIE-12GB"
+  },
+  "results": {
+    "all": {
+      "box": {
+        "n": 296,
+        "mae": 19.344663132340546,
+        "mse": 2249.3007719408843,
+        "ssim": 0.7134089081832539,
+        "lpips": 0.150058839716509,
+        "seconds": 0.09970641641474857,
+        "psnr": 14.610328285712345,
+        "n_exact": 0
+      },
+      "pixel": {
+        "n": 296,
+        "mae": 13.229829669898502,
+        "mse": 1080.3344562457742,
+        "ssim": 0.7627243215383015,
+        "lpips": 0.2157940454758564,
+        "seconds": 0.09931241800203114,
+        "psnr": 17.795221331442953,
+        "n_exact": 0
+      },
+      "pixel_dil5": {
+        "n": 296,
+        "mae": 13.93830049313162,
+        "mse": 1488.7933080638782,
+        "ssim": 0.7844376761880563,
+        "lpips": 0.1046218510650361,
+        "seconds": 0.09960334352217615,
+        "psnr": 16.40245952839143,
+        "n_exact": 0
+      }
+    },
+    "dark_fill": {
+      "box": {
+        "n": 38,
+        "mae": 13.080391447364658,
+        "mse": 1551.324734181877,
+        "ssim": 0.7311494049908333,
+        "lpips": 0.1526935291292734,
+        "seconds": 0.0996137397167714,
+        "psnr": 16.223776439688624,
+        "n_exact": 0
+      },
+      "pixel": {
+        "n": 38,
+        "mae": 22.63692236453277,
+        "mse": 2084.775223129229,
+        "ssim": 0.6275909336193297,
+        "lpips": 0.30075203985171883,
+        "seconds": 0.09915205316716119,
+        "psnr": 14.940211239164178,
+        "n_exact": 0
+      },
+      "pixel_dil5": {
+        "n": 38,
+        "mae": 9.292125078003748,
+        "mse": 1056.9338985810296,
+        "ssim": 0.8019713455846854,
+        "lpips": 0.10237916920174796,
+        "seconds": 0.09952313467664153,
+        "psnr": 17.89032533805687,
+        "n_exact": 0
+      }
+    },
+    "line_art": {
+      "box": {
+        "n": 102,
+        "mae": 35.65886037866122,
+        "mse": 4814.362663843099,
+        "ssim": 0.5721334329395221,
+        "lpips": 0.22941878149468525,
+        "seconds": 0.09962144486752211,
+        "psnr": 11.305415584824134,
+        "n_exact": 0
+      },
+      "pixel": {
+        "n": 102,
+        "mae": 13.740645216607577,
+        "mse": 1285.4644913613145,
+        "ssim": 0.826709767321283,
+        "lpips": 0.08925625806053479,
+        "seconds": 0.09929583544897683,
+        "psnr": 17.040202763253053,
+        "n_exact": 0
+      },
+      "pixel_dil5": {
+        "n": 102,
+        "mae": 24.97566490170987,
+        "mse": 3144.5278273586196,
+        "ssim": 0.693120400500042,
+        "lpips": 0.1498166878397266,
+        "seconds": 0.09965004017759188,
+        "psnr": 13.155249185167099,
+        "n_exact": 0
+      }
+    },
+    "screentone": {
+      "box": {
+        "n": 64,
+        "mae": 23.94360995819769,
+        "mse": 1703.2259524764922,
+        "ssim": 0.5376956450001182,
+        "lpips": 0.14948674975312315,
+        "seconds": 0.09965112915961072,
+        "psnr": 15.81808094934437,
+        "n_exact": 0
+      },
+      "pixel": {
+        "n": 64,
+        "mae": 10.446309980959864,
+        "mse": 505.22009158975663,
+        "ssim": 0.7953178222247427,
+        "lpips": 0.06070438597816974,
+        "seconds": 0.09946139002568088,
+        "psnr": 21.09599747620681,
+        "n_exact": 0
+      },
+      "pixel_dil5": {
+        "n": 64,
+        "mae": 18.23333052457557,
+        "mse": 1140.698016077208,
+        "ssim": 0.629847950669965,
+        "lpips": 0.10710472040227614,
+        "seconds": 0.09956088842591271,
+        "psnr": 17.559096746528702,
+        "n_exact": 0
+      }
+    },
+    "white_bubble": {
+      "box": {
+        "n": 92,
+        "mae": 0.6453327850526953,
+        "mse": 73.60039049020561,
+        "ssim": 0.9849481303560076,
+        "lpips": 0.06138255165778802,
+        "seconds": 0.0998773642046296,
+        "psnr": 29.46200242355253,
+        "n_exact": 0
+      },
+      "pixel": {
+        "n": 92,
+        "mae": 10.714313930025076,
+        "mse": 838.1095281439129,
+        "ssim": 0.7249261609635688,
+        "lpips": 0.4288830534968561,
+        "seconds": 0.09929340794358564,
+        "psnr": 18.897795828579113,
+        "n_exact": 0
+      },
+      "pixel_dil5": {
+        "n": 92,
+        "mae": 0.6324480375605852,
+        "mse": 73.61760457943747,
+        "ssim": 0.9859792535387453,
+        "lpips": 0.053713643697679087,
+        "seconds": 0.09961423486390192,
+        "psnr": 29.46098678901751,
+        "n_exact": 0
+      }
+    }
+  }
+}
