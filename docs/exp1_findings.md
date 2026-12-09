@@ -237,9 +237,9 @@ Background types other than white_bubble come from our classifier (see the label
 - It connects to the real pipeline: the detector's pixel mask misses edges and furigana (CLAUDE.md, Known challenges), so the pipeline's default of dilating by 5 px is justified.
 - It's the case C4 (training on tight text masks with leftover edges) is meant to improve in stage 2.
 
-## 2026-12-08: community manga LaMa (C2) draws text-like marks into empty bubbles
+## 2026-12-08: community manga LaMa (C2) draws stray marks into empty bubbles
 
-**Status:** measured on the synthetic test split (stage 1) and **confirmed by hand (2026-12-08)**: on the contact sheet of all 22 box-mask cases with LPIPS > 0.1 (`results/debug/c2_bubble_marks.png`, gitignored; input | C1 | C2), the user found visible marks or artifacts in every C2 output, while big-lama's outputs were clean. So the LPIPS > 0.1 threshold flagged no false positives in this set.
+**Status:** measured on the synthetic test split (stage 1) and **confirmed by hand (2026-12-08)**: on the contact sheet of all 22 box-mask cases with LPIPS > 0.1 (`results/debug/c2_bubble_marks.png`, gitignored; input | C1 | C2), the user found visible marks or artifacts in every C2 output, while big-lama's outputs were clean. So the LPIPS > 0.1 threshold flagged no false positives in this set. Figures (2026-12-09, `results/debug/qual_grid/`, gitignored; built with `qual_grid`): `c2_bubble_marks_demo_box` (4 box-mask cases: OhWareraRettouSeitokai_032_00, MeteoSanStrikeDesu_048_00, KarappoHighschool_096_00, AppareKappore_043_00; input | target | C1 | C2).
 
 **What we saw.** On white bubbles, with the dilated or box mask, C2 often leaves stray marks where the text was: mostly short vertical, glyph-like strokes along the old text column, in a few cases curved lines. big-lama (C1) fills the same holes with near-clean white (at most a faint grey ghost).
 
@@ -247,6 +247,8 @@ Background types other than white_bubble come from our classifier (see the label
 |---|---|---|
 | C1 big-lama | 0 (max 0.047) | 0 (max 0.030) |
 | C2 community LaMa | 17 (max 0.479) | 22 (max 0.419) |
+
+**The marks are erratic across masks.** Of the 32 white bubbles flagged (LPIPS > 0.1) with either mask, only 7 are flagged with both: 15 only with the box mask, 10 only with the dilated mask. Mean LPIPS is about the same (box 0.061, dilated 0.054). So neither mask avoids them: `Nekodama_017_01` is clean with the box mask (0.029) but marked with the dilated one (0.375). A figure chosen by box-mask severity makes the dilated mask look like a fix; it isn't.
 
 Worst box-mask case by MAE: `OhWareraRettouSeitokai_032_00`, C2 MAE 16.2 / LPIPS 0.342 vs. C1 MAE 0.38 / LPIPS 0.001. (The worst by LPIPS are `KarappoHighschool_096_00`, 0.419, box mask, and `NichijouSoup_055_00`, 0.479, dilated mask.) Group PSNR on white bubbles: C2 29.5 dB on both masks, C1 50.7 dB (dilated) and 50.2 dB (box). The LPIPS > 0.1 threshold is our choice; MAE alone is a poor flag here, since four C1 bubbles reach MAE ≈ 1.0 from an invisible uniform tint (LPIPS ≤ 0.001).
 
