@@ -7,6 +7,7 @@ fixed evaluation region E = mask_box ∪ dilate(mask_pixel, 5). See src/eval/ima
 Samples use the format in src/data/synth/io.py. Outputs go to results/inpainting/<run_name>/:
     config.yaml       the config as run, with the inpainter record (checkpoint SHA-256 for LaMa)
     per_sample.csv    one row per sample x inference mask, written as each sample finishes
+                      (book/page come from meta.json, blank if absent; compare.py resamples pages)
     summary.json      means per background x inference mask, plus device and versions.
                       Written last: a run folder without it is an incomplete run.
     outputs/<mask>/<sample_id>.png   inpainted images (gitignored), if save_outputs
@@ -45,7 +46,7 @@ from src.eval.image_metrics import (LPIPSBox, check_outside, composite, eval_reg
                                     score)
 from src.pipeline.masks import dilate
 
-CSV_FIELDS = ("sample_id", "background", "inference_mask", "eval_px", "hole_px",
+CSV_FIELDS = ("sample_id", "book", "page", "background", "inference_mask", "eval_px", "hole_px",
               "mae", "mse", "psnr", "ssim", "lpips", "pred_outside_maxdiff", "seconds")
 MEANS = ("mae", "mse", "ssim", "lpips", "seconds")  # PSNR comes from the mean MSE
 _MODE = re.compile(r"^(pixel|box|pixel_dil(\d+))$")
@@ -193,7 +194,9 @@ def run(cfg: dict, out_dir: str | Path, limit: int | None = None, overwrite: boo
                     raise ValueError(f"{s.sample_id} [{mode}]: the inpainter changed pixels outside the hole "
                                      f"(max abs diff {maxdiff} > pred_outside_tol {pred_outside_tol})")
                 out = composite(pred, s.input, hole)
-                row = {"sample_id": s.sample_id, "background": s.background, "inference_mask": mode,
+                # book/page (from the generator's meta.json) are the bootstrap's resampling unit
+                row = {"sample_id": s.sample_id, "book": s.meta.get("book"), "page": s.meta.get("page"),
+                       "background": s.background, "inference_mask": mode,
                        "hole_px": int(hole.sum()), "pred_outside_maxdiff": maxdiff, "seconds": seconds,
                        **score(out, s.target, region, lpips_model, m.get("ssim_ring_px", 5))}
                 rows.append(row)

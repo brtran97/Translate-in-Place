@@ -26,6 +26,18 @@ class TeleaInpainter(Inpainter):
         return cv2.inpaint(img, (mask > 127).astype(np.uint8) * 255, self.radius, cv2.INPAINT_TELEA)
 
 
+class WhiteFillInpainter(Inpainter):
+    """Trivial reference row for Exp. 1 (synthetic test set only): paint the hole white.
+
+    Not a hypothesis condition. It shows what pixel metrics reward: on screentone a flat white
+    fill beats Telea on MAE while looking wrong (docs/exp1_findings.md)."""
+
+    def inpaint(self, img: np.ndarray, mask: np.ndarray) -> np.ndarray:
+        out = img.copy()
+        out[mask > 127] = 255
+        return out
+
+
 _IMAGE_ARG_NAMES = ("img", "image")
 
 
@@ -95,7 +107,8 @@ def sha256_file(path: str | Path) -> str:
 
 
 def build_inpainter(cfg: dict, device: str = "cpu") -> tuple[Inpainter, dict]:
-    """Inpainter from a config block ({name: telea, radius} or {name: lama, weights, sha256?, caveat?}).
+    """Inpainter from a config block ({name: telea, radius}, {name: white_fill}, or
+    {name: lama, weights, sha256?, caveat?}).
 
     Also returns a record for the run config. For LaMa it holds the checkpoint's SHA-256,
     which CLAUDE.md requires in every Exp. 1 run config, and the forward's argument names.
@@ -108,6 +121,10 @@ def build_inpainter(cfg: dict, device: str = "cpu") -> tuple[Inpainter, dict]:
             raise ValueError("a sha256 pin applies to a weights file; Telea has none")
         radius = cfg.get("radius", 3)
         return TeleaInpainter(radius), {"name": name, "radius": radius}
+    if name == "white_fill":
+        if "sha256" in cfg:
+            raise ValueError("a sha256 pin applies to a weights file; white_fill has none")
+        return WhiteFillInpainter(), {"name": name, "role": "reference row, not a hypothesis condition"}
     if name == "lama":
         weights = cfg["weights"]
         if not Path(weights).exists():
