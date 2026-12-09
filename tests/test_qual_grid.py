@@ -57,7 +57,8 @@ def data_root(tmp_path) -> Path:
 
 
 def _fake_run(tmp_path: Path, data_root: Path, name: str, values: dict[str, float], fill: int, *,
-              caveat: str | None = None, exact: tuple[str, str] | None = None, summary: bool = True) -> Path:
+              caveat: str | None = None, exact: tuple[str, str] | None = None, summary: bool = True,
+              samples: list[Sample] = SAMPLES) -> Path:
     d = tmp_path / "runs" / name
     d.mkdir(parents=True)
     rec = {"name": name, "sha256": None if caveat is None else "abc123", **({"caveat": caveat} if caveat else {})}
@@ -67,7 +68,7 @@ def _fake_run(tmp_path: Path, data_root: Path, name: str, values: dict[str, floa
     with open(d / "per_sample.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
         w.writeheader()
-        for s in SAMPLES:
+        for s in samples:
             region = eval_region(s.mask_pixel, s.mask_box, 5)
             for m in MASKS:
                 hole = inference_mask(s, m)
@@ -156,12 +157,31 @@ def test_rows_must_agree_between_runs(tmp_path, runs):
         w.writerows(rows)
     with pytest.raises(ValueError, match="hole_px"):
         qg.load_runs(runs)
-    with open(p, "w", newline="") as f:
+    with open(p, "w", newline="") as f:  # b drops a whole sample: complete on its own, but not paired with a
         w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
         w.writeheader()
-        w.writerows(rows[1:])
+        w.writerows(r for r in rows if r["sample_id"] != "s0")
     with pytest.raises(ValueError, match="different .sample, mask. rows"):
         qg.load_runs(runs)
+
+
+def test_every_sample_needs_every_mask(runs):
+    for d in runs:  # both runs lose the same row, so they still agree with each other
+        p = d / "per_sample.csv"
+        rows = [r for r in csv.DictReader(open(p)) if not (r["sample_id"] == "s1" and r["inference_mask"] == "box")]
+        with open(p, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+            w.writeheader()
+            w.writerows(rows)
+    with pytest.raises(ValueError, match="every sample x inference mask"):
+        qg.load_runs(runs)
+
+
+def test_data_root_compared_as_paths(runs, data_root):
+    cfg = yaml.safe_load((runs[1] / "config.yaml").read_text())
+    cfg["data"]["root"] = str(data_root) + "/"
+    (runs[1] / "config.yaml").write_text(yaml.safe_dump(cfg))
+    assert qg.resolve_data_root(qg.load_runs(runs), None) == data_root
 
 
 def test_duplicate_run_names_refused(runs):
@@ -240,6 +260,24 @@ def test_per_background_random_and_sorted(runs):
     assert _sel(runs, per_background=5, sort="a:box:lpips").ids == ["s0", "s1", "s2"]  # BACKGROUNDS order
 
 
+def test_per_background_truncates_within_a_type(tmp_path):
+    extra = [*SAMPLES, _sample("s3", "white_bubble", (10, 30, 10, 30), "BookC", 1, 3),
+             _sample("s4", "white_bubble", (30, 50, 30, 50), "BookC", 2, 4)]
+    root = tmp_path / "data4"
+    for s in extra:
+        save_sample(root, s)
+    vals = {**LPIPS["a"], "s3": 0.5, "s4": 0.05}  # white_bubble lpips: s0 0.1, s3 0.5, s4 0.05
+    paths = [_fake_run(tmp_path, root, "a", vals, 255, samples=extra)]
+    # sorted worst first: the worst white bubble (s3), then the only screentone and line_art samples
+    assert _sel(paths, per_background=1, sort="a:box:lpips").ids == ["s3", "s1", "s2"]
+    assert _sel(paths, per_background=2, sort="a:box:lpips", order="best").ids == ["s4", "s0", "s1", "s2"]
+    r = _sel(paths, per_background=1, seed=5)
+    assert len(r.ids) == 3 and r.ids[0] in {"s0", "s3", "s4"} and r.ids[1:] == ["s1", "s2"]
+    assert _sel(paths, per_background=1, seed=5).ids == r.ids
+    picks = {_sel(paths, per_background=1, seed=k).ids[0] for k in range(20)}
+    assert len(picks) > 1  # the white_bubble pick really is random across seeds
+
+
 def test_random_is_seeded(runs):
     a = _sel(runs, random_n=2, seed=3).ids
     assert len(a) == 2 and _sel(runs, random_n=2, seed=3).ids == a
@@ -289,7 +327,10 @@ def test_grid_layout_and_checks(runs, data_root):
     loaded = qg.load_runs(runs)
     grid = qg.build_grid(loaded, data_root, ["s1", "s2"], MASKS, ["lpips", "psnr"], tile_px=32, font_size=10)
     font = qg.ImageFont.truetype(str(qg.font_path()), 10)
-    g = qg.layout(32, 2, MASKS, font)
+    n = max(len(qg.score_lines(r.rows[(sid, m)], ["lpips", "psnr"], font, 32))
+            for r in loaded for sid in ("s1", "s2") for m in MASKS)
+    assert n == 2  # two metrics don't fit on one line of a 32 px tile: wrapped, not cut off
+    g = qg.layout(32, 2, MASKS, font, n)
     footer = qg._wrap(f"* b: {qg.first_sentence(CAVEAT)}", font, g.text_width)
     assert grid.image.size == (g.width, qg.figure_height(g, 2, 3, 0, len(footer)))
     assert g.width == 2 * g.margin + g.strip + 4 * (32 + g.gap)  # input, target, 2 runs
@@ -300,7 +341,7 @@ def test_grid_layout_and_checks(runs, data_root):
         assert y1 - y0 == x1 - x0
     # no caveat -> no footer
     no_cav = qg.build_grid(loaded[:1], data_root, ["s1"], ["box"], ["lpips"], tile_px=32, font_size=10)
-    g1 = qg.layout(32, 1, ["box"], font)
+    g1 = qg.layout(32, 1, ["box"], font, 1)
     assert no_cav.image.size[1] == qg.figure_height(g1, 1, 1, 0, 0)
 
 
@@ -329,6 +370,29 @@ def test_wrong_data_root_caught(runs, tmp_path):
         qg.build_grid(qg.load_runs(runs), other, ["s0"], ["box"], ["lpips"], tile_px=32)
 
 
+def test_pad_and_tile_validated(runs, data_root):
+    loaded = qg.load_runs(runs)
+    with pytest.raises(ValueError, match="--pad must be >= 0"):
+        qg.build_grid(loaded, data_root, ["s0"], ["box"], ["lpips"], pad=-1, tile_px=32)
+    with pytest.raises(ValueError, match="--tile must be >= 32"):
+        qg.build_grid(loaded, data_root, ["s0"], ["box"], ["lpips"], tile_px=0)
+
+
+def test_scores_wrap_between_metrics(runs, data_root):
+    loaded = qg.load_runs(runs)
+    font = qg.ImageFont.truetype(str(qg.font_path()), 10)
+    row = loaded[0].rows[("s0", "box")]
+    lines = qg.score_lines(row, list(qg.METRICS), font, 64)
+    assert len(lines) > 1 and all(font.getlength(ln) <= 64 for ln in lines)
+    assert all(ln.split()[0] in qg.METRIC_NAMES.values() for ln in lines)  # each line starts with a metric
+    assert qg.score_lines(row, ["lpips"], font, 256) == ["LPIPS 0.120"]
+    grid = qg.build_grid(loaded, data_root, ["s0"], ["box"], list(qg.METRICS), tile_px=64, font_size=10)
+    n = max(len(qg.score_lines(r.rows[("s0", "box")], list(qg.METRICS), font, 64)) for r in loaded)
+    g = qg.layout(64, 2, ["box"], font, n)
+    footer = qg._wrap(f"* b: {qg.first_sentence(CAVEAT)}", font, g.text_width)
+    assert grid.image.size == (g.width, qg.figure_height(g, 1, 1, 0, len(footer)))
+
+
 def test_too_tall_refused(runs, data_root, monkeypatch):
     monkeypatch.setattr(qg, "MAX_HEIGHT", 100)
     with pytest.raises(ValueError, match="px tall"):
@@ -343,6 +407,15 @@ def test_guard_ignored_tracked_outside(repo, tmp_path):
     assert qg.check_output_path(repo / "ign" / "new" / "deeper" / "x.png") is True  # parent not there yet
     with pytest.raises(PermissionError, match="not gitignored"):
         qg.check_output_path(repo / "fig.png")
+    outside = tmp_path / "plain"
+    outside.mkdir()
+    with pytest.warns(UserWarning, match="outside any git repository"):
+        assert qg.check_output_path(outside / "x.png") is False
+
+
+def test_guard_ignores_locale(tmp_path, monkeypatch):
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+    monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
     outside = tmp_path / "plain"
     outside.mkdir()
     with pytest.warns(UserWarning, match="outside any git repository"):
@@ -378,6 +451,29 @@ def test_main_writes_png_and_sidecar(runs, repo, capsys):
     assert side["runs"][1]["caveat"] == CAVEAT
     assert "git_commit" in side and side["eval_dilate_px"] == 5
     assert "--top" in side["argv"]
+
+
+def test_main_refuses_when_only_the_png_is_ignored(runs, repo):
+    (repo / ".gitignore").write_text("*.png\n")
+    out = repo / "fig.png"
+    with pytest.raises(PermissionError, match="fig.json"):
+        qg.main(["--runs", *map(str, runs), "--out", str(out), "--tile", "32"])
+    assert not out.exists() and not out.with_suffix(".json").exists()
+
+
+def test_blank_book_page(runs, repo):
+    for d in runs:
+        p = d / "per_sample.csv"
+        rows = list(csv.DictReader(open(p)))
+        for r in rows:
+            r["book"] = r["page"] = ""
+        with open(p, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+            w.writeheader()
+            w.writerows(rows)
+    out = repo / "ign" / "nobook.png"
+    qg.main(["--runs", *map(str, runs), "--out", str(out), "--tile", "32", "--ids", "s0"])
+    assert json.loads(out.with_suffix(".json").read_text())["titles"] == []
 
 
 def test_main_refuses_tracked_path_before_writing(runs, repo):

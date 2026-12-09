@@ -34,6 +34,7 @@ import csv
 import json
 import math
 import operator
+import os
 import random
 import re
 import shlex
@@ -63,6 +64,7 @@ RUN_LABELS = {"white_fill": "white fill", "telea": "C0 Telea", "big_lama": "C1 b
 DEFAULT_OUT_DIR = Path("results/debug/qual_grid")
 DEFAULT_RANDOM = 8
 DEBUG_SAMPLES = 3
+MIN_TILE = 32
 MAX_HEIGHT = 60_000
 CREDIT_NOTE = ("Manga109 pixels: credit each title's author in the caption (\"courtesy of [Author]\") and cite "
                "Manga109. Manga109 does not include author names; look them up per title.")
@@ -132,6 +134,12 @@ def load_run(path: str | Path) -> Run:
             rows[k] = row
     if not rows:
         raise ValueError(f"{p}: per_sample.csv has no rows")
+    sids = {sid for sid, _ in rows}
+    masks = {m for _, m in rows}
+    gap = sorted({(sid, m) for sid in sids for m in masks} - set(rows))
+    if gap:
+        raise ValueError(f"{p}: per_sample.csv doesn't cover every sample x inference mask "
+                         f"({len(gap)} missing, e.g. {gap[:2]})")
     return Run(p.name, p, config, summary, rows)
 
 
@@ -163,10 +171,13 @@ def load_runs(paths: list[str | Path]) -> list[Run]:
 def resolve_data_root(runs: list[Run], override: str | Path | None) -> Path:
     if override is not None:
         return Path(override)
-    roots = {(r.config.get("data") or {}).get("root") for r in runs}
-    if len(roots) != 1 or None in roots:
+    raw = [(r.config.get("data") or {}).get("root") for r in runs]
+    if None in raw:
+        raise ValueError("a run's config.yaml has no data.root; pass --data-root")
+    roots = {Path(x) for x in raw}  # Path() so 'data/x' and './data/x/' agree
+    if len(roots) != 1:
         raise ValueError(f"runs disagree on data.root ({sorted(map(str, roots))}); pass --data-root")
-    return Path(roots.pop())
+    return roots.pop()
 
 
 def resolve_eval_dilate(runs: list[Run]) -> int:
@@ -397,8 +408,20 @@ def fmt_value(metric: str, v: float) -> str:
     return f"{v:.{METRIC_DIGITS[metric]}f}".replace("-", "−")
 
 
-def fmt_scores(row: dict, metrics: list[str]) -> str:
-    return "  ".join(f"{METRIC_NAMES[m]} {fmt_value(m, row[m])}" for m in metrics)
+def _score_entries(row: dict, metrics: list[str]) -> list[str]:
+    return [f"{METRIC_NAMES[m]} {fmt_value(m, row[m])}" for m in metrics]
+
+
+def score_lines(row: dict, metrics: list[str], font: ImageFont.FreeTypeFont, width: int) -> list[str]:
+    """The scores for one tile, wrapped between metrics (never inside one) to fit `width`."""
+    lines: list[str] = []
+    for e in _score_entries(row, metrics):
+        trial = f"{lines[-1]}  {e}" if lines else e
+        if lines and font.getlength(trial) <= width:
+            lines[-1] = trial
+        else:
+            lines.append(e)
+    return [_fit(ln, font, width) for ln in lines]
 
 
 def first_sentence(text: str) -> str:
@@ -444,6 +467,7 @@ class Geometry:
     n_cols: int  # input, target, runs
     strip: int
     line: int
+    score_lines: int = 1
     margin: int = 8
     gap: int = 4
 
@@ -464,13 +488,14 @@ class Geometry:
 
     @property
     def row_h(self) -> int:
-        return self.tile + self.line + 6
+        return self.tile + self.score_lines * self.line + 6
 
 
-def layout(tile_px: int, n_runs: int, masks: list[str], font: ImageFont.FreeTypeFont) -> Geometry:
+def layout(tile_px: int, n_runs: int, masks: list[str], font: ImageFont.FreeTypeFont,
+           n_score_lines: int = 1) -> Geometry:
     line = int(font.size * 1.3)
     strip = int(max(font.getlength(m) for m in masks)) + 8
-    return Geometry(tile_px, 2 + n_runs, strip, line)
+    return Geometry(tile_px, 2 + n_runs, strip, line, n_score_lines)
 
 
 def figure_height(g: Geometry, n_samples: int, n_masks: int, title_lines: int, footer_lines: int) -> int:
@@ -490,7 +515,9 @@ def check_output_path(path: str | Path) -> bool:
     parent = p.parent
     while not parent.exists():
         parent = parent.parent
-    top = subprocess.run(["git", "-C", str(parent), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    env = {**os.environ, "LC_ALL": "C"}  # English messages, so "not a git repository" matches
+    top = subprocess.run(["git", "-C", str(parent), "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                         env=env)
     if top.returncode != 0:
         if "not a git repository" in top.stderr:
             warnings.warn(f"{p} is outside any git repository; writing it, but keep licensed figures out of git")
@@ -499,7 +526,7 @@ def check_output_path(path: str | Path) -> bool:
     toplevel = Path(top.stdout.strip()).resolve()
     rel = p.relative_to(toplevel)
     chk = subprocess.run(["git", "-C", str(toplevel), "check-ignore", "-q", "--", str(rel)],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, env=env)
     if chk.returncode == 0:
         return True
     if chk.returncode == 1:
@@ -521,6 +548,10 @@ def build_grid(runs: list[Run], data_root: Path, ids: list[str], masks: list[str
                crop: str = "text", pad: int = 32, tile_px: int = 256, labels: list[str] | None = None,
                eval_dilate_px: int = 5, title: str = "", font_size: int | None = None) -> Grid:
     """Check every selected tile, then draw the grid."""
+    if pad < 0:
+        raise ValueError(f"--pad must be >= 0, got {pad} (a negative pad would crop the text out)")
+    if tile_px < MIN_TILE:
+        raise ValueError(f"--tile must be >= {MIN_TILE} px, got {tile_px}")
     info = sample_info(runs)
     labels = labels or [RUN_LABELS.get(r.name, r.name) for r in runs]
     if len(labels) != len(runs):
@@ -532,7 +563,15 @@ def build_grid(runs: list[Run], data_root: Path, ids: list[str], masks: list[str
             footer.append(f"{markers[r.name]} {lab}: {first_sentence(r.caveat)}")
 
     font = ImageFont.truetype(str(font_path()), font_size or max(11, round(tile_px * 0.05)))
-    g = layout(tile_px, len(runs), masks, font)
+    texts_for = {}
+    for sid in ids:
+        for mask in masks:
+            for r in runs:
+                if (sid, mask) not in r.rows:
+                    raise ValueError(f"{sid}: no {mask!r} row in {r.name}")
+                texts_for[(sid, mask, r.name)] = score_lines(r.rows[(sid, mask)], metrics, font, tile_px)
+    n_score_lines = max((len(v) for v in texts_for.values()), default=1)
+    g = layout(tile_px, len(runs), masks, font, n_score_lines)
     title_lines = _wrap(title, font, g.text_width) if title else []
     footer_lines = [ln for f in footer for ln in _wrap(f, font, g.text_width)]
     height = figure_height(g, len(ids), len(masks), len(title_lines), len(footer_lines))
@@ -562,7 +601,7 @@ def build_grid(runs: list[Run], data_root: Path, ids: list[str], masks: list[str
                 raise ValueError(f"{sid} [{mask}]: hole has {int(hole.sum())} px here but hole_px "
                                  f"{row0['hole_px']} in the runs (wrong --data-root?)")
             tiles = [outlined(s.input, hole, box, tile_px), tile(s.target, box, tile_px)]
-            texts = ["", ""]
+            texts: list[list[str]] = [[], []]
             for r in runs:
                 p = r.path / "outputs" / mask / f"{sid}.png"
                 if not p.is_file():
@@ -572,7 +611,7 @@ def build_grid(runs: list[Run], data_root: Path, ids: list[str], masks: list[str
                 check_outside(out, s.input, hole, 0, what=f"{r.name} [{mask}] {sid}: saved output and input")
                 tiles.append(tile(out, box, tile_px))
                 rr = r.rows[(sid, mask)]
-                texts.append(fmt_scores(rr, metrics))
+                texts.append(texts_for[(sid, mask, r.name)])
                 scores.setdefault(r.name, {})[mask] = {m: (None if math.isinf(rr[m]) else rr[m]) for m in METRICS}
             rows.append((mask, tiles, texts))
         blocks.append((sid, meta, rows))
@@ -591,15 +630,16 @@ def build_grid(runs: list[Run], data_root: Path, ids: list[str], masks: list[str
         d.text((g.col_x(c), y + 2), _fit(h, font, g.tile), font=font, fill=INK)
     y += g.label_h
     for sid, meta, rows in blocks:
-        d.text((g.margin, y + 3), _fit(f"{sid}   {meta['background']}   {meta['book']} p. {meta['page']}", font,
-                                       g.text_width), font=font, fill=INK)
+        where = f"   {meta['book']} p. {meta['page']}" if meta["book"] else ""
+        d.text((g.margin, y + 3), _fit(f"{sid}   {meta['background']}{where}", font, g.text_width),
+               font=font, fill=INK)
         y += g.label_h
         for mask, tiles, texts in rows:
             d.text((g.margin, y + g.tile // 2 - g.line // 2), mask, font=font, fill=INK)
             for c, (t, txt) in enumerate(zip(tiles, texts)):
                 img.paste(Image.fromarray(t), (g.col_x(c), y))
-                if txt:
-                    d.text((g.col_x(c), y + g.tile + 3), _fit(txt, font, g.tile), font=font, fill=INK)
+                for i, ln in enumerate(txt):
+                    d.text((g.col_x(c), y + g.tile + 3 + i * g.line), ln, font=font, fill=INK)
             y += g.row_h
     if footer_lines:
         y += g.gap
@@ -669,7 +709,7 @@ def run(args: argparse.Namespace, argv: list[str]) -> tuple[Path, Path, Selectio
         "runs": [{"name": r.name, "label": lab, "path": str(r.path), "inpainter": r.record.get("name"),
                   "sha256": r.record.get("sha256"), "caveat": r.caveat} for r, lab in zip(runs, labels)],
         "samples": grid.samples,
-        "titles": sorted({s["book"] for s in grid.samples}),
+        "titles": sorted({s["book"] for s in grid.samples if s["book"]}),
         "credit": CREDIT_NOTE,
         "note": "scores are per_sample.csv values; null = infinite PSNR (exact fill)",
     }
