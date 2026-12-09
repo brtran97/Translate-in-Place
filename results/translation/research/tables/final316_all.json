@@ -1,0 +1,110 @@
+[
+ {
+  "method": "sugoi",
+  "n": 316,
+  "small_font_pct": 13.6,
+  "good": 181,
+  "minor": 70,
+  "major": 60,
+  "invalid": 5,
+  "ungraded": 0,
+  "acceptable": 251,
+  "fixes": 0,
+  "breaks": 0,
+  "p_sign": 1.0,
+  "gap_ci95": [
+   0.0,
+   0.0
+  ]
+ },
+ {
+  "method": "hymt3_ctx",
+  "n": 316,
+  "small_font_pct": 16.8,
+  "good": 218,
+  "minor": 60,
+  "major": 38,
+  "invalid": 0,
+  "ungraded": 0,
+  "acceptable": 278,
+  "fixes": 49,
+  "breaks": 22,
+  "p_sign": 0.0018,
+  "gap_ci95": [
+   0.03,
+   0.147
+  ]
+ },
+ {
+  "method": "sugoift_ctx2",
+  "n": 316,
+  "small_font_pct": 16.8,
+  "good": 206,
+  "minor": 64,
+  "major": 44,
+  "invalid": 2,
+  "ungraded": 0,
+  "acceptable": 270,
+  "fixes": 32,
+  "breaks": 13,
+  "p_sign": 0.0066,
+  "gap_ci95": [
+   0.019,
+   0.099
+  ]
+ },
+ {
+  "method": "sugoift_ctx2_shuf",
+  "n": 316,
+  "small_font_pct": 16.8,
+  "good": 207,
+  "minor": 61,
+  "major": 46,
+  "invalid": 2,
+  "ungraded": 0,
+  "acceptable": 268,
+  "fixes": 32,
+  "breaks": 15,
+  "p_sign": 0.0186,
+  "gap_ci95": [
+   0.012,
+   0.094
+  ]
+ },
+ {
+  "method": "sugoift_noctx",
+  "n": 316,
+  "small_font_pct": 15.2,
+  "good": 207,
+  "minor": 62,
+  "major": 45,
+  "invalid": 2,
+  "ungraded": 0,
+  "acceptable": 269,
+  "fixes": 31,
+  "breaks": 13,
+  "p_sign": 0.0096,
+  "gap_ci95": [
+   0.016,
+   0.099
+  ]
+ },
+ {
+  "method": "fit_mbr_all_ctx",
+  "n": 316,
+  "small_font_pct": 5.1,
+  "good": 210,
+  "minor": 64,
+  "major": 42,
+  "invalid": 0,
+  "ungraded": 0,
+  "acceptable": 274,
+  "fixes": 42,
+  "breaks": 19,
+  "p_sign": 0.0044,
+  "gap_ci95": [
+   0.02,
+   0.127
+  ]
+ }
+]

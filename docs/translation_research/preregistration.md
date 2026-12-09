@@ -31,4 +31,9 @@ Pooled blind grading (`scripts/translation/judge_pack.py`): every distinct candi
 3. **H3, selection + layout:** `fit_mbr_all_ctx` is at least as acceptable as `sugoi` and needs small fonts less often (dev: 87.3% vs 78.7%; 11.3% vs 18.7%).
 4. **H4, distillation:** the best dev student beats `sugoi`, and with context it beats the same student given shuffled context.
 
+## Addendum, 2026-12-09: the student frozen for H4 (before any held-out student grade)
+
+Chosen on dev150 (blind grades, waves dev150 + dev150b + dev150c): `sugoift_ctx2` = Sugoi V4 fine-tuned on 29,966 Hy-MT3-with-context translations of Manga109 dialogue (approximate reading order), source = previous 2 bubbles each followed by `<s>`, then the target; context dropped with probability 0.2; 3 epochs (504 steps), AdamW lr 5e-5, warmup 50, label smoothing 0.1, max 6000 tokens per batch, seed 0. Decoding as MIT's Sugoi (beam 5, repetition penalty 3). Dev acceptable: 84.0% (Sugoi 78.7%; same student with shuffled context 80.7%, given no context 82.0%; student trained without context 82.0%).
+H4 is tested on held-out as `sugoift_ctx2` vs `sugoi` and `sugoift_ctx2` vs `sugoift_ctx2_shuf`. `sugoift_noctx` is graded alongside as an exploratory control.
+
 A hypothesis counts as supported on held-out if the gap is in the predicted direction with a 95% CI that excludes zero (H1, H3 acceptability, H4) or, for the layout half of H3, a lower small-font share.

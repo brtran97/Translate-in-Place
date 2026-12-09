@@ -325,6 +325,35 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Why:** COMET 2.2.x pins transformers < 5 and numpy < 2, which conflict with the main environment.
 **Report:** Not reported.
 
+### E2-3: Blind pooled grading as the decision metric; COMET and chrF reported only
+**Date:** 2026-12-08 · **Decided by:** Claude (research session, owner's mandate) · **Source:** `docs/translation_research/findings.md`, `scripts/translation/judge_pack.py`
+**Decision:** Translation systems are compared by blind, pooled, four-level grades (acceptable = good or minor) with paired sign tests and page-clustered bootstrap CIs. COMET and chrF are reported but do not decide anything.
+**Why:** on dev, COMET put Sugoi (0.734) above Hy-MT3 with context (0.733), while blind grades put Hy-MT3 9 points ahead. A second judge agreed with the first on 97–98% of strings (kappa 0.94).
+**Alternatives:** COMET-only (rejected, above); human grading (not available at this scale).
+**Report:** Methods (evaluation) and Caveats (the judge is an LLM).
+
+### E2-4: Held-out comparison pre-registered
+**Date:** 2026-12-08 · **Decided by:** Claude · **Source:** `docs/translation_research/preregistration.md`
+**Decision:** Every method was chosen on three dev works. The 316 archived held-out targets were graded only after the systems, settings and hypotheses (H1–H4) were frozen. The student addendum was frozen before its held-out wave.
+**Report:** Methods.
+
+### E2-5: Recommended translator: Hy-MT3-7B with a background-context prompt, picked by fit
+**Date:** 2026-12-09 · **Decided by:** Claude (recommendation; the owner decides whether the pipeline changes) · **Source:** `findings.md`
+**Decision:** Recommend Hy-MT3-7B (Q4_K_M) with the previous 4 and next 2 bubbles as background, with Sugoi as a second candidate chosen by fit (fit-aware COMET-MBR, or Hy-MT3 when it fits at >= 12 px, else Sugoi).
+**Why:** held-out acceptable 88.0% vs Sugoi 79.4% (CI [0.030, 0.147]); the fit-aware selection keeps 86.7% and cuts bubbles needing a font below 12 px from 13.6% to 5.1%.
+**Alternatives:** Qwen3-8B (76.6%, worse than Sugoi); JParaCrawl (52.7% on dev); Sugoi with a zero-shot context prefix (worse); whole-scene "doc" and "concise" prompts (no dev gain).
+**Report:** Experiments (main table), Discussion.
+
+### E2-6: Context content does not explain the gain
+**Date:** 2026-12-09 · **Decided by:** Claude · **Source:** `findings.md`
+**Decision:** Report context as a null result. Real vs shuffled context: Hy-MT3 9 fixes / 7 breaks; distilled Sugoi 5 / 3. Major referent errors are unchanged (17 vs 15). The gain comes from the model and the background-style prompt.
+**Report:** Experiments and Discussion; this answers the original E2-1 question.
+
+### E2-7: Distilled Sugoi as the lightweight option
+**Date:** 2026-12-09 · **Decided by:** Claude · **Source:** `findings.md`, `scripts/translation/train_sugoi.py`
+**Decision:** Sugoi V4 fine-tuned on 29,966 Hy-MT3 translations of Manga109 dialogue reaches 85.4% held-out (Sugoi 79.4%, CI [0.019, 0.099]) with an identical architecture and runtime. Weights stay local (not committed).
+**Report:** Experiments.
+
 ---
 
 ## PL: Pipeline

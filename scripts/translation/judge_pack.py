@@ -88,11 +88,19 @@ def pack(args):
     else:
         raise ValueError(args.set)
     cands = {s: read_candidates(s) for s in args.systems}
+    known = {}  # strings already graded in earlier waves (--prior), skipped here
+    for prior in args.prior or []:
+        path = JUDGING / prior / f"grades_{args.judge}.json"
+        for item_id, by_string in json.loads(path.read_text(encoding="utf-8")).items():
+            known.setdefault(item_id, set()).update(by_string)
     rng = random.Random(f"{args.set}-shuffle")
     rng.shuffle(items)
     out_dir = JUDGING / args.set
     out_dir.mkdir(parents=True, exist_ok=True)
     manifest = {"set": args.set, "systems": args.systems, "hyps": args.hyps, "items": {}}
+    if known:
+        items = [it for it in items
+                 if set(pool_for(it.id, cands, args.systems, args.hyps)) - known.get(it.id, set())]
     batches = [items[i:i + args.batch_size] for i in range(0, len(items), args.batch_size)]
     for b, batch in enumerate(batches):
         name = f"batch{b:02d}"
@@ -100,7 +108,7 @@ def pack(args):
         for it in batch:
             key = item_key(args.set, it.id)
             pool = pool_for(it.id, cands, args.systems, args.hyps)
-            strings = list(pool)
+            strings = [s for s in pool if s not in known.get(it.id, set())]
             rng.shuffle(strings)
             labels = {}
             lines += [f"## Item {key}", ""]
@@ -157,6 +165,8 @@ def main():
     p.add_argument("--systems", nargs="+", required=True)
     p.add_argument("--hyps", action="store_true", help="include n-best/sample hypotheses in the pool")
     p.add_argument("--batch-size", type=int, default=25)
+    p.add_argument("--prior", nargs="*", help="earlier sets whose graded strings are not shown again")
+    p.add_argument("--judge", default="j1", help="judge whose prior grades are reused")
     m = sub.add_parser("merge")
     m.add_argument("--set", required=True)
     m.add_argument("--judge", default="j1")

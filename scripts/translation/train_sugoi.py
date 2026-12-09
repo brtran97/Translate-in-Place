@@ -13,6 +13,7 @@ import argparse
 import json
 import math
 import random
+import re
 import shutil
 import time
 from pathlib import Path
@@ -25,6 +26,7 @@ from src.experiments.translation.sugoi_ct2 import Sugoi
 from src.experiments.translation.sugoi_torch import EOS, PAD, SUGOI_DIR, SugoiTorch, Vocab
 
 SEP = "<s>"
+DEGENERATE = re.compile(r"(.)\1{9,}")
 
 
 def source_pieces(sp_ja, ctx, ja, k):
@@ -37,6 +39,8 @@ def source_pieces(sp_ja, ctx, ja, k):
 def build(rows, sp_ja, sp_en, voc, k, drop, rng, max_src=160, max_tgt=96):
     data = []
     for r in rows:
+        if DEGENERATE.search(r["en"]):  # teacher repetition loops ("YIIIII...")
+            continue
         kk = 0 if (k == 0 or rng.random() < drop) else k
         src = voc.src_ids(source_pieces(sp_ja, r["ctx"], r["ja"], kk))
         tgt = voc.tgt_ids(sp_en.encode(r["en"].strip(), out_type=str))
@@ -164,7 +168,7 @@ def main():
                 print(f"step {step}/{total} loss {sum(running) / len(running):.4f} "
                       f"lr {sched.get_last_lr()[0]:.2e} {time.time() - t0:.0f}s", flush=True)
                 running = []
-            if val and step % 500 == 0:
+            if val and step % 200 == 0:
                 log["evals"].append({"step": step, "val_loss": evaluate(model, val, device, args.max_tokens)})
                 print(f"step {step} val loss {log['evals'][-1]['val_loss']:.4f}", flush=True)
             if step >= total:

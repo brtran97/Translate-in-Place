@@ -47,33 +47,42 @@ def bootstrap_gap(ids, a, b, draws=2000, seed=0):
 
 
 def load(set_name, judges):
-    out = RESEARCH / "judging" / set_name
-    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    per_judge = [json.loads((out / f"grades_{j}.json").read_text(encoding="utf-8")) for j in judges]
-    return manifest, per_judge
+    """Several sets (judging waves over the same items) are merged string by string."""
+    systems, per_judge = [], [{} for _ in judges]
+    for name in set_name:
+        out = RESEARCH / "judging" / name
+        manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        systems += [s for s in manifest["systems"] if s not in systems]
+        for k, j in enumerate(judges):
+            path = out / f"grades_{j}.json"
+            if path.exists():
+                for item_id, by_string in json.loads(path.read_text(encoding="utf-8")).items():
+                    per_judge[k].setdefault(item_id, {}).update(by_string)
+    return {"systems": systems}, per_judge
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--set", required=True)
+    parser.add_argument("--set", nargs="+", required=True)
     parser.add_argument("--judge", nargs="+", default=["j1"])
     parser.add_argument("--methods", nargs="*", help="restrict to these method names")
     parser.add_argument("--json", help="write the table to this file under results/translation/research/")
+    parser.add_argument("--base", default="sugoi", help="method the fixes/breaks and CI are paired against")
     args = parser.parse_args()
     manifest, per_judge = load(args.set, args.judge)
     grades = per_judge[0]
     ids = sorted(grades)
     pooled = manifest["systems"]
     cands = {s: read_candidates(s) for s in pooled}
-    methods = selectors.methods(args.set, ids, cands, grades)
+    methods = selectors.methods(args.set[0], ids, cands, grades)
     if args.methods:
-        methods = {k: v for k, v in methods.items() if k in args.methods or k == "sugoi"}
+        methods = {k: v for k, v in methods.items() if k in args.methods or k in ("sugoi", args.base)}
 
     def grade_of(i, text):
         g = grades[i].get((text or "").strip())
         return g["grade"] if g else None
 
-    base = {i: grade_of(i, cands["sugoi"][i]["text"]) in ACCEPT for i in ids}
+    base = {i: grade_of(i, methods[args.base].get(i)) in ACCEPT for i in ids}
     rows = []
     for name, pick in methods.items():
         counts, ok, missing = Counter(), {}, 0
@@ -86,7 +95,7 @@ def main():
             ok[i] = g in ACCEPT
         fixes = sum(ok[i] and not base[i] for i in ids)
         breaks = sum(base[i] and not ok[i] for i in ids)
-        lo, hi = bootstrap_gap(ids, ok, base) if name != "sugoi" else (0.0, 0.0)
+        lo, hi = bootstrap_gap(ids, ok, base) if name != args.base else (0.0, 0.0)
         small = sum(best_size(pick.get(i) or "", selectors.items()[i].box) < 12 for i in ids) / len(ids)
         rows.append({"method": name, "n": len(ids), "small_font_pct": round(100 * small, 1),
                      **{k: counts[k] for k in ("good", "minor", "major", "invalid")},
