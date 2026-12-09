@@ -950,7 +950,11 @@ def main(argv: list[str] | None = None) -> None:
         source = str(rp["page_list"])
         run_name = args.run_name or f"{stem}{rp['out_suffix']}"
         overlays = Path(args.overlays) if args.overlays else None
-    ids = limit_per_dataset(ids, args.limit_per_dataset)
+    if args.limit_per_dataset is not None:
+        # a limited run records the SHA of the pages it actually ran, so it can't pass for a run on the
+        # whole frozen list (check make, compare); the source still names the list it was cut from
+        ids = limit_per_dataset(ids, args.limit_per_dataset)
+        sha, source = text_sha(list_text(ids)), f"{source} (first {args.limit_per_dataset} per dataset)"
     device = resolve_device(icfg.get("device", "auto"))
     out_dir = Path(args.out_dir) if args.out_dir else Path("results/inpainting") / run_name
     overwrite = args.overwrite or ((args.debug or args.tune) and out_dir.name.endswith(("_debug", "_tune")))

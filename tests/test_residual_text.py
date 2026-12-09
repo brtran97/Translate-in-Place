@@ -416,3 +416,22 @@ def test_check_score_needs_exact_labels(roots, tmp_path):
     Path(rp["page_list"]).write_text(rpg.list_text(ids[:-1]))
     with pytest.raises(ValueError, match="page-list SHA-256"):
         rpg.check_make(rp, [a, b], sheet, n_per_dataset=10, seed=0, overwrite=True)
+
+
+def test_limited_run_records_its_own_page_list(roots, tmp_path, monkeypatch):
+    rp = _rp(roots, tmp_path)
+    ids = rpg.freeze(rp)
+    Path(rp["page_list"]).write_text(rpg.list_text(ids))
+    cfg = tmp_path / "rp.yaml"
+    cfg.write_text(yaml.safe_dump(rp, allow_unicode=True))
+    seen = {}
+
+    def fake_run(icfg, rp_, out_dir, ids_, sha, source, device, **kw):
+        seen.update(ids=ids_, sha=sha, source=source)
+        return {"n_pages": {}, "environment": {"device": device}, "results": {}}
+    monkeypatch.setattr(rpg, "run", fake_run)
+    rpg.main(["run", "--config", str(REPO / "configs/inpainting/telea.yaml"), "--real-config", str(cfg),
+              "--limit-per-dataset", "1", "--out-dir", str(tmp_path / "x")])
+    full_sha = rpg.read_list(rp["page_list"])[1]
+    assert len(seen["ids"]) == 2 and seen["sha"] == rpg.text_sha(rpg.list_text(seen["ids"])) != full_sha
+    assert "first 1 per dataset" in seen["source"]
