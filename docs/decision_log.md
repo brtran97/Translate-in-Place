@@ -288,6 +288,13 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Why:** results differ slightly across hardware (Mac vs. Explorer boxes shifted by 1–3 px in the demo).
 **Report:** Methods (hardware line).
 
+### E1-14: Exp. 1 evaluation pinned to P100; training GPU decided separately
+**Date:** 2026-12-08 · **Decided by:** brtran97 · **Source:** conversation 2026-12-08, `submit.sh --gpu p100`
+**Decision:** Every Exp. 1 evaluation run (stage 1 C0–C2 and white fill, and later the stage 2 C3/C4/C5 evaluations) runs on a P100 in `courses-gpu`. The GPU for stage 2 *training* is chosen separately after the debug fine-tune measures memory and speed; C3 and C4 must train on the same type, which doesn't have to match the evaluation GPU.
+**Why:** `courses-gpu` assigns any free GPU unless one is requested, and its two types differ. Stage 2 results must be compared with stage 1 on the same GPU type (E1-13). P100s are the most available (~38 vs. 8 V100s in `courses-gpu`, several idle on 2026-12-08), and evaluation takes minutes, so the slower GPU costs little.
+**Alternatives:** V100-SXM2 for evaluation too (one hardware line for all of Exp. 1, but only 8 GPUs to compete for); no pin (stage 2 might land on another type and force a stage 1 rerun).
+**Report:** Methods (hardware line: "all evaluations on an NVIDIA P100"; training GPU stated separately).
+
 ---
 
 ## E2: Experiment 2, translation (ButterJZ)
