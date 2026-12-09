@@ -1,0 +1,23 @@
+# Background count of real text regions (Exp. 1 stage 1, step 3).
+# python -m src.experiments.inpainting.background_count run [--debug]
+# Not under configs/inpainting/: run_eval.sbatch globs that folder for inpainting conditions.
+manga109_config: configs/data/manga109.yaml   # root, split ratios and seed
+split: test                                   # Manga109 titles counted (all pages of the split)
+openmantra_root: data/openmantra
+datasets: [manga109, openmantra]
+out_root: results/inpainting/background_count
+cache_dir: data/cache/background_count        # detector output per page (gitignored: derived from licensed pages)
+seed: 0                                       # page selection for --debug / --pages
+region:
+  margin_px: 0            # grow each region box by this much (sensitivity run: 3; larger margins reach bubble outlines)
+  interior: true          # false: only the ring between box and margin (rejected: rings hit bubble outlines -> line_art)
+  text_dilate_px: 3       # detector text mask dilation (5, the pipeline/E value, left 15% of regions too_small; sensitivity run: 5)
+  colour_frac_max: 0.01   # regions with more coloured pixels are labeled but flagged
+detector:                 # same model and settings as configs/pipeline/baseline.yaml
+  weights: checkpoints/comictextdetector.pt
+  repo_dir: third_party/comic-text-detector
+  device: cpu
+  input_size: 1024
+  conf_thresh: 0.4
+  mask_level: 127         # refined mask value counted as text
+classifier: {}            # src/data/background.py DEFAULTS, as tuned on train regions (not retuned on test)
