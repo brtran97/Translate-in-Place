@@ -284,3 +284,16 @@ def test_make_from_count_blind_sheet(roots, tmp_path, monkeypatch):
         avail = Counter(r["label"] for r in csv.DictReader(f) if r["label"] in LABELS)
     assert len(rows) == sum(min(2, n) for n in avail.values())
     assert all(r["true"] == "" and r["pred"] in LABELS and r["dataset"] in bc.DATASETS for r in rows)
+
+
+def test_make_from_count_excludes_reviewed_pages(roots, tmp_path, monkeypatch):
+    from src.data.background_check import make_from_count
+    run = tmp_path / "run"
+    bc.run(_cfg(roots, run), det=_Both(), log=lambda *a: None)
+    seen = tmp_path / "seen"
+    bc.run({**_cfg(roots, seen), "datasets": ["openmantra"]}, det=_Both(), log=lambda *a: None)
+    monkeypatch.setattr(bc, "CachedDetector", lambda dcfg, cache_dir: _Both())
+    make_from_count(run, tmp_path / "check", n_per_label=4, seed=0, blind=True, exclude_runs=[seen])
+    with open(tmp_path / "check" / "labels.csv", newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert rows and all(r["dataset"] == "manga109" for r in rows)

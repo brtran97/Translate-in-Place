@@ -14,7 +14,7 @@ Usage:
     python -m src.data.background_check make --n-per-label 25 --out results/debug/background_check
     python -m src.data.background_check score results/debug/background_check/labels.csv
     python -m src.data.background_check make --from-count results/inpainting/background_count --blind \
-        --out results/debug/background_count_check
+        --exclude-runs results/inpainting/background_count_debug --out results/debug/background_count_check
 """
 
 from __future__ import annotations
@@ -87,8 +87,20 @@ def sample_from_count(per_region: list[dict], n_per_label: int, rng: np.random.G
     return [picked[i] for i in rng.permutation(len(picked))]
 
 
-def make_from_count(run_dir: Path, out: Path, n_per_label: int, seed: int, blind: bool) -> None:
-    """Hand-check sheet of real text regions from a background-count run."""
+def seen_pages(run_dirs: list[Path]) -> set[tuple[str, str, str]]:
+    """(dataset, book, page) of every page in these runs' per_region.csv: pages whose labels the
+    labeler has already seen on overlays, kept out of a blind sheet."""
+    out = set()
+    for d in run_dirs:
+        with open(Path(d) / "per_region.csv", newline="", encoding="utf-8") as f:
+            out |= {(r["dataset"], r["book"], r["page"]) for r in csv.DictReader(f)}
+    return out
+
+
+def make_from_count(run_dir: Path, out: Path, n_per_label: int, seed: int, blind: bool,
+                    exclude_runs: list[Path] | None = None) -> None:
+    """Hand-check sheet of real text regions from a background-count run, leaving out the pages
+    of exclude_runs (e.g. the debug runs whose overlays the labeler reviewed)."""
     from src.data.manga109 import load_coo_polygons
     from src.experiments.inpainting import background_count as bc
     cfg = yaml.safe_load((run_dir / "config.yaml").read_text())
@@ -96,6 +108,10 @@ def make_from_count(run_dir: Path, out: Path, n_per_label: int, seed: int, blind
         raise ValueError(f"{run_dir} is not a complete run")
     with open(run_dir / "per_region.csv", newline="", encoding="utf-8") as f:
         per_region = list(csv.DictReader(f))
+    seen = seen_pages(exclude_runs or [])
+    n_all = len(per_region)
+    per_region = [r for r in per_region if (r["dataset"], r["book"], r["page"]) not in seen]
+    print(f"excluded {len(seen)} reviewed pages ({n_all - len(per_region)} regions)")
     items = sample_from_count(per_region, n_per_label, np.random.default_rng(seed))
     pages = {(p.dataset, p.book, str(p.index)): p for d in cfg["datasets"] for p in bc.list_pages(cfg, d)}
     det = bc.CachedDetector(cfg["detector"], cfg["cache_dir"])
@@ -200,6 +216,8 @@ def main() -> None:
     a.add_argument("--seed", type=int, default=0)
     a.add_argument("--from-count", default=None, help="sample real text regions from this background-count run")
     a.add_argument("--blind", action="store_true", help="hide the predicted label on the tiles")
+    a.add_argument("--exclude-runs", nargs="*", default=[],
+                   help="background-count runs whose pages the labeler has seen (debug overlays); not sampled")
     b = sub.add_parser("score")
     b.add_argument("csv")
     b.add_argument("--recompute", action="store_true",
@@ -207,7 +225,8 @@ def main() -> None:
     b.add_argument("--manga109-root", default="data/manga109")
     args = ap.parse_args()
     if args.cmd == "make" and args.from_count:
-        make_from_count(Path(args.from_count), Path(args.out), args.n_per_label, args.seed, args.blind)
+        make_from_count(Path(args.from_count), Path(args.out), args.n_per_label, args.seed, args.blind,
+                        [Path(r) for r in args.exclude_runs])
     elif args.cmd == "make":
         make(args.manga109_config, Path(args.out), args.n_per_label, args.seed)
     else:
