@@ -41,7 +41,7 @@ Background types other than white_bubble come from our classifier (see the label
 
 ## 2026-12-08: community manga LaMa (C2) draws text-like marks into empty bubbles
 
-**Status:** measured on the synthetic test split (stage 1). All 22 box-mask cases checked visually on a contact sheet (`results/debug/c2_bubble_marks.png`, gitignored; input | C1 | C2); user hand-check pending.
+**Status:** measured on the synthetic test split (stage 1) and **confirmed by hand (2026-12-08)**: on the contact sheet of all 22 box-mask cases with LPIPS > 0.1 (`results/debug/c2_bubble_marks.png`, gitignored; input | C1 | C2), the user found visible marks or artifacts in every C2 output, while big-lama's outputs were clean. So the LPIPS > 0.1 threshold flagged no false positives in this set.
 
 **What we saw.** On white bubbles, with the dilated or box mask, C2 often leaves stray marks where the text was: mostly short vertical, glyph-like strokes along the old text column, in a few cases curved lines. big-lama (C1) fills the same holes with near-clean white (at most a faint grey ghost).
 
