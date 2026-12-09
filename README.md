@@ -222,6 +222,29 @@ python -m src.experiments.inpainting.compare \
 - It refuses runs that aren't paired: different samples, evaluation regions, holes or inference masks, a missing row, an incomplete run (no `summary.json`), or a different device or GPU. It also refuses rows without a Manga109 book and page, so it never quietly resamples single crops instead of pages. Every check runs before an earlier result in `--out` is cleared.
 - Caveats for the report: crops from one title are still correlated (11 test titles, too few to resample), and no multiple-comparison correction is applied.
 
+#### Qualitative grids
+
+`qual_grid` draws saved outputs side by side without rerunning anything. Each row is one sample and inference mask: input (hole outlined in red) | target | each run's output, with that sample's scores from `per_sample.csv` under each tile. By default every tile shows a square around the text, so marks and halos stay visible.
+
+```bash
+# C2 marks in empty bubbles: the 12 white bubbles where C2 trails C1 most on LPIPS (box mask)
+python -m src.experiments.inpainting.qual_grid --name c2_bubble_marks --background white_bubble \
+    --masks box --sort community_lama:box:lpips-big_lama:box:lpips --top 12
+# dark fill: C1 better on SSIM, C2 better on PSNR, largest PSNR gaps first
+python -m src.experiments.inpainting.qual_grid --name dark_fill_ssim_psnr --background dark_fill --masks box \
+    --metrics ssim,psnr --where 'community_lama:box:ssim-big_lama:box:ssim<0' \
+    --sort community_lama:box:psnr-big_lama:box:psnr --order best --top 6
+python -m src.experiments.inpainting.qual_grid --per-background 2 --masks pixel_dil5 --name per_background
+python -m src.experiments.inpainting.qual_grid --help    # all selection options; --debug for 3 samples
+```
+
+- **Keys:** `RUN:MASK:METRIC` names one score, and `KEY-KEY` names a paired gap.
+  - `--where` filters on keys.
+  - `--sort` with `--order worst|best` orders the samples. For LPIPS, MAE and MSE, worst means higher; for PSNR and SSIM, it means lower.
+  - One count option picks how many: `--top N`, `--random N` or `--per-background N`.
+- **Output:** `results/debug/qual_grid/<name>.png`, plus a `.json` sidecar. The sidecar holds the command, the commit, the runs and their SHA-256, every shown score, the selection rule and the Manga109 titles shown.
+- **License:** the crops come from Manga109, so the script refuses any output path that git would track. Figures stay local. A figure used in the report credits each title's author ("courtesy of [Author]"; the sidecar lists the titles) and cites Manga109. Its caption states the selection rule, e.g. "the 12 bubbles where C2 trails C1 most", so selected cases aren't read as typical ones.
+
 ### Experiment 2: Context-aware translation
 TODO
 

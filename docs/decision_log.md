@@ -37,6 +37,7 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | E1-16 | Background count: "white" includes text on plain paper, not only in bubbles (not the same as the synthetic white_bubble). OpenMantra regions come from the detector (1.8% of bubbles had no block). 3.4% (Manga109) / 13.6% (OpenMantra) of regions are too small to label. |
 | E1-18 | Background hand-check: one labeler, predicted label visible; 79/97 (81%) agreement on real text regions, line_art only 8/25. |
 | E1-20 | Corrected background shares lean toward the raw ones (labels visible). With 25 tiles per label, the white interval can't include the white label's own precision: white is at least ~84–85% (Wilson floor), and dark_fill has no interval. |
+| E1-26 | Qualitative figures show cases selected by score (rule stated in each caption), not typical outputs. |
 
 ---
 
@@ -391,6 +392,27 @@ The target is the untouched scan, so the input equals the target outside the eva
 - Experiments: the distribution table, giving white as "about 97%, at least ~84–85%".
 - Caveat: see the index.
 - Also say that the synthetic test split is 69% art types, so an unweighted "all types" average over it is not representative of real pages.
+
+### E1-26: Qualitative figures show selected cases, chosen by a stated rule
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-qual-grid.md` (three plan reviews), `src/experiments/inpainting/qual_grid.py`
+**Decision:**
+- Qualitative figures are built from the saved stage-1 outputs and `per_sample.csv`, with nothing rerun.
+- Samples are chosen by a rule that can be reproduced: filters (`--where`), an order (`--sort` worst/best on a score or a paired gap between runs) and a count. The JSON sidecar records the rule.
+- **The caption states that rule** (e.g. "the 12 white bubbles where C2 trails C1 most on LPIPS, box mask"). Figures chosen by worst or best score are presented as illustrations of a measured effect, never as typical outputs. An overview figure uses a seeded random draw per background type.
+- Each tile shows a square around the evaluation region plus 32 px by default. At 512 px the C2 marks and the tight-mask halos are too small to see.
+- Figure 4 (dark fill) keeps only crops where C1 has the higher SSIM, then sorts by the PSNR gap. Sorting by the SSIM gap alone picked 3 of 6 crops where PSNR also favoured C1, which would not show the split.
+
+**Why:** worst-case grids make any method look bad. Stating the rule lets a reader check it against the tables, and the sidecar lets anyone regenerate the figure.
+**Report:** Experiments (figure captions). Caveat: qualitative figures show cases selected by score, not typical outputs.
+
+### E1-27: Licensed pixels stay out of git (figures)
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-qual-grid.md`
+**Decision:**
+- `qual_grid` writes a figure and its sidecar only to a path git ignores. The check is `git check-ignore`, and it fails closed: anything but "ignored" refuses, and a path outside any repo is allowed with a warning. The default is `results/debug/qual_grid/`.
+- The sidecar lists the Manga109 titles shown. Manga109 has no author names, so authors are looked up per title for the required "courtesy of [Author]" credit.
+
+**Why:** the Manga109 license forbids redistribution, and the repo becomes public after submission. A figure committed by mistake would have to be scrubbed from history.
+**Report:** Not reported (licensing practice). Figures in the report carry the author credit and the Manga109 citation.
 
 ---
 
