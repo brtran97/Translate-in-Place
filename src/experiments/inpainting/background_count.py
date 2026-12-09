@@ -195,8 +195,9 @@ def classify_regions(img: np.ndarray, regions: list[Region], valids: list, param
 class CachedDetector:
     """comic-text-detector on whole pages; blocks and the refined mask are cached per page."""
 
-    def __init__(self, dcfg: dict, cache_dir: str | Path):
+    def __init__(self, dcfg: dict, cache_dir: str | Path, keep_raw: bool = False):
         self.dcfg = dcfg
+        self.keep_raw = keep_raw  # also cache the raw segmentation mask (residual-text runner); see full()
         self.sha = sha256(dcfg["weights"]) if Path(dcfg["weights"]).is_file() else None
         self.req_device = dcfg.get("device", "cpu")
         # everything that changes the cached (thresholded) mask is in the key; CPU and CUDA boxes differ by 1-3 px
@@ -223,29 +224,43 @@ class CachedDetector:
                                        conf_thresh=self.dcfg.get("conf_thresh", 0.4))
 
     def __call__(self, page: PageRef, img: np.ndarray) -> tuple[list, np.ndarray]:
+        blocks, text, _ = self._get(page, img)
+        return blocks, text
+
+    def full(self, page: PageRef, img: np.ndarray) -> tuple[list, np.ndarray, np.ndarray]:
+        """(blocks, refined text mask as bool, raw mask as uint8 0-255). Needs keep_raw."""
+        if not self.keep_raw:
+            raise ValueError("CachedDetector.full() needs keep_raw=True")
+        return self._get(page, img)
+
+    def _get(self, page: PageRef, img: np.ndarray):
         path = self._path(page)
         if path.is_file():
             with np.load(path) as z:
-                h, w = (int(v) for v in z["shape"])
-                blocks = [tuple(int(v) for v in b) for b in z["blocks"]]
-                text = np.unpackbits(z["mask"], axis=1, count=w)[:h].astype(bool)
-                self.devices[str(z["device"]) if "device" in z.files else self.req_device] += 1
-            self.hits += 1
-            return blocks, text
+                if not self.keep_raw or "raw" in z.files:  # a file without the raw mask is a miss for keep_raw
+                    h, w = (int(v) for v in z["shape"])
+                    blocks = [tuple(int(v) for v in b) for b in z["blocks"]]
+                    text = np.unpackbits(z["mask"], axis=1, count=w)[:h].astype(bool)
+                    raw = z["raw"] if self.keep_raw else None
+                    self.devices[str(z["device"]) if "device" in z.files else self.req_device] += 1
+                    self.hits += 1
+                    return blocks, text, raw
         if self.model is None:
             self._load_model()
-        regions, mask, _ = self.model.detect_with_raw(img)
+        regions, mask, raw = self.model.detect_with_raw(img)
         blocks = [tuple(int(v) for v in r.bbox) for r in regions]
         text = mask > self.dcfg.get("mask_level", 127)
+        raw = np.asarray(raw, np.uint8)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name("." + path.name)
+        extra = {"raw": raw} if self.keep_raw else {}
         with open(tmp, "wb") as f:
             np.savez_compressed(f, blocks=np.array(blocks, np.int32).reshape(-1, 4), mask=np.packbits(text, axis=1),
-                                shape=np.array(text.shape), device=np.array(self.model.device))
+                                shape=np.array(text.shape), device=np.array(self.model.device), **extra)
         tmp.replace(path)
         self.devices[self.model.device] += 1
         self.misses += 1
-        return blocks, text
+        return blocks, text, raw if self.keep_raw else None
 
 
 # ---------------------------------------------------------------- run
