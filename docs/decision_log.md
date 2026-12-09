@@ -31,13 +31,17 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | S-8, E1-15 | Only 296 test crops (dark_fill n=38): a 512 window clear of text exists on only 391 of 1,093 test pages. Paired intervals still resolve differences of about 0.01 LPIPS on dark fill (E1-15). |
 | E1-9 | Bootstrap intervals resample pages; crops from the same title remain correlated (11 test titles). No multiple-comparison correction. |
 | D-4 | comic-text-detector was trained partly on Manga109-s, so detection on Manga109 pages may look better than on unseen manga. |
-| E1-11 | The residual-text score reuses the same detector, so it likely undercounts leftover text. |
+| E1-11 | The residual-text score reuses the same detector, so it can only find text-like residue; the hand-check (E1-25) found readable leftovers rare but visible artifacts common. |
 | E1-6 | Development numbers from the ONNX 24-crop baselines (PR #8) are not reported results. |
 | PL-4 | Sound effects drawn into the art are out of scope. |
 | E1-16 | Background count: "white" includes text on plain paper, not only in bubbles (not the same as the synthetic white_bubble). OpenMantra regions come from the detector (1.8% of bubbles had no block). 3.4% (Manga109) / 13.6% (OpenMantra) of regions are too small to label. |
 | E1-18 | Background hand-check: one labeler, predicted label visible; 79/97 (81%) agreement on real text regions, line_art only 8/25. |
 | E1-20 | Corrected background shares lean toward the raw ones (labels visible). With 25 tiles per label, the white interval can't include the white label's own precision: white is at least ~84–85% (Wilson floor), and dark_fill has no interval. |
+| E1-21 | Residual-text score: manga-ocr invents text in partial crops (counts capped at each region's input count). OpenMantra has no SFX annotations, so its sound effects are scored like text. The score measures whether text goes away, not fill quality. |
+| E1-24 | Real pages: paired page bootstrap per dataset; pages within a title are correlated; art-type rows on fewer than ~12 pages have no interval. |
+| E1-25 | Real-page hand-check: one labeler, not paired across methods. Readable leftover text was rare (1 of 223 tiles), so the score's recall on readable text can't be estimated; `m` mixes text fragments and fill artifacts, and the score flags 24% of `m`/`t` tiles. |
 | E1-26 | Qualitative figures show cases selected by score (rule stated in each caption), not typical outputs. |
+| E1-28 | No fill-quality measure on real pages: the residual score can't see smooth wrong fills (Telea), so Telea's low score isn't read as cleaner than big-lama. H3's real-page test is an open stage 2 question. |
 
 ---
 
@@ -393,6 +397,107 @@ The target is the untouched scan, so the input equals the target outside the eva
 - Caveat: see the index.
 - Also say that the synthetic test split is 69% art types, so an unweighted "all types" average over it is not representative of real pages.
 
+### E1-21: Real-page residual-text score
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-residual-text-runner.md`, PR #19
+**Decision:**
+- **Unit:** each comic-text-detector block on the *input* page (the region the method was asked to clean). Manga109 blocks ≥ 50% covered by a COO sound-effect polygon are neither inpainted nor scored (PL-4). Manga109 annotation boxes are not used.
+- **Same crop everywhere:** each region is read with manga-ocr on the same crop (block box + 4 px pad) on the input and on every output.
+- **Gate, on outputs only:** a region counts only if the detector finds text there again: an output block covering ≥ 50% of the smaller box, or ≥ G raw text-mask pixels in the box (G: E1-22). The input isn't gated (each region is a block and would always pass).
+- **Count:** letters and digits (Unicode L*/N* after NFKC) are the headline count. Punctuation and symbols are a separate column.
+- **Cap:** each region's count is capped at its own input count.
+- **Main number:** residual ratio = Σ letters out / Σ letters in (a ratio of sums, like group PSNR from the mean MSE).
+- **Also reported:**
+  - share of regions flagged
+  - letters left per page, over all pages of the set (pages with no regions count as 0)
+  - an OCR-free raw-pixel ratio (Σ raw text-mask px out / in), which also catches text-like marks that aren't characters
+- **Kept as checks:** the uncapped and the ungated counts.
+- **No white-fill row on real pages** (E1-8). The input page's own count is the reference.
+- **Outputs:** inpainted pages are saved as lossless PNG on Explorer (~6 GB), so pages can be rescored without inpainting again. Tracked files hold counts only: no coordinates, no OCR text.
+
+**Why:**
+- **The gate:** without it, manga-ocr reads 40–70% as many letters on cleaned pages as on the originals (debug and train pages), so ungated OCR measures the OCR, not the inpainting.
+- **The cap:** manga-ocr reads whole invented sentences from a few leftover dots; a dots-only region with 0 letters was read as 15. A region can't keep more text than it had. On 20 train pages the cap lowered the totals by 5–15%.
+- **The unit:** detector blocks match the pipeline. Text the detector never found is a detection error, the same for every method (D-4).
+
+**Alternatives:**
+- Ungated OCR: rejected (above).
+- Counting punctuation in the headline: rejected; leftover ……… would count as much as a word.
+- Scoring Manga109 GT boxes: rejected (above).
+- JPEG outputs to save disk: rejected; compression changes what the detector finds, so rescoring wouldn't match the run.
+
+**Report:**
+- Methods: the score definition.
+- Caveats (index):
+  - The score likely undercounts (it reuses the detector; measured by E1-25). Outcome: readable leftovers were rare, but visible fill artifacts were common and mostly invisible to the score (E1-25, E1-28).
+  - manga-ocr invents text in partial crops (hence the cap).
+  - OpenMantra has no SFX annotations, so its sound effects are scored like text.
+  - The score measures whether text goes away, not fill quality (smudges and wrong textures are measured on the synthetic set).
+
+### E1-22: Residual-text gate threshold G = 20 raw pixels, set on train pages
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** conversation 2026-12-09, `configs/data/real_pages.yaml`
+**Decision:** `gate.min_raw_px` = 20, with no box-area fraction. The SFX cutoff stays at 0.5 (the pipeline's `mark_sfx`).
+**Why:**
+- **How it was set:** on 20 seeded Manga109 **train** pages (big-lama and community LaMa, three masks), using a sheet of every region flagged only by raw pixels, sorted by count (174 tiles).
+  - Below ~10 px the outputs were mostly clean.
+  - From ~10–30 px most showed leftover furigana, dots or smudges.
+- **No tuning on the evaluation pages:** no scorer setting was tuned on the 324 pages (as E1-19).
+- **The ranking doesn't depend on G:** community LaMa with the box mask flagged far more regions than big-lama (at the placeholder G = 100: 100 vs. 33 of 350) at every G from 0 to 300.
+- **The SFX cutoff barely matters:** only 2 of 356 train-page blocks sat between 0.3 and 0.5 coverage.
+
+**Alternatives:** G = 30 or 100 (stricter; they drop the visible furigana and dot leftovers); an SFX cutoff of 0.3.
+**Report:** Methods (one line, giving the train-page check).
+
+### E1-23: Frozen real-page set
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** `python -m src.experiments.inpainting.real_pages freeze`
+**Decision:** `configs/data/real_pages.csv` (SHA-256 `2e04ac74…`) holds every OpenMantra page (214) plus 10 pages per Manga109 test title (110), drawn with seed 0 from pages with at least one annotated text box (E1-11). It lists ids only. Every run records the list's SHA-256, and `compare` / `check make` refuse runs on another list. A `--limit-per-dataset` run records the SHA of the pages it actually ran.
+**Why:** a fixed, reproducible set. Pages without text would only add zeros (57 of the 1,093 test pages have no text box).
+**Report:** Methods.
+
+### E1-24: Real-page statistics: paired bootstrap over pages, per dataset
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-residual-text-runner.md`, PR #19 review
+**Decision:**
+- **Resampling:** pages are resampled with replacement, one stratum per dataset. OpenMantra and Manga109 are reported separately, never pooled.
+- **Pairing:** every method and mask shares the same page draws, so differences (method vs. method at each mask, mask vs. mask within a method) are paired.
+- **Ratios:** ratios of sums are recomputed in each replicate.
+- **Per background type:** groups use the same whole-page draws. They get **no interval** when the type sits on fewer than 2 pages or any replicate has a zero denominator. In practice that means types on fewer than ~12 pages, since a replicate misses a type on k pages with probability ~e^(−k), and 10,000 replicates almost surely include one at k ≤ 10.
+- **No multiple-comparison correction.**
+
+**Why:**
+- **The page is the unit,** as in E1-9.
+- **The zero-denominator rule stays,** kept after the PR #19 review. Dropping the replicates that miss a type (a conditional bootstrap) would make sparse art-type intervals look tighter than they are. Those rows are descriptive.
+
+**Report:** Methods. Caveats: pages within a title are correlated; art-type rows on few pages have no interval.
+
+### E1-25: Hand-check of the residual-text score (blind)
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** conversation 2026-12-09
+**Decision:**
+- **Sample:** 20 seeded pages from the frozen set (10 OpenMantra, 10 Manga109), excluding the pages shown on the `--debug` overlays.
+- **Combos:** each page is shown at one method × mask combo, cycled so all 9 appear on both datasets.
+- **Tiles:** every scored region is a tile with input | output side by side (220 px each), shuffled across pages.
+- **Labels:** one labeler: `0` clean, `t` readable leftover text, `m` marks or fragments, `x` unclear.
+- **Blind:** the method, mask, score flag and OCR text appear on neither the sheet nor `labels.csv`.
+- **Reported, with Wilson intervals, overall and by dataset, method and mask:**
+  - recall P(flagged | t)
+  - P(letters counted | t), the headline's own undercount
+  - P(flagged | t or m)
+  - false flags P(flagged | 0)
+
+**Why:**
+- **Blind, unlike the background check:** a visible score would anchor the labels toward agreeing with it, and agreement is exactly what would hide an undercount.
+- **Input | output:** on art backgrounds, a leftover can only be told apart from the original art next to the input.
+- **Shuffled tiles:** so one page's look doesn't carry over to its neighbours on the sheet.
+
+**Outcome (2026-12-09):** 225 tiles on 20 pages, all 9 combos (`results/inpainting/stage1_real/hand_check.json`; details in `docs/exp1_findings.md`).
+- **Labels:** `0` 100, `m` 122, `t` 1, `x` 2.
+- **Readable leftover text is rare:** 1 of 223 labeled tiles (0.4%, Wilson 0.1–2.5%), a C2 box-mask tile, which the score flagged. Recall on `t` is 1/1, so it can't be estimated (Wilson 21–100%).
+- **False flags:** 1/100 (1.0% [0.2, 5.5]).
+- **`m` as applied:** the labeler used it for any visible defect, both fragments of the old lettering and fill artifacts that don't match the original art (smooth blended patches, misaligned fills). Most `m` tiles are artifacts.
+- **Flagged among `t` or `m`:** 30/123 (24% [18, 33]). On 92 of the 122 `m` tiles the output's raw text mask is empty, so no gate setting could catch them. The share is 44% for C2's `t`/`m` tiles (23/52) and about 10% for C0's and C1's: the score catches text-like artifacts.
+- **Not an undercount:** the 24% is "the share of visibly imperfect regions the score flags", not an undercount of leftover text.
+- **The design question moved:** the planned undercount question ("how much readable text does the score miss?") has a different answer than expected: there is almost no readable text to miss. Instead, the check showed what the score doesn't measure (E1-28).
+
+**Report:** Methods + Caveat (one labeler; `m` mixes text fragments and fill artifacts; the hand-check is not paired across methods).
+
 ### E1-26: Qualitative figures show selected cases, chosen by a stated rule
 **Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-qual-grid.md` (three plan reviews), `src/experiments/inpainting/qual_grid.py`
 **Decision:**
@@ -413,6 +518,29 @@ The target is the untouched scan, so the input equals the target outside the eva
 
 **Why:** the Manga109 license forbids redistribution, and the repo becomes public after submission. A figure committed by mistake would have to be scrubbed from history.
 **Report:** Not reported (licensing practice). Figures in the report carry the author credit and the Manga109 citation.
+
+### E1-28: The real-page score measures text removal, not fill quality; Telea's low score isn't read as "cleaner"
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** conversation 2026-12-09 (after the hand-check), `docs/exp1_findings.md`
+**Decision:**
+- **What the report claims:** the residual-text score is reported as "text the detector still recognizes after inpainting", a measure of whether text is gone. It is not a measure of fill quality, which comes from the synthetic set (PSNR / SSIM / LPIPS).
+- **Claims the report makes from it:**
+  - readable leftover text is rare for every method (hand-check)
+  - C2 adds text-like marks, most with the box mask (41.7% OpenMantra, 18.3% Manga109)
+  - pixel_dil5 is the best mask for C0 and C1
+- **Claim it does not make:** that Telea cleans better than big-lama. Telea scores lowest at every mask, but its fills are visibly wrong on lines, tone and grey, and the score can't see them.
+- **Hand-check shares per method and per mask** are given as descriptive context only, since they aren't paired.
+- **For stage 2, open question:** how H3 ("lower residual-text score on real pages") is tested. With pixel_dil5, C1 already leaves < 1% of letters, so the score has little room to show a C3/C4 gain. To be settled in the stage 2 plan (e.g. a paired human artifact rating on real pages, or H3 restated on the masks where the score has room).
+
+**Why:**
+- **Hand-check (E1-25):** 1 readable tile in 223, but visible artifacts on 55%. The score flags 24% of those, mostly C2's text-like ones.
+- **Telea by eye:** the labeler noticed Telea's smooth blended patches as distinct and out of place before unblinding, and 16 of Telea's 27 Manga109 box-mask tiles are `m`. Telea spreads neighbouring colours, so its fills contain nothing text-like for the detector.
+- **C0 vs. C1 by eye:** they leave marks on about the same share of tiles (47% vs. 48%; C2 71% `t`/`m`), while the score separates them.
+
+**Alternatives:**
+- A paired human check of all 9 combos on the same regions before the write-up: deferred to stage 2, where it can cover C1 / C3 / C4 too.
+- Reporting the score without the C0-vs-C1 caveat: rejected.
+
+**Report:** Experiments (how the real-page table is read) + Limitation (no fill-quality measure on real pages; the hand-check is one labeler and not paired).
 
 ---
 

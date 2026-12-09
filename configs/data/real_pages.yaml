@@ -1,0 +1,45 @@
+# Real-page residual-text evaluation (Exp. 1 stage 1, step 4).
+#   python -m src.experiments.inpainting.real_pages freeze                       # writes page_list (once)
+#   python -m src.experiments.inpainting.real_pages run --config configs/inpainting/big_lama.yaml [--debug]
+# The inpainter, inference masks, pred_outside_tol, seed and warm-up come from the inpainting config,
+# so the conditions are the same as on the synthetic test set. Everything else is here.
+# Not under configs/inpainting/: run_eval.sbatch globs that folder for inpainting conditions.
+manga109_config: configs/data/manga109.yaml   # root, split ratios and seed
+openmantra_root: data/openmantra
+page_list: configs/data/real_pages.csv        # frozen page set (ids only); runs record its SHA-256
+selection:                                    # how `freeze` drew the list (decided 2026-12-03, E1-11)
+  seed: 0
+  manga109: {split: test, per_title: 10, min_text_boxes: 1}
+  openmantra: all
+out_suffix: _real                             # results/inpainting/<inpainting config stem>_real/
+cache_dir: data/cache/real_pages              # input detection + OCR per page (gitignored: licensed pages)
+sfx_cover: 0.5            # input blocks at least this covered by a COO polygon are not inpainted or scored (PL-4)
+detector:                 # same model and settings as configs/pipeline/baseline.yaml; device from the run
+  weights: checkpoints/comictextdetector.pt
+  repo_dir: third_party/comic-text-detector
+  input_size: 1024
+  conf_thresh: 0.4
+  mask_level: 127         # refined mask value counted as text (the inference masks)
+ocr:
+  model: kha-white/manga-ocr-base
+  pad: 4                  # px around the block box, as in the pipeline
+gate:                     # an output region counts only if the detector finds text there again;
+                          # its letters are then capped at the region's own letters_in (decided 2026-12-09)
+  overlap: 0.5            # an output block covers >= this share of the smaller box, or
+  raw_level: 127          # raw-mask pixels above this level (uint8 0-255) ...
+  min_raw_px: 20          # ... number at least this many in the box. Set 2026-12-09 on 20 Manga109 train pages
+                          #   (results/debug/real_pages_gate): below ~10 px mostly clean, from ~10-30 px leftover furigana/dots/smudges
+  min_raw_frac: null      # and, if set, at least this share of the box area
+background:               # per-region label from src/data/background.py (the PR #18 settings)
+  text_dilate_px: 3
+  colour_frac_max: 0.01
+  classifier: {}
+debug:                    # --debug: plumbing only (CPU). Manga109 pages come from train, never the frozen list
+  seed: 0
+  manga109_split: train
+  manga109_pages: 3
+  openmantra_pages: 2     # these pages are excluded from the hand-check sample (overlays were seen)
+tune:                     # --tune: gate check on train pages (plan step 4); no test page is used
+  seed: 1
+  manga109_split: train
+  manga109_pages: 20
