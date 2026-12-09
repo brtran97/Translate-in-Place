@@ -40,6 +40,7 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | E1-21 | Residual-text score: manga-ocr invents text in partial crops (counts capped at each region's input count). OpenMantra has no SFX annotations, so its sound effects are scored like text. The score measures whether text goes away, not fill quality. |
 | E1-24 | Real pages: paired page bootstrap per dataset; pages within a title are correlated; art-type rows on fewer than ~12 pages have no interval. |
 | E1-25 | Real-page hand-check: one labeler, not paired across methods. Readable leftover text was rare (1 of 223 tiles), so the score's recall on readable text can't be estimated; `m` mixes text fragments and fill artifacts, and the score flags 24% of `m`/`t` tiles. |
+| E1-26 | Qualitative figures show cases selected by score (rule stated in each caption), not typical outputs. |
 | E1-28 | No fill-quality measure on real pages: the residual score can't see smooth wrong fills (Telea), so Telea's low score isn't read as cleaner than big-lama. H3's real-page test is an open stage 2 question. |
 
 ---
@@ -496,6 +497,27 @@ The target is the untouched scan, so the input equals the target outside the eva
 - **The design question moved:** the planned undercount question ("how much readable text does the score miss?") has a different answer than expected: there is almost no readable text to miss. Instead, the check showed what the score doesn't measure (E1-28).
 
 **Report:** Methods + Caveat (one labeler; `m` mixes text fragments and fill artifacts; the hand-check is not paired across methods).
+
+### E1-26: Qualitative figures show selected cases, chosen by a stated rule
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-qual-grid.md` (three plan reviews), `src/experiments/inpainting/qual_grid.py`
+**Decision:**
+- Qualitative figures are built from the saved stage-1 outputs and `per_sample.csv`, with nothing rerun.
+- Samples are chosen by a rule that can be reproduced: filters (`--where`), an order (`--sort` worst/best on a score or a paired gap between runs) and a count. The JSON sidecar records the rule.
+- **The caption states that rule** (e.g. "the 12 white bubbles where C2 trails C1 most on LPIPS, box mask"). Figures chosen by worst or best score are presented as illustrations of a measured effect, never as typical outputs. An overview figure uses a seeded random draw per background type.
+- Each tile shows a square around the evaluation region plus 32 px by default. At 512 px the C2 marks and the tight-mask halos are too small to see.
+- Figure 4 (dark fill) keeps only crops where C1 has the higher SSIM, then sorts by the PSNR gap. Sorting by the SSIM gap alone picked 3 of 6 crops where PSNR also favoured C1, which would not show the split.
+
+**Why:** worst-case grids make any method look bad. Stating the rule lets a reader check it against the tables, and the sidecar lets anyone regenerate the figure.
+**Report:** Experiments (figure captions). Caveat: qualitative figures show cases selected by score, not typical outputs.
+
+### E1-27: Licensed pixels stay out of git (figures)
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-qual-grid.md`
+**Decision:**
+- `qual_grid` writes a figure and its sidecar only to a path git ignores. The check is `git check-ignore`, and it fails closed: anything but "ignored" refuses, and a path outside any repo is allowed with a warning. The default is `results/debug/qual_grid/`.
+- The sidecar lists the Manga109 titles shown. Manga109 has no author names, so authors are looked up per title for the required "courtesy of [Author]" credit.
+
+**Why:** the Manga109 license forbids redistribution, and the repo becomes public after submission. A figure committed by mistake would have to be scrubbed from history.
+**Report:** Not reported (licensing practice). Figures in the report carry the author credit and the Manga109 citation.
 
 ### E1-28: The real-page score measures text removal, not fill quality; Telea's low score isn't read as "cleaner"
 **Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** conversation 2026-12-09 (after the hand-check), `docs/exp1_findings.md`
