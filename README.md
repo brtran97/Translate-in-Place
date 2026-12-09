@@ -191,12 +191,12 @@ python -m src.experiments.inpainting.run_eval --config configs/inpainting/commun
 
 #### Running all conditions on Explorer and comparing them
 
-All conditions go in one Slurm job, so they run on the same GPU. The test split has to be copied to `$TIP_HOME/data/synth/test/` first (it's gitignored).
+All conditions go in one Slurm job, so they run on the same GPU. Every Exp. 1 evaluation runs on a **P100** (`--gpu p100`), so stage 2 evaluations can be compared with stage 1 (`compare` refuses mixed GPUs). The test split has to be copied to `$TIP_HOME/data/synth/test/` first (it's gitignored).
 
 ```bash
 # on Explorer, from the repo: a 3-sample CUDA smoke test, then the full runs
-bash scripts/hpc/submit.sh --short scripts/hpc/run_eval.sbatch --limit 3 --suffix _cuda_smoke configs/inpainting/*.yaml
-bash scripts/hpc/submit.sh scripts/hpc/run_eval.sbatch configs/inpainting/{white_fill,telea,big_lama,community_lama}.yaml
+bash scripts/hpc/submit.sh --short --gpu p100 scripts/hpc/run_eval.sbatch --limit 3 --suffix _cuda_smoke configs/inpainting/*.yaml
+bash scripts/hpc/submit.sh --gpu p100 scripts/hpc/run_eval.sbatch configs/inpainting/{white_fill,telea,big_lama,community_lama}.yaml
 
 # paired bootstrap over the finished runs (CPU, seconds)
 python -m src.experiments.inpainting.compare \
