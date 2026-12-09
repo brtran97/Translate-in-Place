@@ -37,6 +37,8 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | E1-16 | Background count: "white" includes text on plain paper, not only in bubbles (not the same as the synthetic white_bubble). OpenMantra regions come from the detector (1.8% of bubbles had no block). 3.4% (Manga109) / 13.6% (OpenMantra) of regions are too small to label. |
 | E1-18 | Background hand-check: one labeler, predicted label visible; 79/97 (81%) agreement on real text regions, line_art only 8/25. |
 | E1-20 | Corrected background shares lean toward the raw ones (labels visible). With 25 tiles per label, the white interval can't include the white label's own precision: white is at least ~84–85% (Wilson floor), and dark_fill has no interval. |
+| E1-21 | Residual-text score: it reuses the detector, so it likely undercounts leftover text (measured by the hand-check, E1-25). manga-ocr invents text in partial crops (counts capped at each region's input count). OpenMantra has no SFX annotations, so its sound effects are scored like text. The score measures whether text goes away, not fill quality. |
+| E1-24 | Real pages: paired page bootstrap per dataset; pages within a title are correlated; art-type rows on fewer than ~12 pages have no interval. |
 
 ---
 
@@ -391,6 +393,99 @@ The target is the untouched scan, so the input equals the target outside the eva
 - Experiments: the distribution table, giving white as "about 97%, at least ~84–85%".
 - Caveat: see the index.
 - Also say that the synthetic test split is 69% art types, so an unweighted "all types" average over it is not representative of real pages.
+
+### E1-21: Real-page residual-text score
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-residual-text-runner.md`, PR #19
+**Decision:**
+- **Unit:** each comic-text-detector block on the *input* page (the region the method was asked to clean). Manga109 blocks ≥ 50% covered by a COO sound-effect polygon are neither inpainted nor scored (PL-4). Manga109 annotation boxes are not used.
+- **Same crop everywhere:** each region is read with manga-ocr on the same crop (block box + 4 px pad) on the input and on every output.
+- **Gate, on outputs only:** a region counts only if the detector finds text there again: an output block covering ≥ 50% of the smaller box, or ≥ G raw text-mask pixels in the box (G: E1-22). The input isn't gated (each region is a block and would always pass).
+- **Count:** letters and digits (Unicode L*/N* after NFKC) are the headline count. Punctuation and symbols are a separate column.
+- **Cap:** each region's count is capped at its own input count.
+- **Main number:** residual ratio = Σ letters out / Σ letters in (a ratio of sums, like group PSNR from the mean MSE).
+- **Also reported:**
+  - share of regions flagged
+  - letters left per page, over all pages of the set (pages with no regions count as 0)
+  - an OCR-free raw-pixel ratio (Σ raw text-mask px out / in), which also catches text-like marks that aren't characters
+- **Kept as checks:** the uncapped and the ungated counts.
+- **No white-fill row on real pages** (E1-8). The input page's own count is the reference.
+- **Outputs:** inpainted pages are saved as lossless PNG on Explorer (~6 GB), so pages can be rescored without inpainting again. Tracked files hold counts only: no coordinates, no OCR text.
+
+**Why:**
+- **The gate:** without it, manga-ocr reads 40–70% as many letters on cleaned pages as on the originals (debug and train pages), so ungated OCR measures the OCR, not the inpainting.
+- **The cap:** manga-ocr reads whole invented sentences from a few leftover dots; a dots-only region with 0 letters was read as 15. A region can't keep more text than it had. On 20 train pages the cap lowered the totals by 5–15%.
+- **The unit:** detector blocks match the pipeline. Text the detector never found is a detection error, the same for every method (D-4).
+
+**Alternatives:**
+- Ungated OCR: rejected (above).
+- Counting punctuation in the headline: rejected; leftover ……… would count as much as a word.
+- Scoring Manga109 GT boxes: rejected (above).
+- JPEG outputs to save disk: rejected; compression changes what the detector finds, so rescoring wouldn't match the run.
+
+**Report:**
+- Methods: the score definition.
+- Caveats (index):
+  - The score likely undercounts (it reuses the detector; measured by E1-25).
+  - manga-ocr invents text in partial crops (hence the cap).
+  - OpenMantra has no SFX annotations, so its sound effects are scored like text.
+  - The score measures whether text goes away, not fill quality (smudges and wrong textures are measured on the synthetic set).
+
+### E1-22: Residual-text gate threshold G = 20 raw pixels, set on train pages
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** conversation 2026-12-09, `configs/data/real_pages.yaml`
+**Decision:** `gate.min_raw_px` = 20, with no box-area fraction. The SFX cutoff stays at 0.5 (the pipeline's `mark_sfx`).
+**Why:**
+- **How it was set:** on 20 seeded Manga109 **train** pages (big-lama and community LaMa, three masks), using a sheet of every region flagged only by raw pixels, sorted by count (174 tiles).
+  - Below ~10 px the outputs were mostly clean.
+  - From ~10–30 px most showed leftover furigana, dots or smudges.
+- **No tuning on the evaluation pages:** no scorer setting was tuned on the 324 pages (as E1-19).
+- **The ranking doesn't depend on G:** community LaMa with the box mask flagged far more regions than big-lama (at the placeholder G = 100: 100 vs. 33 of 350) at every G from 0 to 300.
+- **The SFX cutoff barely matters:** only 2 of 356 train-page blocks sat between 0.3 and 0.5 coverage.
+
+**Alternatives:** G = 30 or 100 (stricter; they drop the visible furigana and dot leftovers); an SFX cutoff of 0.3.
+**Report:** Methods (one line, giving the train-page check).
+
+### E1-23: Frozen real-page set
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** `python -m src.experiments.inpainting.real_pages freeze`
+**Decision:** `configs/data/real_pages.csv` (SHA-256 `2e04ac74…`) holds every OpenMantra page (214) plus 10 pages per Manga109 test title (110), drawn with seed 0 from pages with at least one annotated text box (E1-11). It lists ids only. Every run records the list's SHA-256, and `compare` / `check make` refuse runs on another list. A `--limit-per-dataset` run records the SHA of the pages it actually ran.
+**Why:** a fixed, reproducible set. Pages without text would only add zeros (57 of the 1,093 test pages have no text box).
+**Report:** Methods.
+
+### E1-24: Real-page statistics: paired bootstrap over pages, per dataset
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-residual-text-runner.md`, PR #19 review
+**Decision:**
+- **Resampling:** pages are resampled with replacement, one stratum per dataset. OpenMantra and Manga109 are reported separately, never pooled.
+- **Pairing:** every method and mask shares the same page draws, so differences (method vs. method at each mask, mask vs. mask within a method) are paired.
+- **Ratios:** ratios of sums are recomputed in each replicate.
+- **Per background type:** groups use the same whole-page draws. They get **no interval** when the type sits on fewer than 2 pages or any replicate has a zero denominator. In practice that means types on fewer than ~12 pages, since a replicate misses a type on k pages with probability ~e^(−k), and 10,000 replicates almost surely include one at k ≤ 10.
+- **No multiple-comparison correction.**
+
+**Why:**
+- **The page is the unit,** as in E1-9.
+- **The zero-denominator rule stays,** kept after the PR #19 review. Dropping the replicates that miss a type (a conditional bootstrap) would make sparse art-type intervals look tighter than they are. Those rows are descriptive.
+
+**Report:** Methods. Caveats: pages within a title are correlated; art-type rows on few pages have no interval.
+
+### E1-25: Hand-check of the residual-text score (blind)
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** conversation 2026-12-09
+**Decision:**
+- **Sample:** 20 seeded pages from the frozen set (10 OpenMantra, 10 Manga109), excluding the pages shown on the `--debug` overlays.
+- **Combos:** each page is shown at one method × mask combo, cycled so all 9 appear on both datasets.
+- **Tiles:** every scored region is a tile with input | output side by side (220 px each), shuffled across pages.
+- **Labels:** one labeler: `0` clean, `t` readable leftover text, `m` marks or fragments, `x` unclear.
+- **Blind:** the method, mask, score flag and OCR text appear on neither the sheet nor `labels.csv`.
+- **Reported, with Wilson intervals, overall and by dataset, method and mask:**
+  - recall P(flagged | t)
+  - P(letters counted | t), the headline's own undercount
+  - P(flagged | t or m)
+  - false flags P(flagged | 0)
+
+**Why:**
+- **Blind, unlike the background check:** a visible score would anchor the labels toward agreeing with it, and agreement is exactly what would hide an undercount.
+- **Input | output:** on art backgrounds, a leftover can only be told apart from the original art next to the input.
+- **Shuffled tiles:** so one page's look doesn't carry over to its neighbours on the sheet.
+
+**Outcome:** pending (to be filled in after the full run).
+**Report:** Methods + Caveat (the measured undercount; one labeler).
 
 ---
 
