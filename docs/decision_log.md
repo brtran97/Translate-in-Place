@@ -299,7 +299,7 @@ The target is the untouched scan, so the input equals the target outside the eva
 ### E1-15: Keep the 296-crop test split; dark_fill stays at n=38
 **Date:** 2026-12-08 · **Decided by:** brtran97 · **Source:** stage 1 results (`results/inpainting/stage1_synth/`), conversation 2026-12-08
 **Decision:** No more test crops for stage 1. The split stays at 296 (dark_fill 38).
-**Why:** comparisons are paired, and two models' per-crop scores correlate strongly (r = 0.95 for C1 vs. C2 LPIPS on dark fill), so difference intervals are narrow: C2 − C1 LPIPS on dark fill has width 0.018 (unpaired: ~0.076), similar to screentone's 0.021 with 64 crops. Non-significant dark-fill differences are therefore near zero, not unresolved.
+**Why:** comparisons are paired, and two models' per-crop scores correlate strongly (r = 0.95 for C1 vs. C2 LPIPS on dark fill), so difference intervals are narrow: C2 − C1 LPIPS on dark fill has width 0.017 (unpaired: ~0.076), similar to screentone's 0.021 with 64 crops. Non-significant dark-fill differences are therefore near zero, not unresolved.
 **Alternatives:** generate more crops from smaller native windows. Revisit if a stage 2 difference on dark fill is below ~0.01 LPIPS.
 **Report:** Methods (sample sizes) and Caveat (S-8): say that intervals are paired and give their widths.
 

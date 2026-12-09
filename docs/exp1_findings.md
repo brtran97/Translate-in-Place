@@ -24,8 +24,9 @@ LPIPS inside E (lower is better). Masks: pixel / pixel dilated 5 px / box.
 Background types other than white_bubble come from our classifier (see the label caveat in CLAUDE.md). C2's training data is undocumented and may include Manga109: state that caveat next to every C2 number.
 
 **Headlines** (intervals and every metric in `stage1_synth/table.csv` and `comparisons.csv`):
-- **LaMa ≫ Telea ≫ white fill on textured backgrounds** (screentone, line art, dark fill), with a dilated or box mask, on all four metrics.
-- **C2 vs. C1:** C2 is better on screentone and line art on every metric and mask (e.g. screentone, dilated mask: LPIPS −0.019 [−0.030, −0.009], MAE −3.4 [−5.5, −1.7]). On dark fill the two are about equal (LPIPS −0.004 [−0.013, +0.005]). On white bubbles C2 is worse; see the next entry.
+- **LaMa ≫ Telea ≫ white fill on textured backgrounds** (screentone, line art, dark fill), with a dilated or box mask. LaMa (C1 and C2) beats Telea in all 48 of these comparisons (3 types × 2 masks × 4 metrics). Telea beats white fill in 23 of 24; the exception is box-mask line-art SSIM, where they tie (−0.004 [−0.015, +0.007]).
+- **C2 vs. C1:** C2 is better on screentone and line art on every metric and mask (e.g. screentone, dilated mask: LPIPS −0.019 [−0.030, −0.009], MAE −3.4 [−5.5, −1.7]). On dark fill, with the dilated and box masks, they are about equal on LPIPS and MAE (dilated: LPIPS −0.004 [−0.013, +0.005], MAE −0.02 [−0.53, +0.41]), but **SSIM and PSNR disagree**: SSIM favours C1 (−0.027 [−0.038, −0.016] dilated, −0.041 [−0.059, −0.022] box), PSNR favours C2 (+0.47 [+0.10, +0.81] dB dilated, +0.76 [+0.14, +1.48] dB box). With the tight pixel mask, C2 is better on MAE, PSNR and SSIM. On white bubbles C2 is worse; see the next entry.
+- **The metrics can rank two models in opposite directions:** on dark fill, SSIM prefers C1 and PSNR prefers C2, both significantly. Another concrete reason to report several metrics and not rank on one.
 - **Inference mask (H4):** for LaMa, the dilated pixel mask is best overall (all types: LPIPS 0.100 for C1, 0.105 for C2, vs. 0.147 / 0.150 with a box and 0.224 / 0.216 with the tight pixel mask). Telea, which only spreads neighbouring colours, does best with the tightest mask on textures. See the entry on tight masks below.
 
 ## 2026-12-08: a tight pixel mask makes LaMa redraw the text
@@ -50,7 +51,7 @@ Background types other than white_bubble come from our classifier (see the label
 | C1 big-lama | 0 (max 0.047) | 0 (max 0.030) |
 | C2 community LaMa | 17 (max 0.479) | 22 (max 0.419) |
 
-Worst case `OhWareraRettouSeitokai_032_00`, box mask: C2 MAE 16.2 / LPIPS 0.342, C1 MAE 0.38 / LPIPS 0.001. Group PSNR on white bubbles: C2 29.5 vs. C1 50.7 dB (dilated and box masks). The LPIPS > 0.1 threshold is our choice; MAE alone is a poor flag here, since four C1 bubbles reach MAE ≈ 1.0 from an invisible uniform tint (LPIPS ≤ 0.001).
+Worst box-mask case by MAE: `OhWareraRettouSeitokai_032_00`, C2 MAE 16.2 / LPIPS 0.342 vs. C1 MAE 0.38 / LPIPS 0.001. (The worst by LPIPS are `KarappoHighschool_096_00`, 0.419, box mask, and `NichijouSoup_055_00`, 0.479, dilated mask.) Group PSNR on white bubbles: C2 29.5 dB on both masks, C1 50.7 dB (dilated) and 50.2 dB (box). The LPIPS > 0.1 threshold is our choice; MAE alone is a poor flag here, since four C1 bubbles reach MAE ≈ 1.0 from an invisible uniform tint (LPIPS ≤ 0.001).
 
 **Possible explanation (unverified):** C2 was fine-tuned on manga, where bubbles almost always contain text, so it may have learned to put text-like texture into bubble interiors. Its training data and masks are undocumented, so we can't check.
 
@@ -65,7 +66,7 @@ Worst case `OhWareraRettouSeitokai_032_00`, box mask: C2 MAE 16.2 / LPIPS 0.342,
 
 **Status:** decided by the user 2026-12-08 (decision log E1-15).
 
-Per-crop scores of two models are highly correlated (C1 vs. C2 LPIPS on dark fill, dilated mask: r = 0.95; per-crop spread 0.090, spread of the per-crop difference 0.028). Paired differences therefore have narrow intervals even on 38 crops: C2 − C1 LPIPS interval width 0.018 (unpaired it would be about 0.076), similar to screentone's 0.021 with 64 crops. A non-significant difference on dark fill means "no difference larger than about 0.01 LPIPS", not "we can't tell". If a stage 2 difference on dark fill falls below about 0.01 LPIPS, more crops (smaller native windows) would be needed.
+Per-crop scores of two models are highly correlated (C1 vs. C2 LPIPS on dark fill, dilated mask: r = 0.95; per-crop spread 0.090, spread of the per-crop difference 0.028). Paired differences therefore have narrow intervals even on 38 crops: C2 − C1 LPIPS interval width 0.017 (unpaired it would be about 0.076), similar to screentone's 0.021 with 64 crops. A non-significant difference on dark fill means "no difference larger than about 0.01 LPIPS", not "we can't tell". If a stage 2 difference on dark fill falls below about 0.01 LPIPS, more crops (smaller native windows) would be needed.
 
 ## 2026-12-03: on screentone, a plain white fill beats Telea on MAE
 
