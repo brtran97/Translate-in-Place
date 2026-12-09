@@ -8,7 +8,7 @@ make:  sample text-block-sized regions from text-free crops of Manga109 *train* 
        evenly between Manga109 and OpenMantra. --blind hides the predicted label on the tiles
        (labels.csv still lists it, so this alone does not make the check blind).
 score: read the CSV after `true` is filled in (w / s / l / d, or the full label; blank = skip,
-       x = unclear, r = region wrong, e.g. the box spans two bubbles) and print agreement, the confusion matrix and every disagreement's features.
+       x = unclear) and print agreement, the confusion matrix and every disagreement's features.
        The CSV holds only coordinates and labels, no pixels.
 
 Usage:

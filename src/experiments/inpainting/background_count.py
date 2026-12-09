@@ -418,7 +418,7 @@ def correct(run_dir: Path, labels_csv: Path, n_boot: int = 10000, seed: int = 0)
     for r in lab:
         t = SHORT.get(r["true"].strip().lower(), r["true"].strip().lower())
         hand_rows.append({"dataset": r["dataset"], "book": r["book"], "page": r["page"], "region_id": r["region_id"],
-                          "pred": r["pred"], "true": t if t in LABELS or t == "r" else ("x" if t else "")})
+                          "pred": r["pred"], "true": t if t in LABELS else ("x" if t else "")})
     used = [(h["pred"], h["true"]) for h in hand_rows if h["true"] in LABELS]
     rng = np.random.default_rng(seed)
     buckets = defaultdict(list)
@@ -426,7 +426,6 @@ def correct(run_dir: Path, labels_csv: Path, n_boot: int = 10000, seed: int = 0)
         buckets[p].append(t)
     out: dict = {"n_hand": len(hand_rows), "n_used": len(used),
                  "n_unclear": sum(h["true"] == "x" for h in hand_rows),
-                 "n_region_error": sum(h["true"] == "r" for h in hand_rows),  # box wrong (e.g. spans two bubbles)
                  "agreement": {}, "datasets": {}}
     for p in LABELS:
         ts = buckets.get(p, [])
@@ -492,7 +491,7 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.cmd == "correct":
         out = correct(Path(args.run), Path(args.labels), args.n_boot, args.seed)
-        print(json.dumps({k: out[k] for k in ("n_hand", "n_used", "n_unclear", "n_region_error", "agreement")}, indent=1))
+        print(json.dumps({k: out[k] for k in ("n_hand", "n_used", "n_unclear", "agreement")}, indent=1))
         for dsn, res in out["datasets"].items():
             print(dsn, {t: (v["raw"], v["corrected"], v["ci95"]) for t, v in res["count"].items()})
         return
