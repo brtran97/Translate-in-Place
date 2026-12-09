@@ -1,0 +1,39 @@
+run_name: community_lama
+data:
+  root: data/synth/test
+  limit: null
+inpainter:
+  name: lama
+  weights: checkpoints/community/sanster_anime-manga-big-lama.pt
+  sha256: 479d3afdcb7ed2fd944ed4ebcc39ca45b33491f0f2e43eb1000bd623cfb41823
+  caveat: 'C2 caveat: the community model''s training data and masks are undocumented
+    and may include Manga109 or OpenMantra, so its scores on our test titles and real
+    pages may be optimistic. State this wherever C2 (or C5) is reported.'
+inference_masks:
+- pixel
+- pixel_dil5
+- box
+metrics:
+  eval_dilate_px: 5
+  outside_tol: 0
+  pred_outside_tol: 2
+  ssim_ring_px: 5
+  lpips_net: alex
+  lpips_pad_px: 16
+  lpips_min_px: 64
+  lpips_pretrained: true
+device: cuda
+seed: 0
+warmup_runs: 2
+save_outputs: true
+resolved_device: cuda
+inpainter_record:
+  name: lama
+  weights: checkpoints/community/sanster_anime-manga-big-lama.pt
+  sha256: 479d3afdcb7ed2fd944ed4ebcc39ca45b33491f0f2e43eb1000bd623cfb41823
+  forward_args:
+  - image
+  - mask
+  caveat: 'C2 caveat: the community model''s training data and masks are undocumented
+    and may include Manga109 or OpenMantra, so its scores on our test titles and real
+    pages may be optimistic. State this wherever C2 (or C5) is reported.'

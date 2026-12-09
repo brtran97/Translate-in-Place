@@ -28,7 +28,7 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 |---|---|
 | E1-3 | The community manga LaMa (C2) has undocumented training data that may include Manga109 or OpenMantra. |
 | S-9 | Art background labels come from a rule-based classifier (66/74 = 89% agreement with hand labels). |
-| S-8 | Only 296 test crops (dark_fill n=38): a 512 window clear of text exists on only 391 of 1,093 test pages. |
+| S-8, E1-15 | Only 296 test crops (dark_fill n=38): a 512 window clear of text exists on only 391 of 1,093 test pages. Paired intervals still resolve differences of about 0.01 LPIPS on dark fill (E1-15). |
 | E1-9 | Bootstrap intervals resample pages; crops from the same title remain correlated (11 test titles). No multiple-comparison correction. |
 | D-4 | comic-text-detector was trained partly on Manga109-s, so detection on Manga109 pages may look better than on unseen manga. |
 | E1-11 | The residual-text score reuses the same detector, so it likely undercounts leftover text. |
@@ -246,6 +246,7 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Date:** 2026-12-03 (decided), 2026-12-05 (built) · **Decided by:** brtran97 · **Source:** PR #15
 **Decision:** Add "paint the hole white" as a reference row on the synthetic test set. It isn't a hypothesis condition.
 **Why:** on fake screentone it beat Telea on MAE in 44/45 cases while SSIM favoured Telea in 36/45 (`docs/exp1_findings.md`). Measuring it on the real test set shows why we report several metrics and break them down by background type.
+**Outcome (2026-12-08):** on the real test split the fake-data result reversed: Telea beats white fill on screentone in 62–63 of 64 crops. The row stays: white fill is near-exact on white bubbles and the worst method on dark fill, which still argues for the per-background breakdown.
 **Report:** Experiments (results table, marked as reference).
 
 ### E1-9: Paired bootstrap, resampling pages
@@ -294,6 +295,13 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Why:** `courses-gpu` assigns any free GPU unless one is requested, and its two types differ. Stage 2 results must be compared with stage 1 on the same GPU type (E1-13). P100s are the most available (~38 vs. 8 V100s in `courses-gpu`, several idle on 2026-12-08), and evaluation takes minutes, so the slower GPU costs little.
 **Alternatives:** V100-SXM2 for evaluation too (one hardware line for all of Exp. 1, but only 8 GPUs to compete for); no pin (stage 2 might land on another type and force a stage 1 rerun).
 **Report:** Methods (hardware line: "all evaluations on an NVIDIA P100"; training GPU stated separately).
+
+### E1-15: Keep the 296-crop test split; dark_fill stays at n=38
+**Date:** 2026-12-08 · **Decided by:** brtran97 · **Source:** stage 1 results (`results/inpainting/stage1_synth/`), conversation 2026-12-08
+**Decision:** No more test crops for stage 1. The split stays at 296 (dark_fill 38).
+**Why:** comparisons are paired, and two models' per-crop scores correlate strongly (r = 0.95 for C1 vs. C2 LPIPS on dark fill), so difference intervals are narrow: C2 − C1 LPIPS on dark fill has width 0.018 (unpaired: ~0.076), similar to screentone's 0.021 with 64 crops. Non-significant dark-fill differences are therefore near zero, not unresolved.
+**Alternatives:** generate more crops from smaller native windows. Revisit if a stage 2 difference on dark fill is below ~0.01 LPIPS.
+**Report:** Methods (sample sizes) and Caveat (S-8): say that intervals are paired and give their widths.
 
 ---
 

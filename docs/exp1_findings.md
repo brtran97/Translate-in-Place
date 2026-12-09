@@ -8,9 +8,68 @@ Observations from building and running the text-removal evaluation that may be u
 - **Confidence intervals for PSNR** resample the per-sample errors (MSE), recompute the mean MSE, and convert it to PSNR afterwards. Don't resample per-sample PSNR values.
 - **All image metrics are scored inside the fixed per-sample region E** = box mask ∪ pixel mask dilated 5 px, the same for every method and inference mask (see CLAUDE.md, Core experiment 1).
 
+## 2026-12-08: stage 1 on the synthetic test split (C0–C2 + white fill)
+
+**Status:** measured on the real synthetic test split (296 crops on 276 pages, 11 test titles). Results in `results/inpainting/{white_fill,telea,big_lama,community_lama}/` and the paired bootstrap in `results/inpainting/stage1_synth/` (10,000 replicates, pages resampled within each background type). All four runs used the same GPU (Tesla P100-PCIE-12GB, Explorer job 12513245) and commit 0059b27.
+
+LPIPS inside E (lower is better). Masks: pixel / pixel dilated 5 px / box.
+
+| Background (n) | White fill | Telea (C0) | big-lama (C1) | community LaMa (C2) |
+|---|---|---|---|---|
+| white_bubble (92) | 0.362 / 0.001 / 0.000 | 0.325 / 0.001 / 0.000 | 0.435 / 0.002 / 0.001 | 0.429 / 0.054 / 0.061 |
+| screentone (64) | 0.372 / 0.558 / 0.628 | 0.200 / 0.440 / 0.537 | 0.079 / 0.126 / 0.178 | 0.061 / 0.107 / 0.149 |
+| line_art (102) | 0.245 / 0.411 / 0.513 | 0.187 / 0.381 / 0.491 | 0.095 / 0.169 / 0.255 | 0.089 / 0.150 / 0.229 |
+| dark_fill (38) | 0.592 / 0.688 / 0.731 | 0.261 / 0.234 / 0.316 | 0.307 / 0.106 / 0.154 | 0.301 / 0.102 / 0.153 |
+
+Background types other than white_bubble come from our classifier (see the label caveat in CLAUDE.md). C2's training data is undocumented and may include Manga109: state that caveat next to every C2 number.
+
+**Headlines** (intervals and every metric in `stage1_synth/table.csv` and `comparisons.csv`):
+- **LaMa ≫ Telea ≫ white fill on textured backgrounds** (screentone, line art, dark fill), with a dilated or box mask, on all four metrics.
+- **C2 vs. C1:** C2 is better on screentone and line art on every metric and mask (e.g. screentone, dilated mask: LPIPS −0.019 [−0.030, −0.009], MAE −3.4 [−5.5, −1.7]). On dark fill the two are about equal (LPIPS −0.004 [−0.013, +0.005]). On white bubbles C2 is worse; see the next entry.
+- **Inference mask (H4):** for LaMa, the dilated pixel mask is best overall (all types: LPIPS 0.100 for C1, 0.105 for C2, vs. 0.147 / 0.150 with a box and 0.224 / 0.216 with the tight pixel mask). Telea, which only spreads neighbouring colours, does best with the tightest mask on textures. See the entry on tight masks below.
+
+## 2026-12-08: a tight pixel mask makes LaMa redraw the text
+
+**Status:** measured on the synthetic test split (stage 1). Seen in the outputs.
+
+**What we saw.** With the undilated pixel mask, a faint halo of each glyph stays outside the hole: the rendered text is blurred and JPEG-compressed, so its soft edge extends past the crisp mask. LaMa treats that halo as structure to continue and **redraws the glyphs in grey**. On white bubbles with the pixel mask, LaMa scores worse than Telea and white fill (MAE 12.9 (C1) / 10.7 (C2) vs. 5.6 Telea and 2.6 white fill, whose error is the halo alone). Worst case `MeteoSanStrikeDesu_081_00`: C1 MAE 37.3, with every character visible again in grey; the same model with the dilated mask leaves a clean bubble. On dark fill, the tight mask also lets Telea beat LaMa (MAE 14.4 vs. 26.4 for C1).
+
+**Why it matters for the report.**
+- It's direct evidence for H4: the best inference mask depends on the model. Context-aware models like LaMa need the whole text, including its soft edge, inside the hole.
+- It connects to the real pipeline: the detector's pixel mask misses edges and furigana (CLAUDE.md, Known challenges), so the pipeline's default of dilating by 5 px is justified.
+- It's the case C4 (training on tight text masks with leftover edges) is meant to improve in stage 2.
+
+## 2026-12-08: community manga LaMa (C2) draws text-like marks into empty bubbles
+
+**Status:** measured on the synthetic test split (stage 1). All 22 box-mask cases checked visually on a contact sheet (`results/debug/c2_bubble_marks.png`, gitignored; input | C1 | C2); user hand-check pending.
+
+**What we saw.** On white bubbles, with the dilated or box mask, C2 often leaves stray marks where the text was: mostly short vertical, glyph-like strokes along the old text column, in a few cases curved lines. big-lama (C1) fills the same holes with near-clean white (at most a faint grey ghost).
+
+| White bubbles (n=92), LPIPS > 0.1 | Dilated mask | Box mask |
+|---|---|---|
+| C1 big-lama | 0 (max 0.047) | 0 (max 0.030) |
+| C2 community LaMa | 17 (max 0.479) | 22 (max 0.419) |
+
+Worst case `OhWareraRettouSeitokai_032_00`, box mask: C2 MAE 16.2 / LPIPS 0.342, C1 MAE 0.38 / LPIPS 0.001. Group PSNR on white bubbles: C2 29.5 vs. C1 50.7 dB (dilated and box masks). The LPIPS > 0.1 threshold is our choice; MAE alone is a poor flag here, since four C1 bubbles reach MAE ≈ 1.0 from an invisible uniform tint (LPIPS ≤ 0.001).
+
+**Possible explanation (unverified):** C2 was fine-tuned on manga, where bubbles almost always contain text, so it may have learned to put text-like texture into bubble interiors. Its training data and masks are undocumented, so we can't check.
+
+**Why it matters for the report.**
+- It's a failure mode no published metric for this model shows, and a good qualitative figure (input / C1 / C2 side by side).
+- It's why C2 doesn't beat C1 on LPIPS over all types with the dilated and box masks (+0.004 [−0.003, +0.012] and +0.003, not significant), despite winning on screentone and line art. On MAE, PSNR and SSIM, C2 is still better overall.
+- For stage 2, it's a reason to check the white-bubble group for C5 (fine-tuned from C2).
+
+**Reproduce:** the per-sample rows are in `results/inpainting/community_lama/per_sample.csv` (filter `background == white_bubble`, sort by `lpips`). The output images are under `results/inpainting/<run>/outputs/<mask>/` (gitignored; rerun `run_eval` to regenerate them). Don't commit the crops: they are derived from Manga109.
+
+## 2026-12-08: paired intervals make n=38 enough for dark fill
+
+**Status:** decided by the user 2026-12-08 (decision log E1-15).
+
+Per-crop scores of two models are highly correlated (C1 vs. C2 LPIPS on dark fill, dilated mask: r = 0.95; per-crop spread 0.090, spread of the per-crop difference 0.028). Paired differences therefore have narrow intervals even on 38 crops: C2 − C1 LPIPS interval width 0.018 (unpaired it would be about 0.076), similar to screentone's 0.021 with 64 crops. A non-significant difference on dark fill means "no difference larger than about 0.01 LPIPS", not "we can't tell". If a stage 2 difference on dark fill falls below about 0.01 LPIPS, more crops (smaller native windows) would be needed.
+
 ## 2026-12-03: on screentone, a plain white fill beats Telea on MAE
 
-**Status:** observed on fake samples. To be confirmed in stage 1, step 6, where "fill with white" runs as a trivial reference row next to Telea, big-lama and the community manga LaMa.
+**Status:** observed on fake samples, then **not confirmed on the real test split (2026-12-08)**. There, Telea beats white fill on screentone in 62–63 of 64 crops on MAE and 61–62 on SSIM, at every inference mask (group MAE 24–51 lower). The fake procedural screentone (a regular dot pattern, about 25% black) is what made white fill look good; real screentone in our crops varies in density and gradient, and sits next to line art. Keep this entry as a caution about testing metrics on fake data. Its broader points still hold on the real data: white fill is near-exact on white bubbles and the worst method on dark fill (MAE 186 with the dilated mask), so the per-background breakdown and several metrics are needed.
 
 **What we saw.** We filled text holes on screentone crops in two ways: a correct OpenCV Telea (radius 3), and simply painting the hole white. Over 45 cases (3 dot periods × 5 text placements × 3 inference masks: pixel, pixel + 5 px, box):
 
