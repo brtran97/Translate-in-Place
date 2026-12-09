@@ -12,16 +12,16 @@
    "undetected": 0
   },
   "share": {
-   "white": 0.8197,
-   "screentone": 0.0088,
-   "line_art": 0.1641,
-   "dark_fill": 0.0074
+   "white": 0.819672,
+   "screentone": 0.008764,
+   "line_art": 0.164124,
+   "dark_fill": 0.00744
   },
   "area_share": {
-   "white": 0.8088,
-   "screentone": 0.0153,
+   "white": 0.80878,
+   "screentone": 0.015252,
    "line_art": 0.1631,
-   "dark_fill": 0.0129
+   "dark_fill": 0.012868
   },
   "n_colour": 0,
   "per_title": {
@@ -128,16 +128,16 @@
    "undetected": 29
   },
   "share": {
-   "white": 0.9448,
-   "screentone": 0.0103,
-   "line_art": 0.043,
-   "dark_fill": 0.0019
+   "white": 0.944766,
+   "screentone": 0.010276,
+   "line_art": 0.043031,
+   "dark_fill": 0.001927
   },
   "area_share": {
-   "white": 0.9027,
-   "screentone": 0.0243,
-   "line_art": 0.0668,
-   "dark_fill": 0.0062
+   "white": 0.902678,
+   "screentone": 0.024323,
+   "line_art": 0.066772,
+   "dark_fill": 0.006227
   },
   "n_colour": 1,
   "per_title": {

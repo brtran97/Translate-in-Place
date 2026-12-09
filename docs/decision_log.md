@@ -36,7 +36,7 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | PL-4 | Sound effects drawn into the art are out of scope. |
 | E1-16 | Background count: "white" includes text on plain paper, not only in bubbles (not the same as the synthetic white_bubble). OpenMantra regions come from the detector (1.8% of bubbles had no block). 3.4% (Manga109) / 13.6% (OpenMantra) of regions are too small to label. |
 | E1-18 | Background hand-check: one labeler, predicted label visible; 79/97 (81%) agreement on real text regions, line_art only 8/25. |
-| E1-20 | Corrected background shares lean toward the raw ones (labels visible); dark_fill has no bootstrap interval (Wilson 86–100% agreement). |
+| E1-20 | Corrected background shares lean toward the raw ones (labels visible). With 25 tiles per label, the white interval can't include the white label's own precision: white is at least ~84–85% (Wilson floor), and dark_fill has no interval. |
 
 ---
 
@@ -345,6 +345,7 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Outcome:**
 - 79/97 agree (81%), 3 unclear. Manga109 49/61, OpenMantra 30/36.
 - Per predicted label: white 25/25, screentone 22/23, dark_fill 24/24, line_art 8/25. 14 of the line_art tiles were white: leftover strokes of undetected text, or bubble outlines.
+- line_art differs by dataset: 1/13 right on Manga109 (11 really white), 7/12 on OpenMantra (Fisher p = 0.005 for white).
 
 **Alternatives:** a blind check (abandoned, see Why); a second labeler on 30 tiles for inter-rater agreement (skipped).
 **Report:** Methods (hand-check). Caveat: one labeler, prediction visible, so the agreement may be overstated.
@@ -356,20 +357,40 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Report:** Methods (one sentence).
 
 ### E1-20: Background distribution reported raw and corrected
-**Date:** 2026-12-08 · **Decided by:** brtran97 · **Source:** conversation 2026-12-08, `results/inpainting/background_count/corrected.json`
+**Date:** 2026-12-08, revised 2026-12-09 after the PR #18 review · **Decided by:** brtran97 · **Source:** conversation 2026-12-08 and 2026-12-09, PR #18 review, `results/inpainting/background_count/corrected.json`
 **Decision:**
 - Report the classifier's shares (by region count and by text area) and a corrected estimate beside them.
-- **Correction:** each predicted label's regions are re-split by the hand-check's P(true | predicted), pooled over both datasets, then summed by true label.
-- **Intervals:** 95% intervals come from resampling the hand labels within each predicted label (10,000 replicates, seed 0). Each label's agreement gets a Wilson 95% interval.
+- **Correction:** each predicted label's regions are re-split by the hand-check's P(true | predicted), then summed by true label.
+  - **line_art uses each dataset's own hand labels.** Its confusion differs sharply by dataset (E1-18).
+  - **The other labels pool both datasets.** They agree across datasets, and OpenMantra has 1 usable dark_fill tile.
+  - **Area weighting:** for the area-weighted shares, each hand tile is weighted by its box area.
+- **Intervals:**
+  - 95% intervals come from resampling the hand labels within each predicted label (10,000 replicates, seed 0). None is given where no replicate varies (dark_fill).
+  - Each label's agreement gets a Wilson 95% interval.
+  - A **floor** per label is the share with that label's own precision at its Wilson lower bound, every other fraction at its estimate. The bootstrap can't show this uncertainty for a label whose hand labels all agree (white 25/25, dark_fill 24/24).
 - `too_small` regions are left out of the shares; the white share is also given assuming they're all white.
 
-**Why:** the classifier's errors are measured, not assumed, and the correction shows whether the headline survives them.
-**Outcome:**
-- White corrected to 93.7% [91.6, 95.8] (Manga109) and 97.5% [97.0, 98.1] (OpenMantra).
-- Art types together are about 6% and 2.5%.
-- dark_fill has no bootstrap interval: no confusion involved it.
+**Why:**
+- The classifier's errors are measured, not assumed, and the correction shows whether the headline survives them.
+- The PR #18 review found three problems with the first version:
+  - It pooled line_art although the per-dataset fractions clearly differ. The plan's own rule was to pool unless they differ.
+  - Its white interval silently left out the white label's precision, the largest uncertainty.
+  - It applied count fractions to areas, although the misread white tiles are 2.5–3.7× smaller.
 
-**Report:** Experiments (distribution table) and Caveat (the index). Also say that the synthetic test split is 69% art types: an unweighted "all types" average over it is not representative of real pages.
+**Alternatives:**
+- A Dirichlet posterior for each label's confusion row (the reviewer's suggestion): rejected. With about 15,000 regions predicted white, the prior's pseudo-counts in never-seen categories decide the interval, e.g. white 93.7 [78.8, 93.8], with the point estimate at the edge of its own interval.
+- Labeling ~75 more tiles predicted white to raise the floor: not done; the user chose to report the bound.
+- Fully pooled (the first version): white 93.7% / 97.5%; kept in `corrected.json` as `count_pooled`.
+
+**Outcome:**
+- White corrected to 96.7% [94.3, 98.4] (Manga109) and 96.7% [96.0, 97.4] (OpenMantra), at least 85.0% / 83.9%.
+- Art types together are about 3% of regions (6–8% of text area).
+- dark_fill has no bootstrap interval.
+
+**Report:**
+- Experiments: the distribution table, giving white as "about 97%, at least ~84–85%".
+- Caveat: see the index.
+- Also say that the synthetic test split is 69% art types, so an unweighted "all types" average over it is not representative of real pages.
 
 ---
 

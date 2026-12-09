@@ -10,7 +10,7 @@ Observations from building and running the text-removal evaluation that may be u
 
 ## 2026-12-09: background count of real text regions
 
-**Status:** measured on every text region of the Manga109 test split (11 titles, 1,093 pages, 15,878 annotated boxes) and all of OpenMantra (214 pages, 1,592 bubbles), then hand-checked on 100 regions (user, 2026-12-09). Results in `results/inpainting/background_count/` (`summary.json`, `per_region.csv`, `corrected.json`, `hand_labels.csv`). Mac CPU. Commit 58b6996; the only uncommitted change at run time was the hand-check sampler, which doesn't affect the count. Decisions: decision log E1-16 to E1-20.
+**Status:** measured on every text region of the Manga109 test split (11 titles, 1,093 pages, 15,878 annotated boxes) and all of OpenMantra (214 pages, 1,592 bubbles), then hand-checked on 100 regions (user, 2026-12-09). Correction revised after the PR #18 review (2026-12-09): line_art is corrected per dataset, the area correction weights tiles by box area, and white gets a precision floor. Results in `results/inpainting/background_count/` (`summary.json`, `per_region.csv`, `corrected.json`, `hand_labels.csv`). Mac CPU. Detection ran at commit 58b6996 and is cached. The final runs (from the cache, with identical `per_region.csv`) are at commit aeb14ee; their `-dirty` flag comes only from the tracked result files being rewritten by the runs themselves. Decisions: decision log E1-16 to E1-20.
 
 **How a region is labeled.**
 - **Manga109:** one region per annotated text box. Sound effects aren't annotated as text.
@@ -18,36 +18,46 @@ Observations from building and running the text-removal evaluation that may be u
 - **Pixels the classifier uses:** the region minus the detector's text mask dilated 3 px, minus other text boxes and sound-effect outlines.
 - Regions with fewer than 256 pixels left are `too_small`, not labeled.
 
-**Distribution of real text by background type** (share of labeled regions; classifier → corrected by the hand-check, 95% interval):
+**Distribution of real text by background type** (share of labeled regions; classifier → corrected by the hand-check, with the 95% bootstrap interval; "at least" is the white floor explained below):
 
 | Background | Manga109 test | OpenMantra |
 |---|---|---|
-| white | 87.8% → **93.7%** [91.6, 95.8] | 96.0% → **97.5%** [97.0, 98.1] |
-| screentone | 0.9% → **2.1%** [0.8, 3.7] | 1.1% → **1.4%** [1.1, 1.8] |
-| line_art | 10.6% → **3.4%** [1.7, 5.5] | 2.8% → **0.9%** [0.4, 1.5] |
-| dark_fill | 0.8% → 0.8% (see below) | 0.2% → 0.2% |
+| white | 87.8% → **96.7%** [94.3, 98.4], at least 85.0% | 96.0% → **96.7%** [96.0, 97.4], at least 83.9% |
+| screentone | 0.9% → **1.7%** [0.8, 3.3] | 1.1% → **1.5%** [1.0, 2.2] |
+| line_art | 10.6% → **0.9%** [0.0, 2.5] | 2.7% → **1.7%** [0.9, 2.4] |
+| dark_fill | 0.8% → ~0.8% (no interval) | 0.1% → ~0.1% (no interval) |
 | *labeled regions* | 15,338 | 1,346 |
 | *too_small* | 540 (3.4%) | 217 (13.6%) |
 | *undetected* (no detector block in the bubble) | — | 29 (1.8%) |
 
-- **By text area** instead of region count, the corrected white share is 92.4% [90.2, 94.6] (Manga109) and 94.3% [93.2, 95.4] (OpenMantra). Larger text is a little more often on art.
-- **If every `too_small` region were white** (they're mostly short exclamations in bubbles), the raw white share would be 88.2% (Manga109) and 96.6% (OpenMantra), close to the shares above.
-- **How the correction works:** each predicted label's regions are re-split by what the hand-check found for that label (P(true | predicted), pooled over both datasets), then summed by true label. The interval comes from resampling the hand labels within each label (10,000 replicates, seed 0).
-- **dark_fill has no usable bootstrap interval.** All 24 dark_fill tiles were truly dark fill, and no other tile was, so resampling can't move it. Its agreement rate's Wilson interval is 86–100%. Report it as "about 1%", not with a bracket.
+The table counts **pages** as all pages processed: 1,093 and 214. `summary.json` also gives `n_pages_with_regions` (1,036 and 209), since some pages have no text.
+
+- **How the correction works:**
+  - Each predicted label's regions are re-split by what the hand-check found for that label, P(true | predicted), then summed by true label.
+  - **line_art uses each dataset's own hand labels.** The other three labels pool both datasets. They agree across datasets (white 13/13 and 12/12, screentone 12/12 and 10/11), and OpenMantra has only 1 usable dark_fill tile.
+  - The interval comes from resampling the hand labels within each predicted label (10,000 replicates, seed 0).
+- **Why line_art is per dataset:** its tiles differ sharply. On Manga109, 11 of 13 were really white (1 line art). On OpenMantra, 7 of 12 were really line art (3 white). Fisher's exact test: p = 0.005 for white, p = 0.011 for line art. The likely cause: Manga109 regions come from annotations, so they include text the detector missed completely, whose strokes stay in. OpenMantra regions exist only where the detector found text. Pooling them (the first version of this table, before the PR #18 review) gave white 93.7% / 97.5% and line_art 3.4% / 0.9%.
+- **The white interval doesn't include the white label's own precision.** All 25 tiles predicted white were truly white, so resampling never varies that bucket. The bracket shows only the uncertainty from the other labels' errors. 25/25 still allows the white label's precision to be as low as 86.7% (Wilson 95% lower bound). With that precision and every other fraction at its estimate, white would be **85.0%** (Manga109) and **83.9%** (OpenMantra): the "at least" figures. Report white as "about 97%, at least ~84–85%". dark_fill is the same case (24/24, Wilson 86–100%) and gets no bracket at all. Tightening the white floor would take more hand-labeled tiles predicted white (100/100 would give a precision floor of ~96%).
+- **By text area**, each hand tile is weighted by its box area. The truly white tiles among the line_art predictions are small: mean 5,826 px², vs. 14,568 (truly line art) and 21,355 (truly screentone). Corrected white by area is 94.3% [90.8, 97.2] on Manga109 (at least 82.8%) and 91.7% [91.3, 92.7] on OpenMantra (at least 79.6%). By area, screentone is 3.8% and 3.9%. Larger text sits on art more often.
+- **If every `too_small` region were white** (they're mostly short exclamations in bubbles), the raw white share would be 88.2% (Manga109) and 96.5% (OpenMantra), close to the raw shares above.
 
 **Hand-check** (100 regions, 25 per predicted label, half per dataset where possible; OpenMantra has only 2 dark_fill regions, so Manga109 supplied 23 of those; pages shown on the debug overlays were excluded):
 - 79 / 97 agree (81%); 3 unclear. Manga109 49/61, OpenMantra 30/36.
-- Per predicted label (Wilson 95%): white 25/25 [87, 100], screentone 22/23 [79, 99], dark_fill 24/24 [86, 100], **line_art 8/25 [17, 52]**.
-- **Nearly every error is one systematic confusion: white text regions called line_art** (14 of the 25 line_art tiles; 3 more were screentone). Their features sit just past the white rule: near-white share 0.92–0.98 and edge share 0.042–0.084, against the rule's < 0.04. The overlays show the cause: leftover strokes of text the detector didn't mask (dot ellipses ……, small or handwritten words, furigana), and bubble outlines in tight boxes. That's an artifact of measuring around real text, not of the art itself.
+- Per predicted label (both datasets, Wilson 95%): white 25/25 [87, 100], screentone 22/23 [79, 99], dark_fill 24/24 [86, 100], **line_art 8/25 [17, 52]**. Per dataset, line_art is 1/13 (Manga109) and 7/12 (OpenMantra). `corrected.json` stores every label's agreement per dataset.
+- **Nearly every error is one systematic confusion: white text regions called line_art** (14 of the 25 line_art tiles: 11 Manga109, 3 OpenMantra; 3 more were screentone). Their features show two patterns:
+  - **8 tiles sit just past the white rule:** near-white share 0.92–0.98 and edge share 0.042–0.084, against the rule's < 0.04. A few leftover strokes: dot ellipses ……, furigana, or a bubble outline in a tight box.
+  - **6 tiles have heavy unmasked strokes:** near-white share 0.58–0.82 and edge share up to 0.24. The detector missed the text entirely (small or handwritten words), so its strokes fail both thresholds.
+
+  Both are artifacts of measuring around real text, not of the art itself.
 - **Lower than the train check** (66/74 = 89%, on text-free art regions). The gap is almost entirely that line_art confusion.
 - **Labeled with the predicted label visible** (as in the train check), by one person. The agreement may be overstated, and the corrected shares lean toward the raw ones.
 
-**Sensitivity** (raw shares; every run is in `results/inpainting/background_count_{d5,m3}/`):
+**Sensitivity** (raw shares; the runs are in `results/inpainting/background_count_{d5,m3}/`):
 
 | Setting | Manga109 white / tone / line / dark, too_small | OpenMantra white / tone / line / dark, too_small |
 |---|---|---|
-| default: dilation 3, margin 0 | 87.8 / 0.9 / 10.6 / 0.8, 3.4% | 96.0 / 1.1 / 2.8 / 0.2, 13.6% |
-| dilation 5 (the pipeline / E value) | 86.0 / 1.0 / 12.2 / 0.9, 12.5% | 94.9 / 1.0 / 3.6 / 0.5, 31.1% |
+| default: dilation 3, margin 0 | 87.8 / 0.9 / 10.6 / 0.8, 3.4% | 96.0 / 1.1 / 2.7 / 0.1, 13.6% |
+| dilation 5 (the pipeline / E value) | 85.9 / 1.0 / 12.2 / 0.9, 12.5% | 94.9 / 1.0 / 3.6 / 0.5, 31.1% |
 | margin 3 | 82.0 / 0.9 / 16.4 / 0.7, 0.1% | 94.5 / 1.0 / 4.3 / 0.2, 0.4% |
 
 - The art shares (screentone, dark fill) barely move.
@@ -56,14 +66,15 @@ Observations from building and running the text-removal evaluation that may be u
 - A ring around the box instead of its inside was tried on the debug pages and rejected: it hits bubble outlines (line_art 26–53% on pages that are nearly all bubbles).
 
 **Why it matters for the report.**
-- **About 94–97% of real text sits on white** (bubbles or plain paper). Only about 6% (Manga109) and 2.5% (OpenMantra) sits on art. Any stage 2 gain on screentone, line art or dark fill therefore touches a small share of real text. White-bubble quality decides most of what a reader sees.
+- **About 97% of real text regions sit on white** (bubbles or plain paper), and at least ~84–85% given how few white tiles were checked. Only about 3% of regions (6–8% of text area) sit on art. Any stage 2 gain on screentone, line art or dark fill therefore touches a small share of real text. White-bubble quality decides most of what a reader sees.
 - **This raises the weight of the C2 bubble-marks finding** (below). C2 leaves marks in empty bubbles, which is where almost all real text is.
-- **The synthetic test split is balanced by type:** art types make up 204 of its 296 crops (69%), but only about 6% of real Manga109 text and 2.5% of OpenMantra text. An "all types" average over it therefore weights art far more than real pages do. Report per type, or reweight by this distribution if one overall number is needed. Don't present the unweighted "all" as representative of real pages.
+- **The synthetic test split is balanced by type:** art types make up 204 of its 296 crops (69%), but only about 3% of real text regions (6–8% of text area). An "all types" average over it therefore weights art far more than real pages do. Report per type, or reweight by this distribution if one overall number is needed. Don't present the unweighted "all" as representative of real pages.
 - **The art backgrounds are still worth measuring** where they occur: they are where the methods differ most (stage 1 table above).
 
 **Caveats** (decision log index):
 - The labels come from the rule-based classifier.
 - One labeler, with the prediction visible.
+- 25 tiles per label: the white floor is ~84–85%, and dark_fill has no interval.
 - OpenMantra regions come from the detector: 1.8% of bubbles had no block.
 - "White" includes text on plain white paper, not only in bubbles. It isn't the same as the synthetic white_bubble type.
 - 3.4% / 13.6% of regions are too small to label.
@@ -73,6 +84,14 @@ Observations from building and running the text-removal evaluation that may be u
 python -m src.experiments.inpainting.background_count run                        # ~12 min on CPU the first time
 python -m src.experiments.inpainting.background_count run --dilate 5 --suffix _d5
 python -m src.experiments.inpainting.background_count run --margin 3 --suffix _m3
+# the corrected shares straight from the committed hand labels (no results/debug/ needed);
+# rerunning `run` clears the run folder, so copy hand_labels.csv elsewhere first
+python -m src.experiments.inpainting.background_count correct --run results/inpainting/background_count \
+    --labels hand_labels_copy.csv
+```
+To redo the hand-check from scratch:
+```bash
+# --blind hides the predicted label on the tiles only; labels.csv still lists it in `pred`
 python -m src.data.background_check make --from-count results/inpainting/background_count --blind \
     --exclude-runs results/inpainting/background_count_debug results/inpainting/background_count_p40d3_debug \
     --out results/debug/background_count_check      # sheet + labels.csv (gitignored); fill in `true`
@@ -80,7 +99,7 @@ python -m src.data.background_check score results/debug/background_count_check/l
 python -m src.experiments.inpainting.background_count correct --run results/inpainting/background_count \
     --labels results/debug/background_count_check/labels.csv
 ```
-The two debug runs only define which pages to exclude. Recreate them with `run --debug` and `run --datasets manga109 --pages 40 --suffix _p40d3_debug`. The hand labels themselves are committed in `hand_labels.csv` (ids only, no pixels or coordinates).
+The two debug runs only define which pages to exclude. Recreate them with `run --debug` and `run --datasets manga109 --pages 40 --suffix _p40d3_debug`. `correct --per-dataset` (no labels after it) gives the fully pooled version.
 
 ## 2026-12-08: stage 1 on the synthetic test split (C0–C2 + white fill)
 

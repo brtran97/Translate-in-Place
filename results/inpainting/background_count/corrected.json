@@ -138,180 +138,180 @@
   "manga109": {
    "count": {
     "white": {
-     "raw": 0.8778,
-     "corrected": 0.9673,
+     "raw": 0.87782,
+     "corrected": 0.967301,
      "ci95": [
-      0.9429,
-      0.9836
+      0.942897,
+      0.98357
      ],
-     "floor": 0.8504
+     "floor": 0.850375
     },
     "screentone": {
-     "raw": 0.0088,
-     "corrected": 0.0166,
+     "raw": 0.008802,
+     "corrected": 0.016554,
      "ci95": [
-      0.0077,
-      0.0332
+      0.007654,
+      0.033206
      ],
-     "floor": 0.0151
+     "floor": 0.015089
     },
     "line_art": {
-     "raw": 0.1058,
-     "corrected": 0.0085,
+     "raw": 0.10575,
+     "corrected": 0.008517,
      "ci95": [
       0.0,
-      0.0252
+      0.025169
      ],
-     "floor": 0.0018
+     "floor": 0.001831
     },
     "dark_fill": {
-     "raw": 0.0076,
-     "corrected": 0.0076,
+     "raw": 0.007628,
+     "corrected": 0.007628,
      "ci95": null,
-     "floor": 0.0066
+     "floor": 0.006575
     }
    },
    "area": {
     "white": {
-     "raw": 0.8631,
-     "corrected": 0.9433,
+     "raw": 0.863126,
+     "corrected": 0.943272,
      "ci95": [
-      0.9076,
-      0.972
+      0.907594,
+      0.971964
      ],
-     "floor": 0.8283
+     "floor": 0.828304
     },
     "screentone": {
-     "raw": 0.0151,
-     "corrected": 0.0378,
+     "raw": 0.015071,
+     "corrected": 0.03781,
      "ci95": [
-      0.0135,
-      0.0733
+      0.013518,
+      0.073337
      ],
-     "floor": 0.0352
+     "floor": 0.03521
     },
     "line_art": {
-     "raw": 0.1088,
-     "corrected": 0.006,
+     "raw": 0.108838,
+     "corrected": 0.005952,
      "ci95": [
       0.0,
-      0.0215
+      0.021498
      ],
-     "floor": 0.0021
+     "floor": 0.002054
     },
     "dark_fill": {
-     "raw": 0.013,
-     "corrected": 0.013,
+     "raw": 0.012965,
+     "corrected": 0.012965,
      "ci95": null,
-     "floor": 0.0112
+     "floor": 0.011176
     }
    },
    "count_pooled": {
     "white": {
-     "raw": 0.8778,
-     "corrected": 0.937
+     "raw": 0.87782,
+     "corrected": 0.93704
     },
     "screentone": {
-     "raw": 0.0088,
-     "corrected": 0.0211
+     "raw": 0.008802,
+     "corrected": 0.021109
     },
     "line_art": {
-     "raw": 0.1058,
-     "corrected": 0.0342
+     "raw": 0.10575,
+     "corrected": 0.034223
     },
     "dark_fill": {
-     "raw": 0.0076,
-     "corrected": 0.0076
+     "raw": 0.007628,
+     "corrected": 0.007628
     }
    }
   },
   "openmantra": {
    "count": {
     "white": {
-     "raw": 0.9599,
-     "corrected": 0.9668,
+     "raw": 0.959881,
+     "corrected": 0.966753,
      "ci95": [
-      0.9599,
-      0.9736
+      0.959881,
+      0.973626
      ],
-     "floor": 0.8389
+     "floor": 0.838897
     },
     "screentone": {
-     "raw": 0.0111,
-     "corrected": 0.0152,
+     "raw": 0.011144,
+     "corrected": 0.015241,
      "ci95": [
-      0.0102,
-      0.0221
+      0.010175,
+      0.022113
      ],
-     "floor": 0.0134
+     "floor": 0.013386
     },
     "line_art": {
-     "raw": 0.0275,
-     "corrected": 0.0165,
+     "raw": 0.027489,
+     "corrected": 0.01652,
      "ci95": [
-      0.0092,
-      0.0239
+      0.009163,
+      0.023876
      ],
-     "floor": 0.0093
+     "floor": 0.009267
     },
     "dark_fill": {
-     "raw": 0.0015,
-     "corrected": 0.0015,
+     "raw": 0.001486,
+     "corrected": 0.001486,
      "ci95": null,
-     "floor": 0.0013
+     "floor": 0.001281
     }
    },
    "area": {
     "white": {
-     "raw": 0.9127,
-     "corrected": 0.9173,
+     "raw": 0.912718,
+     "corrected": 0.917281,
      "ci95": [
-      0.9127,
-      0.9268
+      0.912718,
+      0.926795
      ],
-     "floor": 0.7957
+     "floor": 0.795707
     },
     "screentone": {
-     "raw": 0.0261,
-     "corrected": 0.0393,
+     "raw": 0.026076,
+     "corrected": 0.039277,
      "ci95": [
-      0.0244,
-      0.0572
+      0.024426,
+      0.057222
      ],
-     "floor": 0.0348
+     "floor": 0.034778
     },
     "line_art": {
-     "raw": 0.0544,
-     "corrected": 0.0366,
+     "raw": 0.054412,
+     "corrected": 0.036648,
      "ci95": [
-      0.0174,
-      0.0523
+      0.017425,
+      0.052343
      ],
-     "floor": 0.0184
+     "floor": 0.018359
     },
     "dark_fill": {
-     "raw": 0.0068,
-     "corrected": 0.0068,
+     "raw": 0.006795,
+     "corrected": 0.006795,
      "ci95": null,
-     "floor": 0.0059
+     "floor": 0.005857
     }
    },
    "count_pooled": {
     "white": {
-     "raw": 0.9599,
-     "corrected": 0.9753
+     "raw": 0.959881,
+     "corrected": 0.975275
     },
     "screentone": {
-     "raw": 0.0111,
-     "corrected": 0.014
+     "raw": 0.011144,
+     "corrected": 0.013958
     },
     "line_art": {
-     "raw": 0.0275,
-     "corrected": 0.0093
+     "raw": 0.027489,
+     "corrected": 0.009281
     },
     "dark_fill": {
-     "raw": 0.0015,
-     "corrected": 0.0015
+     "raw": 0.001486,
+     "corrected": 0.001486
     }
    }
   }

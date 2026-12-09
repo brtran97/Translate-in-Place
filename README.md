@@ -248,14 +248,15 @@ Share of real text regions by background type, as labeled by our classifier → 
 
 | Background | Manga109 test (15,338 regions) | OpenMantra (1,346 bubbles) |
 |---|---|---|
-| white | 87.8% → 93.7% [91.6, 95.8] | 96.0% → 97.5% [97.0, 98.1] |
-| screentone | 0.9% → 2.1% [0.8, 3.7] | 1.1% → 1.4% [1.1, 1.8] |
-| line art | 10.6% → 3.4% [1.7, 5.5] | 2.8% → 0.9% [0.4, 1.5] |
-| dark fill | 0.8% → ~0.8% | 0.2% → ~0.2% |
+| white | 87.8% → 96.7% [94.3, 98.4] | 96.0% → 96.7% [96.0, 97.4] |
+| screentone | 0.9% → 1.7% [0.8, 3.3] | 1.1% → 1.5% [1.0, 2.2] |
+| line art | 10.6% → 0.9% [0.0, 2.5] | 2.7% → 1.7% [0.9, 2.4] |
+| dark fill | 0.8% → ~0.8% | 0.1% → ~0.1% |
 
-- Almost all real text sits on white, so white-bubble quality decides most of what a reader sees.
-- The classifier agreed with the hand labels on 79 of 97 regions (81%). Nearly all of its errors are white regions called line art, because of leftover strokes of text the detector missed.
-- Regions too small to label are left out: 3.4% (Manga109) and 13.6% (OpenMantra).
+- **Almost all real text sits on white**, so white-bubble quality decides most of what a reader sees.
+- **The white interval leaves out the white label's own precision.** All 25 white hand-check tiles were right, which still allows a precision as low as 87%. That puts white at least 85% (Manga109) and 84% (OpenMantra).
+- **The classifier agreed with the hand labels on 79 of 97 regions (81%).** Nearly all of its errors are white regions called line art, caused by leftover strokes of text the detector missed. That confusion differs by dataset, so line art is corrected per dataset.
+- **Left out of the shares:** regions too small to label, 540 (3.4%) on Manga109 and 217 (13.6%) on OpenMantra, plus 29 OpenMantra bubbles (1.8%) where the detector found no text block (1,346 + 217 + 29 = 1,592).
 - Details and caveats: `docs/exp1_findings.md`.
 
 ## Local baseline experiments
