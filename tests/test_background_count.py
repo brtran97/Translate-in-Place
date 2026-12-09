@@ -239,36 +239,153 @@ def test_sample_from_count_stratified_and_fills_shortfall():
     assert picked == sample_from_count(rows, 25, np.random.default_rng(0))
 
 
-def test_correct_writes_files(tmp_path):
+def _write_csv(path, rows):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def _run_dir(tmp_path, regions, complete=True):
     run = tmp_path / "run"
     run.mkdir()
-    regions = [{"dataset": "openmantra", "book": "b", "page": "0", "region_id": str(i), "label": lab, "box_area": a}
-               for i, (lab, a) in enumerate([("white", 100)] * 7 + [("screentone", 50)] * 3 + [("too_small", 9)])]
-    with open(run / "per_region.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(regions[0]))
-        w.writeheader()
-        w.writerows(regions)
-    labels = [{"id": 0, "dataset": "openmantra", "book": "b", "page": "0", "region_id": "0", "pred": "white", "true": "w"},
-              {"id": 1, "dataset": "openmantra", "book": "b", "page": "0", "region_id": "7", "pred": "screentone", "true": "l"},
-              {"id": 2, "dataset": "openmantra", "book": "b", "page": "0", "region_id": "8", "pred": "screentone", "true": "s"},
-              {"id": 3, "dataset": "openmantra", "book": "b", "page": "0", "region_id": "9", "pred": "screentone", "true": "x"}]
-    with open(tmp_path / "labels.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(labels[0]))
-        w.writeheader()
-        w.writerows(labels)
+    (run / "config.yaml").write_text(yaml.safe_dump({"complete": complete}))
+    _write_csv(run / "per_region.csv", regions)
+    return run
+
+
+def _reg(ds, i, lab, area=100):
+    return {"dataset": ds, "book": "b", "page": "0", "region_id": str(i), "label": lab, "box_area": area}
+
+
+def _lab(ds, i, pred, true):
+    return {"id": i, "dataset": ds, "book": "b", "page": "0", "region_id": str(i), "pred": pred, "true": true}
+
+
+def test_correct_writes_files(tmp_path):
+    regions = [_reg("openmantra", i, lab, a) for i, (lab, a) in
+               enumerate([("white", 100)] * 7 + [("screentone", 50)] * 3 + [("too_small", 9)])]
+    run = _run_dir(tmp_path, regions)
+    _write_csv(tmp_path / "labels.csv", [_lab("openmantra", 0, "white", "w"), _lab("openmantra", 7, "screentone", "l"),
+                                          _lab("openmantra", 8, "screentone", "s"), _lab("openmantra", 9, "screentone", "x"),
+                                          _lab("openmantra", 1, "white", "")])
     out = bc.correct(run, tmp_path / "labels.csv", n_boot=200)
-    assert out["n_used"] == 3 and out["n_unclear"] == 1
+    assert (out["n_used"], out["n_unclear"], out["n_blank"]) == (3, 1, 1)
     cnt = out["datasets"]["openmantra"]["count"]
     assert cnt["white"]["raw"] == 0.7 and cnt["white"]["corrected"] == 0.7
     assert cnt["line_art"]["corrected"] == pytest.approx(0.15)
     lo, hi = cnt["screentone"]["ci95"]
     assert 0.0 <= lo <= 0.15 <= hi <= 0.3
+    assert cnt["white"]["ci95"] is None  # the white bucket can't vary: no fake [0.7, 0.7]
+    # floor: white's precision at its Wilson lower bound for 1/1
+    assert cnt["white"]["floor"] == pytest.approx(0.7 * bc.wilson(1, 1)[0], abs=1e-4)
     assert out["agreement"]["white"]["all_agree"] is True
-    assert (run / "corrected.json").is_file()
     with open(run / "hand_labels.csv", newline="", encoding="utf-8") as f:
         hand = list(csv.DictReader(f))
-    assert [h["true"] for h in hand] == ["white", "line_art", "screentone", "x"]
-    assert "x0" not in hand[0]
+    assert [h["true"] for h in hand] == ["white", "line_art", "screentone", "x", ""]
+    assert "x0" not in hand[0] and "area" not in hand[0]
+    # the committed hand_labels.csv is itself a valid labels file
+    again = bc.correct(run, run / "hand_labels.csv", n_boot=200)
+    assert again["datasets"] == out["datasets"]
+
+
+def test_correct_rejects_typos_other_runs_and_incomplete_runs(tmp_path):
+    regions = [_reg("openmantra", 0, "white"), _reg("openmantra", 1, "screentone")]
+    run = _run_dir(tmp_path, regions)
+    _write_csv(tmp_path / "typo.csv", [_lab("openmantra", 0, "white", "lineart")])
+    with pytest.raises(ValueError, match="lineart"):
+        bc.correct(run, tmp_path / "typo.csv", n_boot=10)
+    _write_csv(tmp_path / "other.csv", [_lab("openmantra", 1, "line_art", "l")])  # label differs in this run
+    with pytest.raises(ValueError, match="different run"):
+        bc.correct(run, tmp_path / "other.csv", n_boot=10)
+    _write_csv(tmp_path / "missing.csv", [_lab("openmantra", 5, "white", "w")])
+    with pytest.raises(ValueError, match="missing"):
+        bc.correct(run, tmp_path / "missing.csv", n_boot=10)
+    (run / "config.yaml").write_text(yaml.safe_dump({"complete": False}))
+    _write_csv(tmp_path / "ok.csv", [_lab("openmantra", 0, "white", "w")])
+    with pytest.raises(ValueError, match="not a complete run"):
+        bc.correct(run, tmp_path / "ok.csv", n_boot=10)
+
+
+def test_correct_line_art_per_dataset_and_area_weighted(tmp_path):
+    # line_art tiles: Manga109's are really white (small boxes), OpenMantra's really line art (big boxes)
+    regions = ([_reg("manga109", i, "white") for i in range(8)] + [_reg("manga109", 8, "line_art", 10), _reg("manga109", 9, "line_art", 10)]
+               + [_reg("openmantra", 10 + i, "white") for i in range(8)]
+               + [_reg("openmantra", 18, "line_art", 300), _reg("openmantra", 19, "line_art", 300)])
+    run = _run_dir(tmp_path, regions)
+    labels = [_lab("manga109", 0, "white", "w"), _lab("openmantra", 10, "white", "w"),
+              _lab("manga109", 8, "line_art", "w"), _lab("manga109", 9, "line_art", "w"),
+              _lab("openmantra", 18, "line_art", "l"), _lab("openmantra", 19, "line_art", "l")]
+    _write_csv(tmp_path / "labels.csv", labels)
+    out = bc.correct(run, tmp_path / "labels.csv", n_boot=50)
+    m, o = out["datasets"]["manga109"], out["datasets"]["openmantra"]
+    assert m["count"]["white"]["corrected"] == 1.0 and o["count"]["line_art"]["corrected"] == 0.2
+    assert m["count_pooled"]["white"]["corrected"] == 0.9  # pooled: half the line_art tiles were white
+    ag = out["agreement_by_dataset"]["manga109"]["line_art"]
+    assert (ag["k"], ag["n"]) == (0, 2)
+    pooled = bc.correct(run, tmp_path / "labels.csv", n_boot=50, per_dataset=())
+    assert pooled["datasets"]["manga109"]["count"]["white"]["corrected"] == 0.9
+    # area weighting: pooled line_art tiles are 20 px of white vs 600 px of line art
+    a = pooled["datasets"]["manga109"]["area"]
+    assert a["line_art"]["corrected"] == pytest.approx(20 * (600 / 620) / 820, abs=1e-4)
+
+
+def test_precision_floor_moves_only_its_own_bucket():
+    tot = {"white": 900, "line_art": 100}
+    hand = [("white", "white")] * 25 + [("line_art", "white")] * 5 + [("line_art", "line_art")] * 5
+    lo = bc.wilson(25, 25)[0]
+    assert bc.precision_floor(tot, hand, "white", lo) == pytest.approx((900 * lo + 50) / 1000)
+    assert bc.precision_floor(tot, hand, "line_art", 0.2) == pytest.approx(100 * 0.2 / 1000)
+
+
+def test_run_fails_fast_on_bad_region_settings(roots, tmp_path):
+    out = tmp_path / "run"
+    for bad in ({"margin_px": -1}, {"interior": False, "margin_px": 0}):
+        cfg = _cfg(roots, out)
+        cfg["region"].update(bad)
+        with pytest.raises(ValueError):
+            bc.run(cfg, det=_Both(), log=lambda *a: None)
+        assert not out.exists()
+    cfg = _cfg(roots, out)
+    cfg["classifier"] = {"tone_fracc": 0.5}
+    with pytest.raises(ValueError, match="tone_fracc"):
+        bc.run(cfg, det=_Both(), log=lambda *a: None)
+    assert not out.exists()
+
+
+def test_summary_counts_all_pages_and_pages_with_regions(roots, tmp_path):
+    res = bc.run(_cfg(roots, tmp_path / "run"), det=_Both(), log=lambda *a: None)
+    s = res["summary"]["openmantra"]
+    assert s["n_pages"] == 2 and s["n_pages_with_regions"] == 2
+    m = res["summary"]["manga109"]
+    assert m["n_pages"] == len(bc.list_pages(_cfg(roots, tmp_path / "x"), "manga109")) >= m["n_pages_with_regions"]
+
+
+def test_cached_detector_key_and_device(tmp_path):
+    w = tmp_path / "w.pt"
+    w.write_bytes(b"weights")
+    a = bc.CachedDetector({"weights": str(w), "mask_level": 127, "device": "cpu"}, tmp_path / "c")
+    b = bc.CachedDetector({"weights": str(w), "mask_level": 200, "device": "cpu"}, tmp_path / "c")
+    c = bc.CachedDetector({"weights": str(w), "mask_level": 127, "device": "cuda"}, tmp_path / "c")
+    assert len({a.dir, b.dir, c.dir}) == 3
+    # an older cache file without a device field counts as the key's device
+    page = bc.PageRef("openmantra", "b", 0, "", ())
+    path = a._path(page)
+    path.parent.mkdir(parents=True)
+    np.savez_compressed(path, blocks=np.zeros((0, 4), np.int32), mask=np.packbits(np.zeros((4, 9), bool), axis=1),
+                        shape=np.array([4, 9]))
+    a(page, np.zeros((4, 9, 3), np.uint8))
+    assert a.device == "cpu" and a.hits == 1
+
+
+def test_sheet_and_score_guards(tmp_path):
+    from src.data.background_check import _write_sheet, score
+    with pytest.raises(ValueError, match="no regions"):
+        _write_sheet(tmp_path / "s", [], [])
+    _write_csv(tmp_path / "count_labels.csv", [{**_lab("manga109", 0, "white", "w"), "x0": 0, "y0": 0, "x1": 9, "y1": 9,
+                                               "features": "{}"}])
+    with pytest.raises(ValueError, match="train-crop"):
+        score(tmp_path / "count_labels.csv", recompute=True, manga109_root=str(tmp_path))
 
 
 def test_make_from_count_blind_sheet(roots, tmp_path, monkeypatch):

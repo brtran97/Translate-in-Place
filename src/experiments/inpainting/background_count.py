@@ -198,11 +198,18 @@ class CachedDetector:
     def __init__(self, dcfg: dict, cache_dir: str | Path):
         self.dcfg = dcfg
         self.sha = sha256(dcfg["weights"]) if Path(dcfg["weights"]).is_file() else None
-        tag = f"ctd_{self.sha[:12]}_{dcfg.get('input_size', 1024)}_{dcfg.get('conf_thresh', 0.4)}" if self.sha else "ctd"
+        self.req_device = dcfg.get("device", "cpu")
+        # everything that changes the cached (thresholded) mask is in the key; CPU and CUDA boxes differ by 1-3 px
+        tag = (f"ctd_{self.sha[:12]}_{dcfg.get('input_size', 1024)}_{dcfg.get('conf_thresh', 0.4)}"
+               f"_m{dcfg.get('mask_level', 127)}_{self.req_device}") if self.sha else "ctd"
         self.dir = Path(cache_dir) / tag
         self.model = None
-        self.device = None
+        self.devices: Counter = Counter()  # device that produced each page's detection, cached or not
         self.hits = self.misses = 0
+
+    @property
+    def device(self) -> str | None:
+        return ",".join(sorted(self.devices)) or None
 
     def _path(self, page: PageRef) -> Path:
         return self.dir / page.dataset / page.book / f"{page.index:04d}.npz"
@@ -214,15 +221,17 @@ class CachedDetector:
         self.model = ComicTextDetector(self.dcfg["weights"], repo_dir=self.dcfg.get("repo_dir", "third_party/comic-text-detector"),
                                        device=self.dcfg.get("device", "cpu"), input_size=self.dcfg.get("input_size", 1024),
                                        conf_thresh=self.dcfg.get("conf_thresh", 0.4))
-        self.device = self.model.device
 
     def __call__(self, page: PageRef, img: np.ndarray) -> tuple[list, np.ndarray]:
         path = self._path(page)
         if path.is_file():
-            z = np.load(path)
+            with np.load(path) as z:
+                h, w = (int(v) for v in z["shape"])
+                blocks = [tuple(int(v) for v in b) for b in z["blocks"]]
+                text = np.unpackbits(z["mask"], axis=1, count=w)[:h].astype(bool)
+                self.devices[str(z["device"]) if "device" in z.files else self.req_device] += 1
             self.hits += 1
-            h, w = (int(v) for v in z["shape"])
-            return [tuple(int(v) for v in b) for b in z["blocks"]], np.unpackbits(z["mask"], axis=1, count=w)[:h].astype(bool)
+            return blocks, text
         if self.model is None:
             self._load_model()
         regions, mask, _ = self.model.detect_with_raw(img)
@@ -232,8 +241,9 @@ class CachedDetector:
         tmp = path.with_name("." + path.name)
         with open(tmp, "wb") as f:
             np.savez_compressed(f, blocks=np.array(blocks, np.int32).reshape(-1, 4), mask=np.packbits(text, axis=1),
-                                shape=np.array(text.shape))
+                                shape=np.array(text.shape), device=np.array(self.model.device))
         tmp.replace(path)
+        self.devices[self.model.device] += 1
         self.misses += 1
         return blocks, text
 
@@ -253,7 +263,8 @@ def process_page(page: PageRef, det, cfg: dict, coo: list | None = None, img: np
     return regions, valids, rows, img
 
 
-def summarize(rows: list[dict]) -> dict:
+def summarize(rows: list[dict], n_pages: dict[str, int] | None = None) -> dict:
+    """Counts and shares per dataset. n_pages: pages processed per dataset (some have no text)."""
     out = {}
     for dsn in sorted({r["dataset"] for r in rows}):
         rs = [r for r in rows if r["dataset"] == dsn]
@@ -269,7 +280,8 @@ def summarize(rows: list[dict]) -> dict:
             titles[r["book"]][r["label"]] += 1
         out[dsn] = {
             "n_regions": len(rs),
-            "n_pages": len({(r["book"], r["page"]) for r in rs}),
+            "n_pages": (n_pages or {}).get(dsn),
+            "n_pages_with_regions": len({(r["book"], r["page"]) for r in rs}),
             "counts": {k: counts.get(k, 0) for k in OUT_LABELS},
             "share": {k: round(counts.get(k, 0) / n_lab, 4) if n_lab else None for k in LABELS},
             "area_share": {k: round(area[k] / tot_area, 4) if tot_area else None for k in LABELS},
@@ -311,6 +323,12 @@ def run(cfg: dict, overwrite: bool = False, pages_per_dataset: int | None = None
     pages = {d: list_pages(cfg, d) for d in cfg["datasets"]}
     if pages_per_dataset:
         pages = {d: select_pages(p, pages_per_dataset, cfg["seed"]) for d, p in pages.items()}
+    check_params(cfg.get("classifier"))
+    rc = cfg["region"]
+    if rc["margin_px"] < 0 or rc["text_dilate_px"] < 0:
+        raise ValueError("region.margin_px and region.text_dilate_px must be >= 0")
+    if not rc.get("interior", True) and rc["margin_px"] <= 0:
+        raise ValueError("region.interior false (ring only) needs margin_px > 0")
     det = det or CachedDetector(cfg["detector"], cfg["cache_dir"])
     _prepare(out_root, overwrite)
     base = {**cfg, "git_commit": _git_commit(), "python": sys.version.split()[0],
@@ -344,9 +362,9 @@ def run(cfg: dict, overwrite: bool = False, pages_per_dataset: int | None = None
         w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
         w.writeheader()
         w.writerows(rows)
-    summary = summarize(rows)
+    summary = summarize(rows, {d: len(p) for d, p in pages.items()})
     (out_root / "summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    record = {**base, "complete": True, "device": getattr(det, "device", None) or "cached",
+    record = {**base, "complete": True, "device": getattr(det, "device", None),
               "detector_cache": {"hits": getattr(det, "hits", None), "misses": getattr(det, "misses", None)},
               "seconds": round(time.time() - t0, 1)}
     (out_root / "config.yaml").write_text(yaml.safe_dump(record, sort_keys=False, allow_unicode=True))
@@ -388,12 +406,13 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     return (max(0.0, c - hw), min(1.0, c + hw))
 
 
-def correct_shares(pred_totals: dict[str, float], hand: list[tuple[str, str]]) -> dict[str, float]:
+def correct_shares(pred_totals: dict[str, float], hand: list[tuple]) -> dict[str, float]:
     """Re-split each predicted bucket by the hand labels' P(true | pred) and sum by true label.
-    pred_totals: {pred label: count or area}; hand: [(pred, true), ...] with true in LABELS."""
+    pred_totals: {pred label: count or area}; hand: [(pred, true), ...] or [(pred, true, weight), ...]
+    with true in LABELS (a weight makes P(true | pred) a weighted fraction, e.g. by box area)."""
     by_pred: dict[str, Counter] = defaultdict(Counter)
-    for p, t in hand:
-        by_pred[p][t] += 1
+    for h in hand:
+        by_pred[h[0]][h[1]] += h[2] if len(h) > 2 else 1
     est = Counter()
     for p, n in pred_totals.items():
         if n == 0:
@@ -405,62 +424,133 @@ def correct_shares(pred_totals: dict[str, float], hand: list[tuple[str, str]]) -
         for t, k in c.items():
             est[t] += n * k / tot
     s = sum(est.values())
+    if s == 0:
+        raise ValueError("nothing to correct: no labeled regions")
     return {t: est[t] / s for t in LABELS}
 
 
-def correct(run_dir: Path, labels_csv: Path, n_boot: int = 10000, seed: int = 0) -> dict:
+def precision_floor(pred_totals: dict[str, float], hand: list[tuple], label: str, lo: float) -> float:
+    """Corrected share of `label` with its own bucket's precision P(label | pred=label) at `lo`
+    (e.g. its Wilson lower bound) and every other fraction at its estimate. The bootstrap can't
+    show this uncertainty when the bucket's hand labels all agree."""
+    by_pred: dict[str, Counter] = defaultdict(Counter)
+    for h in hand:
+        by_pred[h[0]][h[1]] += h[2] if len(h) > 2 else 1
+    N = sum(pred_totals.values())
+    got = 0.0
+    for p, n in pred_totals.items():
+        c = by_pred.get(p)
+        if not n or not c:
+            continue
+        frac = c[label] / sum(c.values())
+        got += n * (min(frac, lo) if p == label else frac)
+    return got / N if N else float("nan")
+
+
+def _hand_value(raw: str) -> str:
+    """A filled-in `true` cell: a label (w/s/l/d or the full name), 'x' (unclear) or blank."""
+    from src.data.background_check import SHORT
+    t = raw.strip().lower()
+    t = SHORT.get(t, t)
+    if t in LABELS or t in ("x", ""):
+        return t
+    raise ValueError(f"unknown hand label {raw!r}: use w / s / l / d (or the full label), x, or leave it blank")
+
+
+def correct(run_dir: Path, labels_csv: Path, n_boot: int = 10000, seed: int = 0,
+            per_dataset: tuple[str, ...] = ("line_art",)) -> dict:
+    """Corrected shares from hand labels. Labels in `per_dataset` use each dataset's own hand
+    labels (their confusion differs by dataset); the others pool both datasets."""
+    rec = yaml.safe_load((run_dir / "config.yaml").read_text())
+    if not rec.get("complete"):
+        raise ValueError(f"{run_dir} is not a complete run")
     with open(run_dir / "per_region.csv", newline="", encoding="utf-8") as f:
         regions = list(csv.DictReader(f))
-    from src.data.background_check import SHORT
+    index = {(r["dataset"], r["book"], r["page"], r["region_id"]): r for r in regions}
     with open(labels_csv, newline="", encoding="utf-8") as f:
         lab = list(csv.DictReader(f))
-    hand_rows = []
+    hand_rows, bad = [], []
     for r in lab:
-        t = SHORT.get(r["true"].strip().lower(), r["true"].strip().lower())
+        key = (r["dataset"], r["book"], r["page"], r["region_id"])
+        reg = index.get(key)
+        if reg is None or reg["label"] != r["pred"]:
+            bad.append(key)
+            continue
         hand_rows.append({"dataset": r["dataset"], "book": r["book"], "page": r["page"], "region_id": r["region_id"],
-                          "pred": r["pred"], "true": t if t in LABELS else ("x" if t else "")})
-    used = [(h["pred"], h["true"]) for h in hand_rows if h["true"] in LABELS]
+                          "pred": r["pred"], "true": _hand_value(r["true"]), "area": int(reg["box_area"])})
+    if bad:
+        raise ValueError(f"{len(bad)} hand-labeled regions are missing from {run_dir} or have another label there "
+                         f"(labels made on a different run?), e.g. {bad[0]}")
+    used = [h for h in hand_rows if h["true"] in LABELS]
     rng = np.random.default_rng(seed)
-    buckets = defaultdict(list)
-    for p, t in used:
-        buckets[p].append(t)
     out: dict = {"n_hand": len(hand_rows), "n_used": len(used),
                  "n_unclear": sum(h["true"] == "x" for h in hand_rows),
-                 "agreement": {}, "datasets": {}}
-    for p in LABELS:
-        ts = buckets.get(p, [])
-        k = sum(t == p for t in ts)
-        lo, hi = wilson(k, len(ts))
-        out["agreement"][p] = {"k": k, "n": len(ts), "rate": round(k / len(ts), 4) if ts else None,
-                               "wilson95": [round(lo, 4), round(hi, 4)], "all_agree": bool(ts) and k == len(ts)}
-    for dsn in DATASETS:
-        hd = [(h["pred"], h["true"]) for h in hand_rows if h["dataset"] == dsn and h["true"] in LABELS]
-        out["agreement_" + dsn] = {"k": sum(p == t for p, t in hd), "n": len(hd)}
-    for dsn in sorted({r["dataset"] for r in regions}):
-        rs = [r for r in regions if r["dataset"] == dsn and r["label"] in LABELS]
+                 "n_blank": sum(h["true"] == "" for h in hand_rows),
+                 "per_dataset_labels": list(per_dataset), "agreement": {}, "agreement_by_dataset": {}, "datasets": {}}
+
+    def agree(hs):
         res = {}
-        for weight in ("count", "area"):
-            tot = Counter()
-            for r in rs:
-                tot[r["label"]] += 1 if weight == "count" else int(r["box_area"])
-            point = correct_shares(dict(tot), used)
+        for p in LABELS:
+            ts = [h["true"] for h in hs if h["pred"] == p]
+            k = sum(t == p for t in ts)
+            lo, hi = wilson(k, len(ts))
+            res[p] = {"k": k, "n": len(ts), "rate": round(k / len(ts), 4) if ts else None,
+                      "wilson95": [round(lo, 4), round(hi, 4)], "all_agree": bool(ts) and k == len(ts)}
+        return res
+
+    out["agreement"] = agree(used)
+    for dsn in DATASETS:
+        out["agreement_by_dataset"][dsn] = agree([h for h in used if h["dataset"] == dsn])
+
+    def shares(dsn: str, weight: str, per: tuple[str, ...], boot: bool) -> dict:
+        rs = [r for r in regions if r["dataset"] == dsn and r["label"] in LABELS]
+        tot = Counter()
+        for r in rs:
+            tot[r["label"]] += 1 if weight == "count" else int(r["box_area"])
+        tiles = [h for h in used if h["pred"] not in per or h["dataset"] == dsn]
+        hand = [(h["pred"], h["true"], 1 if weight == "count" else h["area"]) for h in tiles]
+        point = correct_shares(dict(tot), hand)
+        ag = agree(tiles)
+        raw = sum(tot.values())
+        res = {}
+        if boot:
+            buckets = defaultdict(list)
+            for h in hand:
+                buckets[h[0]].append(h)
             boots = np.empty((n_boot, len(LABELS)))
             for b in range(n_boot):
-                sample = [(p, ts[i]) for p, ts in buckets.items() for i in rng.integers(len(ts), size=len(ts))]
-                s = correct_shares(dict(tot), sample)
-                boots[b] = [s[t] for t in LABELS]
+                sample = [hs[i] for hs in buckets.values() for i in rng.integers(len(hs), size=len(hs))]
+                sb = correct_shares(dict(tot), sample)
+                boots[b] = [sb[t] for t in LABELS]
             lo, hi = np.percentile(boots, [2.5, 97.5], axis=0)
-            raw = sum(tot.values())
-            res[weight] = {t: {"raw": round(tot[t] / raw, 4), "corrected": round(point[t], 4),
-                               "ci95": [round(float(lo[j]), 4), round(float(hi[j]), 4)]} for j, t in enumerate(LABELS)}
-        out["datasets"][dsn] = res
-    out.update(n_boot=n_boot, seed=seed, pooled="confusion fractions pooled over both datasets",
-               labels_csv=str(labels_csv))
+        for j, t in enumerate(LABELS):
+            e = {"raw": round(tot[t] / raw, 4), "corrected": round(point[t], 4)}
+            if boot:
+                # an interval only where replicates vary (a bucket whose hand labels all agree can't)
+                e["ci95"] = [round(float(lo[j]), 4), round(float(hi[j]), 4)] if hi[j] - lo[j] > 1e-9 else None
+                e["floor"] = round(float(precision_floor(dict(tot), hand, t, ag[t]["wilson95"][0])), 4) if ag[t]["n"] else None
+            res[t] = e
+        return res
+
+    for dsn in sorted({r["dataset"] for r in regions}):
+        if not any(r["dataset"] == dsn and r["label"] in LABELS for r in regions):
+            out["datasets"][dsn] = None
+            continue
+        out["datasets"][dsn] = {w: shares(dsn, w, tuple(per_dataset), True) for w in ("count", "area")}
+        out["datasets"][dsn]["count_pooled"] = shares(dsn, "count", (), False)
+    out.update(n_boot=n_boot, seed=seed, labels_csv=str(labels_csv),
+               method=("each predicted label's regions re-split by P(true | pred) from the hand labels "
+                       f"(labels {list(per_dataset)} per dataset, the others pooled over both datasets), "
+                       "summed by true label. area: hand tiles weighted by box area. ci95: 2.5-97.5 percentiles "
+                       "of resampling hand labels within each predicted label (null where no replicate varies); "
+                       "it can't include the precision of a label whose hand labels all agree. floor: the share "
+                       "with that label's own precision at its Wilson 95% lower bound, every other fraction at "
+                       "its estimate."))
     (run_dir / "corrected.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     with open(run_dir / "hand_labels.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["dataset", "book", "page", "region_id", "pred", "true"])
         w.writeheader()
-        w.writerows(hand_rows)
+        w.writerows({k: h[k] for k in w.fieldnames} for h in hand_rows)
     return out
 
 
@@ -486,14 +576,18 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--labels", required=True, help="labels.csv from background_check make --from-count, filled in")
     b.add_argument("--n-boot", type=int, default=10000)
     b.add_argument("--seed", type=int, default=0)
+    b.add_argument("--per-dataset", nargs="*", default=["line_art"], choices=LABELS,
+                   help="predicted labels corrected with each dataset's own hand labels (default line_art); "
+                        "the others pool both datasets. Pass nothing to pool all")
     args = ap.parse_args(argv)
     logging.disable(logging.INFO)  # comic-text-detector sets INFO logging on import
 
     if args.cmd == "correct":
-        out = correct(Path(args.run), Path(args.labels), args.n_boot, args.seed)
-        print(json.dumps({k: out[k] for k in ("n_hand", "n_used", "n_unclear", "agreement")}, indent=1))
+        out = correct(Path(args.run), Path(args.labels), args.n_boot, args.seed, tuple(args.per_dataset))
+        print(json.dumps({k: out[k] for k in ("n_hand", "n_used", "n_unclear", "n_blank")}))
         for dsn, res in out["datasets"].items():
-            print(dsn, {t: (v["raw"], v["corrected"], v["ci95"]) for t, v in res["count"].items()})
+            if res:
+                print(dsn, {t: (v["raw"], v["corrected"], v["ci95"], v["floor"]) for t, v in res["count"].items()})
         return
 
     cfg = load_config(args.config)

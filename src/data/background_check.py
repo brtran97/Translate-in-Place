@@ -57,6 +57,9 @@ def _tile(img: np.ndarray, box: tuple[int, int, int, int], idx: int, pred: str |
 
 
 def _write_sheet(out: Path, tiles: list[np.ndarray], rows: list[dict]) -> None:
+    if not tiles:
+        raise ValueError("no regions to put on the sheet")
+    tiles = list(tiles)
     out.mkdir(parents=True, exist_ok=True)
     cols = 10
     while len(tiles) % cols:
@@ -116,7 +119,9 @@ def make_from_count(run_dir: Path, out: Path, n_per_label: int, seed: int, blind
     items = sample_from_count(per_region, n_per_label, np.random.default_rng(seed))
     pages = {(p.dataset, p.book, str(p.index)): p for d in cfg["datasets"] for p in bc.list_pages(cfg, d)}
     det = bc.CachedDetector(cfg["detector"], cfg["cache_dir"])
-    m109_root = cfg.get("manga109_root") or yaml.safe_load(Path(cfg["manga109_config"]).read_text())["root"]
+    m109_root = None
+    if "manga109" in cfg["datasets"]:
+        m109_root = cfg.get("manga109_root") or yaml.safe_load(Path(cfg["manga109_config"]).read_text())["root"]
     tiles, rows = [], []
     for i, it in enumerate(items):
         page = pages[(it["dataset"], it["book"], it["page"])]
@@ -180,6 +185,9 @@ def make(manga109_cfg: str, out: Path, n_per_label: int, seed: int, params: dict
 def score(path: Path, params: dict | None = None, recompute: bool = False, manga109_root: str | None = None) -> dict:
     with open(path, newline="", encoding="utf-8") as f:
         rows = [r for r in csv.DictReader(f)]
+    if recompute and rows and "dataset" in rows[0]:
+        raise ValueError("--recompute is for train-crop sheets only: a background-count sheet's regions need "
+                         "their text masked out (rerun background_count with new thresholds instead)")
     ds = Manga109(manga109_root) if recompute else None
     pairs = []
     for r in rows:
