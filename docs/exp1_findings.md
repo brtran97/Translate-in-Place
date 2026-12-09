@@ -8,6 +8,110 @@ Observations from building and running the text-removal evaluation that may be u
 - **Confidence intervals for PSNR** resample the per-sample errors (MSE), recompute the mean MSE, and convert it to PSNR afterwards. Don't resample per-sample PSNR values.
 - **All image metrics are scored inside the fixed per-sample region E** = box mask ∪ pixel mask dilated 5 px, the same for every method and inference mask (see CLAUDE.md, Core experiment 1).
 
+## 2026-12-09: stage 1 on real pages (residual-text score, C0–C2) and its blind hand-check
+
+**Status:** measured on the frozen real-page set: all 214 OpenMantra pages plus 110 Manga109 test pages (`configs/data/real_pages.csv`, SHA-256 `2e04ac74…`), 3 inference masks.
+- **Run:** all three conditions in one Explorer job (12523210) on a Tesla P100-PCIE-12GB at commit 1d19123, 1 h 31 min in total. The detector ran on CUDA for every input and output page.
+- **Results:** `results/inpainting/{telea,big_lama,community_lama}_real/`, with the paired page bootstrap (10,000 replicates, seed 0, per dataset) in `results/inpainting/stage1_real/`.
+- **Hand-check:** 225 tiles on 20 pages, labeled blind by the user the same day (`stage1_real/hand_check.json`).
+- **Decisions:** decision log E1-21 to E1-25 and E1-28.
+
+**What the score is** (E1-21):
+- **Gate:** for each detector block on the input page, the detector runs again on the output. The block counts only if text is found there again (an output block, or ≥ 20 raw text-mask px).
+- **Count:** manga-ocr reads the same crop on the input and on every output. Letters and digits are counted, capped at the block's input count.
+- **Residual ratio** = Σ letters out / Σ letters in, per dataset. Lower is better.
+
+**Residual ratio, % of input letters still found** (95% paired page-bootstrap interval):
+
+| Dataset | Mask | Telea (C0) | big-lama (C1) | community LaMa (C2)* |
+|---|---|---|---|---|
+| OpenMantra (214 pages, 1,599 regions, 13,886 letters) | pixel | 0.42 [0.20, 0.70] | 2.56 [1.83, 3.37] | 4.59 [3.68, 5.61] |
+| | pixel_dil5 | 0.12 [0.01, 0.25] | 0.27 [0.10, 0.49] | 12.70 [10.61, 14.93] |
+| | box | 0.33 [0.13, 0.58] | 1.99 [1.43, 2.65] | **41.68** [38.42, 45.02] |
+| Manga109 test (110 pages, 1,771 regions, 20,413 letters) | pixel | 1.17 [0.82, 1.56] | 5.73 [4.61, 6.93] | 3.92 [3.10, 4.83] |
+| | pixel_dil5 | 0.30 [0.12, 0.52] | 0.98 [0.67, 1.32] | 4.85 [3.99, 5.81] |
+| | box | 0.66 [0.37, 1.00] | 6.06 [5.12, 7.10] | **18.28** [15.70, 21.06] |
+
+\* C2's training data is undocumented and may include Manga109 or OpenMantra. Manga109 numbers carry the caveat that the detector was trained partly on Manga109-s (D-4).
+
+Share of regions flagged, same order (pixel / pixel_dil5 / box):
+- **OpenMantra:**
+  - C0: 1.2 / 0.4 / 1.3%
+  - C1: 4.9 / 0.8 / 4.8%
+  - C2: 9.7 / 29.4 / 60.0%
+- **Manga109:**
+  - C0: 3.2 / 1.2 / 2.5%
+  - C1: 11.0 / 2.7 / 15.1%
+  - C2: 9.1 / 17.2 / 40.4%
+
+The OCR-free raw-pixel ratio ranks the conditions the same way. Every column is in `stage1_real/table.csv` (also letters per page and punctuation), and the paired differences are in `comparisons.csv`.
+
+**Headlines from the score:**
+- **C0 < C1 < C2 almost everywhere,** and every method difference excludes zero. The exception is Manga109 with the tight pixel mask, where C2 < C1 (−1.81 points [−2.56, −1.10]).
+- **C2 with the box mask is far worst:** 41.7% on OpenMantra, 18.3% on Manga109. With the box mask, the whole detector block is inside the hole; only the OCR crop's 4 px margin lies outside it. So what the score finds is almost all text-like marks that C2 painted into the hole, not original text that survived. This is the synthetic finding that C2 draws marks into empty bubbles (entry below, 2026-12-08), now on real pages. Without the cap, the C2 box count would be 7,475 letters instead of 5,788 on OpenMantra.
+- **Inference mask (H4):**
+  - For C0 and C1, pixel_dil5 has the lowest ratio on both datasets. Every difference from it excludes zero except Telea's pixel_dil5 vs. box on OpenMantra (+0.22 [−0.03, +0.49]).
+  - For C1, pixel vs. box doesn't separate.
+  - For C2, the tight pixel mask is best on OpenMantra (box is worst by a wide margin). On Manga109, pixel and pixel_dil5 can't be told apart (+0.94 [−0.08, +1.96]).
+  - This matches the synthetic result for LaMa: dilated pixel mask best, a tight mask makes LaMa redraw the text.
+- **Regions with no letters in:** 33 on OpenMantra and 38 on Manga109. All of them are punctuation-only. They add nothing to Σ letters in.
+- **Other counts:**
+  - Pages with no kept region: 5 OpenMantra pages, which have no bubbles.
+  - Sound-effect blocks dropped by the COO rule: 45, all on Manga109.
+
+**Blind hand-check** (E1-25; one labeler; tiles show input | output, with the method, mask, score flag and OCR text hidden):
+
+| Label | Tiles | Score flagged |
+|---|---|---|
+| `t` readable leftover text | 1 (0.4% of 223 labeled, Wilson 0.1–2.5%) | 1 of 1 |
+| `m` visible marks: leftover fragments or fill artifacts that don't match the original art | 122 (55%) | 29 of 122 (30 of 123 with the `t`): 24% [18, 33] |
+| `0` clean | 100 | 1 of 100: 1.0% [0.2, 5.5] |
+| `x` unclear | 2 | excluded |
+
+- **Readable leftover text is rare, and the score finds what there is.** Only 1 tile of 223 had a readable character left: a C2 box-mask tile, which the score flagged. False flags are 1 in 100.
+  - So the low C0/C1 numbers above are believable: very little readable text survives.
+  - The score's recall on readable text can't be estimated from one tile (Wilson 21–100%), but there is almost nothing left for it to miss.
+- **Visible artifacts are common, and the score isn't built for them.**
+  - What `m` covers: as applied by the labeler, it covers fill artifacts (smooth blended patches, fills that don't line up with the surrounding art) as well as fragments of the old lettering. Most of the `m` tiles are artifacts, not text.
+  - The score flags 24% of them. On 92 of the 122 `m` tiles the detector's raw text mask is empty, so no gate threshold could recover them: they don't look like text to the detector.
+  - Don't report the 24% as an undercount of leftover text. It is "the share of visibly imperfect regions the score flags".
+- **Where the flagged artifacts come from:** the score catches text-like artifacts. It flags 44% of C2's `m` tiles (23 of 52) but only about 10% of Telea's (3 of 30) and big-lama's (4 of 41).
+- **Telea: a low score doesn't mean a good fill.**
+  - The labeler noticed, before unblinding, tiles with a smooth blended background that looked distinct and out of place. They were Telea. On Manga109 with the box mask, 16 of Telea's 27 tiles are `m`.
+  - Tile 24 is an example: a smooth grey smear where a character sat near the bubble edge. The score gave Telea + box on Manga109 0.66%.
+  - Why: Telea spreads the surrounding colours into the hole, and a smooth smear contains nothing text-like for the detector to find. On flat white bubbles the same spreading is exactly right, which is why Telea also has many clean tiles.
+- **By eye, C0 and C1 leave marks on about the same share of tiles,** 47% (30/64) and 48% (41/86), against 71% (52/73) for C2. The score instead ranks Telea clearly below big-lama.
+  - These shares are descriptive only. The hand-check shows each page at one method × mask combo, so the three methods are seen on different pages and masks, not paired.
+- **The mask ranking agrees with the eye:** marks on 25% of pixel_dil5 tiles (15/60), 59% of pixel (38/64) and 71% of box (70/99).
+
+**How to read the real-page score in the report** (E1-28):
+- **It answers "is the text gone?"** More exactly: does anything the detector recognizes as text remain? It does not answer "does the fill look right?". That question is measured on the synthetic set (PSNR / SSIM / LPIPS against the clean target). There, LaMa is far ahead of Telea on textured backgrounds, while all methods are near-exact on white bubbles.
+- **Safe claims:**
+  - Readable leftover text is rare for every method (hand-check).
+  - C2 adds text-like marks, most with the box mask.
+  - pixel_dil5 is the best mask for C0 and C1.
+- **Not a safe claim:** "Telea removes text better than big-lama". Telea leaves less *text-like* residue, but its smooth fills are visibly wrong on lines, tone and grey (hand-check, synthetic LPIPS).
+- **Per background type:** the rows in `table.csv` are descriptive only. On real text, the classifier's line_art label is mostly white regions with leftover strokes (E1-18), and screentone and dark fill sit on 2–16 pages.
+
+**Consequence for stage 2 (H3):** with pixel_dil5, big-lama already leaves under 1% of letters on both datasets. A fine-tuned C3/C4 can barely improve the score there; a real-page gain would show up in fill artifacts, which the score doesn't measure. How H3 is tested on real pages is an open stage 2 design question (Exp. 1 plan).
+
+**Train-page observations (gate setting, before the frozen run; E1-21, E1-22):**
+- **The gate is needed:** without it, manga-ocr reads 40–70% as many letters on cleaned pages as on the originals.
+- **C2's box-mask marks already showed on 20 train pages:** 100 vs. 33 of 350 regions flagged at G = 100, and the ranking held for every G from 0 to 300.
+- **A sound-effect block that just missed the cutoff:** `バタ`, at 0.48 COO coverage under the 0.5 cutoff, stays on every output and counts for every method alike.
+
+**Reproduce:**
+```
+# Explorer, one P100 job (~1.5 h, ~1.6 GB of PNGs per run, kept on Explorer)
+bash scripts/hpc/submit.sh --gpu p100 scripts/hpc/run_real.sbatch configs/inpainting/{telea,big_lama,community_lama}.yaml
+# Mac, after copying each run folder without outputs/
+python -m src.experiments.inpainting.real_pages compare --runs results/inpainting/{telea,big_lama,community_lama}_real --out results/inpainting/stage1_real
+# hand-check: needs each run's outputs/regions.jsonl and the ~20 PNGs that check make lists
+python -m src.experiments.inpainting.real_pages check make --runs results/inpainting/{telea,big_lama,community_lama}_real
+python -m src.experiments.inpainting.real_pages check score
+```
+The sheets, `labels.csv` and `key.json` are in `results/debug/real_pages_check/` (gitignored: the tiles are crops of licensed pages).
+
 ## 2026-12-09: background count of real text regions
 
 **Status:** measured on every text region of the Manga109 test split (11 titles, 1,093 pages, 15,878 annotated boxes) and all of OpenMantra (214 pages, 1,592 bubbles), then hand-checked on 100 regions (user, 2026-12-09). Correction revised after the PR #18 review (2026-12-09): line_art is corrected per dataset, the area correction weights tiles by box area, and white gets a precision floor. Results in `results/inpainting/background_count/` (`summary.json`, `per_region.csv`, `corrected.json`, `hand_labels.csv`). Mac CPU. Detection ran at commit 58b6996 and is cached. The final runs (from the cache, with identical `per_region.csv`) are at commit aeb14ee; their `-dirty` flag comes only from the tracked result files being rewritten by the runs themselves. Decisions: decision log E1-16 to E1-20.

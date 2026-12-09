@@ -222,6 +222,29 @@ python -m src.experiments.inpainting.compare \
 - It refuses runs that aren't paired: different samples, evaluation regions, holes or inference masks, a missing row, an incomplete run (no `summary.json`), or a different device or GPU. It also refuses rows without a Manga109 book and page, so it never quietly resamples single crops instead of pages. Every check runs before an earlier result in `--out` is cleared.
 - Caveats for the report: crops from one title are still correlated (11 test titles, too few to resample), and no multiple-comparison correction is applied.
 
+#### Real pages: residual-text score
+
+Real pages have no clean ground truth, so they're scored by what text remains. For each comic-text-detector block on the input page, the detector runs again on the inpainted page. If it finds text there (an output block, or ≥ 20 raw text-mask pixels), manga-ocr reads the block's crop. Letters and digits are counted, capped at the block's own input count. The residual ratio is Σ letters out / Σ letters in. The page set is frozen in `configs/data/real_pages.csv`: all 214 OpenMantra pages plus 10 seeded pages per Manga109 test title.
+
+```bash
+# on Explorer: C0–C2 in one P100 job (~1.5 h; inpainted PNGs stay in each run's outputs/ on Explorer)
+bash scripts/hpc/submit.sh --gpu p100 scripts/hpc/run_real.sbatch configs/inpainting/{telea,big_lama,community_lama}.yaml
+
+# on the laptop, after copying each run folder (without outputs/): paired page bootstrap per dataset
+python -m src.experiments.inpainting.real_pages compare \
+    --runs results/inpainting/{telea,big_lama,community_lama}_real --out results/inpainting/stage1_real
+
+# blind hand-check: contact sheets + labels.csv in results/debug/real_pages_check/, then score the labels
+python -m src.experiments.inpainting.real_pages check make --runs results/inpainting/{telea,big_lama,community_lama}_real
+python -m src.experiments.inpainting.real_pages check score
+
+python -m src.experiments.inpainting.real_pages run --config configs/inpainting/telea.yaml --debug   # 5 pages, CPU
+```
+
+- Each run writes `config.yaml`, `per_page.csv`, `per_region.csv` (counts only: no coordinates, no OCR text) and `summary.json` to `results/inpainting/<config stem>_real/`.
+- `compare` refuses runs that are incomplete or made on a different page list, GPU, detector, OCR model or gate setting.
+- Settings (gate, OCR, sound-effect cutoff) are in `configs/data/real_pages.yaml`. They were fixed on Manga109 train pages before the frozen pages were run.
+
 ### Experiment 2: Context-aware translation
 TODO
 
@@ -258,6 +281,25 @@ Share of real text regions by background type, as labeled by our classifier → 
 - **The classifier agreed with the hand labels on 79 of 97 regions (81%).** Nearly all of its errors are white regions called line art, caused by leftover strokes of text the detector missed. That confusion differs by dataset, so line art is corrected per dataset.
 - **Left out of the shares:** regions too small to label, 540 (3.4%) on Manga109 and 217 (13.6%) on OpenMantra, plus 29 OpenMantra bubbles (1.8%) where the detector found no text block (1,346 + 217 + 29 = 1,592).
 - Details and caveats: `docs/exp1_findings.md`.
+
+### Experiment 1, stage 1: zero-shot text removal on real pages
+
+Residual-text score: % of the input page's letters still found as text after inpainting, with 95% paired page-bootstrap intervals. Lower is better. All runs on one NVIDIA P100.
+
+| Dataset | Mask | Telea (C0) | big-lama (C1) | community LaMa (C2)* |
+|---|---|---|---|---|
+| OpenMantra (214 pages) | pixel dilated 5 px | 0.12 [0.01, 0.25] | 0.27 [0.10, 0.49] | 12.70 [10.61, 14.93] |
+| | box | 0.33 [0.13, 0.58] | 1.99 [1.43, 2.65] | 41.68 [38.42, 45.02] |
+| Manga109 test (110 pages) | pixel dilated 5 px | 0.30 [0.12, 0.52] | 0.98 [0.67, 1.32] | 4.85 [3.99, 5.81] |
+| | box | 0.66 [0.37, 1.00] | 6.06 [5.12, 7.10] | 18.28 [15.70, 21.06] |
+
+\* C2's training data is undocumented and may include Manga109 or OpenMantra. The detector was trained partly on Manga109-s.
+
+- **The score measures whether text is gone, not whether the fill looks right.** In a blind hand-check of 225 regions, readable leftover text appeared on 1 tile, but visible fill artifacts on 55%. The score flags only 24% of those, mostly the community model's text-like marks.
+  - So Telea's low score doesn't make it the best remover: its smooth fills look wrong on lines and screentone, which the synthetic results above measure.
+- **The community model paints text-like marks into the hole,** most with the box mask, as on the synthetic white bubbles.
+- **The dilated pixel mask is best for Telea and big-lama.**
+- The tight pixel mask, every metric and all paired differences: `results/inpainting/stage1_real/`. Interpretation and caveats: `docs/exp1_findings.md`.
 
 ## Local baseline experiments
 

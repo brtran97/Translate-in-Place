@@ -1,0 +1,368 @@
+{
+ "n_tiles": 225,
+ "counts": {
+  "0": 100,
+  "m": 122,
+  "x": 2,
+  "t": 1
+ },
+ "recall_t": {
+  "k": 1,
+  "n": 1,
+  "rate": 1.0,
+  "wilson95": [
+   0.2065,
+   1.0
+  ]
+ },
+ "recall_t_letters": {
+  "k": 1,
+  "n": 1,
+  "rate": 1.0,
+  "wilson95": [
+   0.2065,
+   1.0
+  ]
+ },
+ "recall_t_or_m": {
+  "k": 30,
+  "n": 123,
+  "rate": 0.2439,
+  "wilson95": [
+   0.1765,
+   0.3268
+  ]
+ },
+ "false_flag_0": {
+  "k": 1,
+  "n": 100,
+  "rate": 0.01,
+  "wilson95": [
+   0.0018,
+   0.0545
+  ]
+ },
+ "by_dataset": {
+  "manga109": {
+   "counts": {
+    "m": 97,
+    "0": 64,
+    "x": 1
+   },
+   "recall_t": {
+    "k": 0,
+    "n": 0,
+    "rate": null,
+    "wilson95": null
+   },
+   "recall_t_letters": {
+    "k": 0,
+    "n": 0,
+    "rate": null,
+    "wilson95": null
+   },
+   "recall_t_or_m": {
+    "k": 24,
+    "n": 97,
+    "rate": 0.2474,
+    "wilson95": [
+     0.1723,
+     0.3418
+    ]
+   },
+   "false_flag_0": {
+    "k": 1,
+    "n": 64,
+    "rate": 0.0156,
+    "wilson95": [
+     0.0028,
+     0.0833
+    ]
+   }
+  },
+  "openmantra": {
+   "counts": {
+    "0": 36,
+    "m": 25,
+    "x": 1,
+    "t": 1
+   },
+   "recall_t": {
+    "k": 1,
+    "n": 1,
+    "rate": 1.0,
+    "wilson95": [
+     0.2065,
+     1.0
+    ]
+   },
+   "recall_t_letters": {
+    "k": 1,
+    "n": 1,
+    "rate": 1.0,
+    "wilson95": [
+     0.2065,
+     1.0
+    ]
+   },
+   "recall_t_or_m": {
+    "k": 6,
+    "n": 26,
+    "rate": 0.2308,
+    "wilson95": [
+     0.1103,
+     0.4205
+    ]
+   },
+   "false_flag_0": {
+    "k": 0,
+    "n": 36,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.0964
+    ]
+   }
+  }
+ },
+ "by_run": {
+  "big_lama_real": {
+   "counts": {
+    "0": 45,
+    "m": 41
+   },
+   "recall_t": {
+    "k": 0,
+    "n": 0,
+    "rate": null,
+    "wilson95": null
+   },
+   "recall_t_letters": {
+    "k": 0,
+    "n": 0,
+    "rate": null,
+    "wilson95": null
+   },
+   "recall_t_or_m": {
+    "k": 4,
+    "n": 41,
+    "rate": 0.0976,
+    "wilson95": [
+     0.0386,
+     0.2255
+    ]
+   },
+   "false_flag_0": {
+    "k": 0,
+    "n": 45,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.0787
+    ]
+   }
+  },
+  "community_lama_real": {
+   "counts": {
+    "m": 51,
+    "0": 21,
+    "x": 1,
+    "t": 1
+   },
+   "recall_t": {
+    "k": 1,
+    "n": 1,
+    "rate": 1.0,
+    "wilson95": [
+     0.2065,
+     1.0
+    ]
+   },
+   "recall_t_letters": {
+    "k": 1,
+    "n": 1,
+    "rate": 1.0,
+    "wilson95": [
+     0.2065,
+     1.0
+    ]
+   },
+   "recall_t_or_m": {
+    "k": 23,
+    "n": 52,
+    "rate": 0.4423,
+    "wilson95": [
+     0.3159,
+     0.5766
+    ]
+   },
+   "false_flag_0": {
+    "k": 1,
+    "n": 21,
+    "rate": 0.0476,
+    "wilson95": [
+     0.0085,
+     0.2267
+    ]
+   }
+  },
+  "telea_real": {
+   "counts": {
+    "0": 34,
+    "m": 30,
+    "x": 1
+   },
+   "recall_t": {
+    "k": 0,
+    "n": 0,
+    "rate": null,
+    "wilson95": null
+   },
+   "recall_t_letters": {
+    "k": 0,
+    "n": 0,
+    "rate": null,
+    "wilson95": null
+   },
+   "recall_t_or_m": {
+    "k": 3,
+    "n": 30,
+    "rate": 0.1,
+    "wilson95": [
+     0.0346,
+     0.2562
+    ]
+   },
+   "false_flag_0": {
+    "k": 0,
+    "n": 34,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.1015
+    ]
+   }
+  }
+ },
+ "by_mask": {
+  "box": {
+   "counts": {
+    "0": 29,
+    "m": 69,
+    "x": 1,
+    "t": 1
+   },
+   "recall_t": {
+    "k": 1,
+    "n": 1,
+    "rate": 1.0,
+    "wilson95": [
+     0.2065,
+     1.0
+    ]
+   },
+   "recall_t_letters": {
+    "k": 1,
+    "n": 1,
+    "rate": 1.0,
+    "wilson95": [
+     0.2065,
+     1.0
+    ]
+   },
+   "recall_t_or_m": {
+    "k": 21,
+    "n": 70,
+    "rate": 0.3,
+    "wilson95": [
+     0.2054,
+     0.4154
+    ]
+   },
+   "false_flag_0": {
+    "k": 0,
+    "n": 29,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.117
+    ]
+   }
+  },
+  "pixel": {
+   "counts": {
+    "m": 38,
+    "0": 26
+   },
+   "recall_t": {
+    "k": 0,
+    "n": 0,
+    "rate": null,
+    "wilson95": null
+   },
+   "recall_t_letters": {
+    "k": 0,
+    "n": 0,
+    "rate": null,
+    "wilson95": null
+   },
+   "recall_t_or_m": {
+    "k": 4,
+    "n": 38,
+    "rate": 0.1053,
+    "wilson95": [
+     0.0417,
+     0.2413
+    ]
+   },
+   "false_flag_0": {
+    "k": 0,
+    "n": 26,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.1287
+    ]
+   }
+  },
+  "pixel_dil5": {
+   "counts": {
+    "0": 45,
+    "m": 15,
+    "x": 1
+   },
+   "recall_t": {
+    "k": 0,
+    "n": 0,
+    "rate": null,
+    "wilson95": null
+   },
+   "recall_t_letters": {
+    "k": 0,
+    "n": 0,
+    "rate": null,
+    "wilson95": null
+   },
+   "recall_t_or_m": {
+    "k": 5,
+    "n": 15,
+    "rate": 0.3333,
+    "wilson95": [
+     0.1518,
+     0.5829
+    ]
+   },
+   "false_flag_0": {
+    "k": 1,
+    "n": 45,
+    "rate": 0.0222,
+    "wilson95": [
+     0.0039,
+     0.1157
+    ]
+   }
+  }
+ },
+ "labels": "0 clean, t readable leftover text, m marks/fragments, x unclear (x excluded from every rate)",
+ "design": "blind: run, mask, flag and OCR hidden from the sheet and labels.csv; input | output tiles"
+}

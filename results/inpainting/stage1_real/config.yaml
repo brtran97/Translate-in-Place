@@ -1,0 +1,6 @@
+runs:
+- results/inpainting/telea_real
+- results/inpainting/big_lama_real
+- results/inpainting/community_lama_real
+n_boot: 10000
+seed: 0
