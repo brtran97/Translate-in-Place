@@ -1,0 +1,34 @@
+manga109_config: configs/data/manga109.yaml
+split: test
+openmantra_root: data/openmantra
+datasets:
+- manga109
+- openmantra
+out_root: results/inpainting/background_count_m3
+cache_dir: data/cache/background_count
+seed: 0
+region:
+  margin_px: 3
+  interior: true
+  text_dilate_px: 3
+  colour_frac_max: 0.01
+detector:
+  weights: checkpoints/comictextdetector.pt
+  repo_dir: third_party/comic-text-detector
+  device: cpu
+  input_size: 1024
+  conf_thresh: 0.4
+  mask_level: 127
+classifier: {}
+git_commit: a5346a43831c2c872272a8e66b6392495847ca61
+python: 3.14.7
+detector_sha256: 1f90fa60aeeb1eb82e2ac1167a66bf139a8a61b8780acd351ead55268540cccb
+pages:
+  manga109: 1093
+  openmantra: 214
+complete: true
+device: cached
+detector_cache:
+  hits: 1307
+  misses: 0
+seconds: 21.2

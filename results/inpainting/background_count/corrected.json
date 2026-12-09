@@ -1,0 +1,201 @@
+{
+ "n_hand": 100,
+ "n_used": 97,
+ "n_unclear": 3,
+ "agreement": {
+  "white": {
+   "k": 25,
+   "n": 25,
+   "rate": 1.0,
+   "wilson95": [
+    0.8668,
+    1.0
+   ],
+   "all_agree": true
+  },
+  "screentone": {
+   "k": 22,
+   "n": 23,
+   "rate": 0.9565,
+   "wilson95": [
+    0.7901,
+    0.9923
+   ],
+   "all_agree": false
+  },
+  "line_art": {
+   "k": 8,
+   "n": 25,
+   "rate": 0.32,
+   "wilson95": [
+    0.172,
+    0.5159
+   ],
+   "all_agree": false
+  },
+  "dark_fill": {
+   "k": 24,
+   "n": 24,
+   "rate": 1.0,
+   "wilson95": [
+    0.862,
+    1.0
+   ],
+   "all_agree": true
+  }
+ },
+ "datasets": {
+  "manga109": {
+   "count": {
+    "white": {
+     "raw": 0.8778,
+     "corrected": 0.937,
+     "ci95": [
+      0.9159,
+      0.9582
+     ]
+    },
+    "screentone": {
+     "raw": 0.0088,
+     "corrected": 0.0211,
+     "ci95": [
+      0.0084,
+      0.0373
+     ]
+    },
+    "line_art": {
+     "raw": 0.1058,
+     "corrected": 0.0342,
+     "ci95": [
+      0.0169,
+      0.055
+     ]
+    },
+    "dark_fill": {
+     "raw": 0.0076,
+     "corrected": 0.0076,
+     "ci95": [
+      0.0076,
+      0.0076
+     ]
+    }
+   },
+   "area": {
+    "white": {
+     "raw": 0.8631,
+     "corrected": 0.9241,
+     "ci95": [
+      0.9023,
+      0.9458
+     ]
+    },
+    "screentone": {
+     "raw": 0.0151,
+     "corrected": 0.0275,
+     "ci95": [
+      0.0144,
+      0.0412
+     ]
+    },
+    "line_art": {
+     "raw": 0.1088,
+     "corrected": 0.0355,
+     "ci95": [
+      0.0174,
+      0.0566
+     ]
+    },
+    "dark_fill": {
+     "raw": 0.013,
+     "corrected": 0.013,
+     "ci95": [
+      0.013,
+      0.013
+     ]
+    }
+   }
+  },
+  "openmantra": {
+   "count": {
+    "white": {
+     "raw": 0.9599,
+     "corrected": 0.9753,
+     "ci95": [
+      0.9698,
+      0.9808
+     ]
+    },
+    "screentone": {
+     "raw": 0.0111,
+     "corrected": 0.014,
+     "ci95": [
+      0.0107,
+      0.0177
+     ]
+    },
+    "line_art": {
+     "raw": 0.0275,
+     "corrected": 0.0093,
+     "ci95": [
+      0.0044,
+      0.0148
+     ]
+    },
+    "dark_fill": {
+     "raw": 0.0015,
+     "corrected": 0.0015,
+     "ci95": [
+      0.0015,
+      0.0015
+     ]
+    }
+   },
+   "area": {
+    "white": {
+     "raw": 0.9127,
+     "corrected": 0.9432,
+     "ci95": [
+      0.9323,
+      0.9541
+     ]
+    },
+    "screentone": {
+     "raw": 0.0261,
+     "corrected": 0.0315,
+     "ci95": [
+      0.0249,
+      0.0391
+     ]
+    },
+    "line_art": {
+     "raw": 0.0544,
+     "corrected": 0.0185,
+     "ci95": [
+      0.0087,
+      0.0284
+     ]
+    },
+    "dark_fill": {
+     "raw": 0.0068,
+     "corrected": 0.0068,
+     "ci95": [
+      0.0068,
+      0.0068
+     ]
+    }
+   }
+  }
+ },
+ "agreement_manga109": {
+  "k": 49,
+  "n": 61
+ },
+ "agreement_openmantra": {
+  "k": 30,
+  "n": 36
+ },
+ "n_boot": 10000,
+ "seed": 0,
+ "pooled": "confusion fractions pooled over both datasets",
+ "labels_csv": "results/debug/background_count_check/labels.csv"
+}

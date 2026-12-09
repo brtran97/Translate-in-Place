@@ -34,6 +34,9 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | E1-11 | The residual-text score reuses the same detector, so it likely undercounts leftover text. |
 | E1-6 | Development numbers from the ONNX 24-crop baselines (PR #8) are not reported results. |
 | PL-4 | Sound effects drawn into the art are out of scope. |
+| E1-16 | Background count: "white" includes text on plain paper, not only in bubbles (not the same as the synthetic white_bubble). OpenMantra regions come from the detector (1.8% of bubbles had no block). 3.4% (Manga109) / 13.6% (OpenMantra) of regions are too small to label. |
+| E1-18 | Background hand-check: one labeler, predicted label visible; 79/97 (81%) agreement on real text regions, line_art only 8/25. |
+| E1-20 | Corrected background shares lean toward the raw ones (labels visible); dark_fill has no bootstrap interval (Wilson 86–100% agreement). |
 
 ---
 
@@ -302,6 +305,71 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Why:** comparisons are paired, and two models' per-crop scores correlate strongly (r = 0.95 for C1 vs. C2 LPIPS on dark fill), so difference intervals are narrow: C2 − C1 LPIPS on dark fill has width 0.017 (unpaired: ~0.076), similar to screentone's 0.021 with 64 crops. Non-significant dark-fill differences are therefore near zero, not unresolved.
 **Alternatives:** generate more crops from smaller native windows. Revisit if a stage 2 difference on dark fill is below ~0.01 LPIPS.
 **Report:** Methods (sample sizes) and Caveat (S-8): say that intervals are paired and give their widths.
+
+### E1-16: Background count: regions and the pixels classified
+**Date:** 2026-12-08 · **Decided by:** brtran97 · **Source:** plan `2026-12-08-background-count.md`, branch `feature/background-count`
+**Decision:**
+- **Manga109:** one region per annotated text box, with no margin.
+- **OpenMantra:** its boxes cover the whole bubble, so a bubble's region is the union of the comic-text-detector blocks whose centre lies inside the bubble box, clipped to it. A bubble with no such block is `undetected`.
+- **Pixels classified:** the region minus the detector's refined text mask **dilated 3 px**, minus the other regions' boxes, minus the COO sound-effect polygons. Under 256 pixels left → `too_small`.
+- The classifier is the one from S-9, unchanged.
+
+**Why:**
+- The full OpenMantra box includes the bubble outline and the art at its corners, which would push white bubbles toward line_art.
+- The dilation was 5 px (the pipeline / E value) in the plan. On the debug pages it left 15% of Manga109 and 34% of OpenMantra regions `too_small`, mostly short bubble text, which biases white down. 3 px kept the art labels identical (40-page check) and cut `too_small` to 3.4%.
+
+**Alternatives:**
+- Classifying the full OpenMantra box (rejected, see Why).
+- A ring around the box instead of its inside (rejected: the ring reaches bubble outlines, and line_art rose to 26–53% on pages that are nearly all bubbles).
+- A 3 or 8 px margin (more line_art for the same reason; 3 px kept as a sensitivity run, with dilation 5).
+
+**Report:** Methods (one paragraph). Caveat: see the index.
+
+### E1-17: Background count scope and outputs
+**Date:** 2026-12-08 · **Decided by:** brtran97 · **Source:** plan `2026-12-08-background-count.md`
+**Decision:**
+- Every page of the Manga109 test split (15,878 boxes) and of OpenMantra (1,592 bubbles), not only the 110-page real-page set. The per-region CSV allows that subset later.
+- Run on the Mac CPU, with the device logged. E1-14's P100 rule covers inpainting comparisons, not this.
+- `per_region.csv` holds ids, labels and features, but no coordinates (Manga109 box coordinates would reproduce the annotations). Detector output is cached under `data/cache/` (gitignored).
+
+**Report:** Methods (data line).
+
+### E1-18: Hand-check of the background count
+**Date:** 2026-12-08 (design), 2026-12-09 (labels) · **Decided by:** brtran97 · **Source:** conversation 2026-12-08, `results/inpainting/background_count/hand_labels.csv`
+**Decision:**
+- 100 regions, 25 per predicted label, half per dataset where possible (OpenMantra has only 2 dark_fill regions, so Manga109 supplied 23), drawn at random with seed 0.
+- Pages shown on the debug overlays were excluded from the sample.
+- Labeled by one person (brtran97) **with the predicted label visible**, as in the train check (S-9). `x` = unclear, including a box that covers more than one bubble.
+
+**Why:** the user chose to label as in the train check. A blind sheet was tried, but its CSV still listed the prediction, so it wasn't blind. A second labeler was considered and skipped.
+**Outcome:**
+- 79/97 agree (81%), 3 unclear. Manga109 49/61, OpenMantra 30/36.
+- Per predicted label: white 25/25, screentone 22/23, dark_fill 24/24, line_art 8/25. 14 of the line_art tiles were white: leftover strokes of undetected text, or bubble outlines.
+
+**Alternatives:** a blind check (abandoned, see Why); a second labeler on 30 tiles for inter-rater agreement (skipped).
+**Report:** Methods (hand-check). Caveat: one labeler, prediction visible, so the agreement may be overstated.
+
+### E1-19: No retuning of the background classifier on test titles
+**Date:** 2026-12-08 · **Decided by:** brtran97 · **Source:** plan `2026-12-08-background-count.md`
+**Decision:** the classifier thresholds stay as tuned on train regions (S-9). The lower agreement on real text regions (E1-18) is reported and corrected for (E1-20), not tuned away.
+**Why:** tuning on test titles after seeing their labels would make the agreement figure meaningless.
+**Report:** Methods (one sentence).
+
+### E1-20: Background distribution reported raw and corrected
+**Date:** 2026-12-08 · **Decided by:** brtran97 · **Source:** conversation 2026-12-08, `results/inpainting/background_count/corrected.json`
+**Decision:**
+- Report the classifier's shares (by region count and by text area) and a corrected estimate beside them.
+- **Correction:** each predicted label's regions are re-split by the hand-check's P(true | predicted), pooled over both datasets, then summed by true label.
+- **Intervals:** 95% intervals come from resampling the hand labels within each predicted label (10,000 replicates, seed 0). Each label's agreement gets a Wilson 95% interval.
+- `too_small` regions are left out of the shares; the white share is also given assuming they're all white.
+
+**Why:** the classifier's errors are measured, not assumed, and the correction shows whether the headline survives them.
+**Outcome:**
+- White corrected to 93.7% [91.6, 95.8] (Manga109) and 97.5% [97.0, 98.1] (OpenMantra).
+- Art types together are about 6% and 2.5%.
+- dark_fill has no bootstrap interval: no confusion involved it.
+
+**Report:** Experiments (distribution table) and Caveat (the index). Also say that the synthetic test split is 69% art types: an unweighted "all types" average over it is not representative of real pages.
 
 ---
 

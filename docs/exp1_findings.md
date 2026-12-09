@@ -8,6 +8,80 @@ Observations from building and running the text-removal evaluation that may be u
 - **Confidence intervals for PSNR** resample the per-sample errors (MSE), recompute the mean MSE, and convert it to PSNR afterwards. Don't resample per-sample PSNR values.
 - **All image metrics are scored inside the fixed per-sample region E** = box mask ∪ pixel mask dilated 5 px, the same for every method and inference mask (see CLAUDE.md, Core experiment 1).
 
+## 2026-12-09: background count of real text regions
+
+**Status:** measured on every text region of the Manga109 test split (11 titles, 1,093 pages, 15,878 annotated boxes) and all of OpenMantra (214 pages, 1,592 bubbles), then hand-checked on 100 regions (user, 2026-12-09). Results in `results/inpainting/background_count/` (`summary.json`, `per_region.csv`, `corrected.json`, `hand_labels.csv`). Mac CPU. Commit 58b6996; the only uncommitted change at run time was the hand-check sampler, which doesn't affect the count. Decisions: decision log E1-16 to E1-20.
+
+**How a region is labeled.**
+- **Manga109:** one region per annotated text box. Sound effects aren't annotated as text.
+- **OpenMantra:** its boxes cover the whole bubble, so the region is the union of the comic-text-detector blocks whose centre lies in the bubble box.
+- **Pixels the classifier uses:** the region minus the detector's text mask dilated 3 px, minus other text boxes and sound-effect outlines.
+- Regions with fewer than 256 pixels left are `too_small`, not labeled.
+
+**Distribution of real text by background type** (share of labeled regions; classifier → corrected by the hand-check, 95% interval):
+
+| Background | Manga109 test | OpenMantra |
+|---|---|---|
+| white | 87.8% → **93.7%** [91.6, 95.8] | 96.0% → **97.5%** [97.0, 98.1] |
+| screentone | 0.9% → **2.1%** [0.8, 3.7] | 1.1% → **1.4%** [1.1, 1.8] |
+| line_art | 10.6% → **3.4%** [1.7, 5.5] | 2.8% → **0.9%** [0.4, 1.5] |
+| dark_fill | 0.8% → 0.8% (see below) | 0.2% → 0.2% |
+| *labeled regions* | 15,338 | 1,346 |
+| *too_small* | 540 (3.4%) | 217 (13.6%) |
+| *undetected* (no detector block in the bubble) | — | 29 (1.8%) |
+
+- **By text area** instead of region count, the corrected white share is 92.4% [90.2, 94.6] (Manga109) and 94.3% [93.2, 95.4] (OpenMantra). Larger text is a little more often on art.
+- **If every `too_small` region were white** (they're mostly short exclamations in bubbles), the raw white share would be 88.2% (Manga109) and 96.6% (OpenMantra), close to the shares above.
+- **How the correction works:** each predicted label's regions are re-split by what the hand-check found for that label (P(true | predicted), pooled over both datasets), then summed by true label. The interval comes from resampling the hand labels within each label (10,000 replicates, seed 0).
+- **dark_fill has no usable bootstrap interval.** All 24 dark_fill tiles were truly dark fill, and no other tile was, so resampling can't move it. Its agreement rate's Wilson interval is 86–100%. Report it as "about 1%", not with a bracket.
+
+**Hand-check** (100 regions, 25 per predicted label, half per dataset where possible; OpenMantra has only 2 dark_fill regions, so Manga109 supplied 23 of those; pages shown on the debug overlays were excluded):
+- 79 / 97 agree (81%); 3 unclear. Manga109 49/61, OpenMantra 30/36.
+- Per predicted label (Wilson 95%): white 25/25 [87, 100], screentone 22/23 [79, 99], dark_fill 24/24 [86, 100], **line_art 8/25 [17, 52]**.
+- **Nearly every error is one systematic confusion: white text regions called line_art** (14 of the 25 line_art tiles; 3 more were screentone). Their features sit just past the white rule: near-white share 0.92–0.98 and edge share 0.042–0.084, against the rule's < 0.04. The overlays show the cause: leftover strokes of text the detector didn't mask (dot ellipses ……, small or handwritten words, furigana), and bubble outlines in tight boxes. That's an artifact of measuring around real text, not of the art itself.
+- **Lower than the train check** (66/74 = 89%, on text-free art regions). The gap is almost entirely that line_art confusion.
+- **Labeled with the predicted label visible** (as in the train check), by one person. The agreement may be overstated, and the corrected shares lean toward the raw ones.
+
+**Sensitivity** (raw shares; every run is in `results/inpainting/background_count_{d5,m3}/`):
+
+| Setting | Manga109 white / tone / line / dark, too_small | OpenMantra white / tone / line / dark, too_small |
+|---|---|---|
+| default: dilation 3, margin 0 | 87.8 / 0.9 / 10.6 / 0.8, 3.4% | 96.0 / 1.1 / 2.8 / 0.2, 13.6% |
+| dilation 5 (the pipeline / E value) | 86.0 / 1.0 / 12.2 / 0.9, 12.5% | 94.9 / 1.0 / 3.6 / 0.5, 31.1% |
+| margin 3 | 82.0 / 0.9 / 16.4 / 0.7, 0.1% | 94.5 / 1.0 / 4.3 / 0.2, 0.4% |
+
+- The art shares (screentone, dark fill) barely move.
+- line_art grows with the margin, because wider regions reach bubble outlines.
+- Dilation 5 drops 12–31% of regions as `too_small`. That's why the default is 3.
+- A ring around the box instead of its inside was tried on the debug pages and rejected: it hits bubble outlines (line_art 26–53% on pages that are nearly all bubbles).
+
+**Why it matters for the report.**
+- **About 94–97% of real text sits on white** (bubbles or plain paper). Only about 6% (Manga109) and 2.5% (OpenMantra) sits on art. Any stage 2 gain on screentone, line art or dark fill therefore touches a small share of real text. White-bubble quality decides most of what a reader sees.
+- **This raises the weight of the C2 bubble-marks finding** (below). C2 leaves marks in empty bubbles, which is where almost all real text is.
+- **The synthetic test split is balanced by type:** art types make up 204 of its 296 crops (69%), but only about 6% of real Manga109 text and 2.5% of OpenMantra text. An "all types" average over it therefore weights art far more than real pages do. Report per type, or reweight by this distribution if one overall number is needed. Don't present the unweighted "all" as representative of real pages.
+- **The art backgrounds are still worth measuring** where they occur: they are where the methods differ most (stage 1 table above).
+
+**Caveats** (decision log index):
+- The labels come from the rule-based classifier.
+- One labeler, with the prediction visible.
+- OpenMantra regions come from the detector: 1.8% of bubbles had no block.
+- "White" includes text on plain white paper, not only in bubbles. It isn't the same as the synthetic white_bubble type.
+- 3.4% / 13.6% of regions are too small to label.
+
+**Reproduce** (from the repo root; the detector cache makes reruns take seconds):
+```bash
+python -m src.experiments.inpainting.background_count run                        # ~12 min on CPU the first time
+python -m src.experiments.inpainting.background_count run --dilate 5 --suffix _d5
+python -m src.experiments.inpainting.background_count run --margin 3 --suffix _m3
+python -m src.data.background_check make --from-count results/inpainting/background_count --blind \
+    --exclude-runs results/inpainting/background_count_debug results/inpainting/background_count_p40d3_debug \
+    --out results/debug/background_count_check      # sheet + labels.csv (gitignored); fill in `true`
+python -m src.data.background_check score results/debug/background_count_check/labels.csv
+python -m src.experiments.inpainting.background_count correct --run results/inpainting/background_count \
+    --labels results/debug/background_count_check/labels.csv
+```
+The two debug runs only define which pages to exclude. Recreate them with `run --debug` and `run --datasets manga109 --pages 40 --suffix _p40d3_debug`. The hand labels themselves are committed in `hand_labels.csv` (ids only, no pixels or coordinates).
+
 ## 2026-12-08: stage 1 on the synthetic test split (C0–C2 + white fill)
 
 **Status:** measured on the real synthetic test split (296 crops on 276 pages, 11 test titles). Results in `results/inpainting/{white_fill,telea,big_lama,community_lama}/` and the paired bootstrap in `results/inpainting/stage1_synth/` (10,000 replicates, pages resampled within each background type). All four runs used the same GPU (Tesla P100-PCIE-12GB, Explorer job 12513245) and commit 0059b27.
