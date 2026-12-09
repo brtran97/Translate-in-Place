@@ -205,7 +205,7 @@ python -m src.experiments.inpainting.compare \
 
 - `compare` resamples **Manga109 pages** within each background type (10,000 replicates, 95% percentile intervals). A page's crops are drawn together, and every condition and inference mask uses the same draws, so differences are paired. Group PSNR comes from the group's mean MSE in every replicate.
 - It writes `table.csv` (estimate and interval per run × inference mask × background × metric), `comparisons.csv` (paired differences between runs at each mask, and between masks within each run), and `summary.json` (input runs with checkpoint SHA-256, device and GPU, and median interval widths per background).
-- It refuses runs that aren't paired: different samples, evaluation regions or inference masks, an incomplete run (no `summary.json`), or a different device or GPU.
+- It refuses runs that aren't paired: different samples, evaluation regions, holes or inference masks, a missing row, an incomplete run (no `summary.json`), or a different device or GPU. It also refuses rows without a Manga109 book and page, so it never quietly resamples single crops instead of pages. Every check runs before an earlier result in `--out` is cleared.
 - Caveats for the report: crops from one title are still correlated (11 test titles, too few to resample), and no multiple-comparison correction is applied.
 
 ### Experiment 2: Context-aware translation

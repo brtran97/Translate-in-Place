@@ -1,7 +1,7 @@
 """Compare run_eval runs with a paired, page-level bootstrap (Experiment 1).
 
-Reads the per_sample.csv of several finished runs (same samples, same evaluation regions, same
-device and GPU), and writes 95% bootstrap intervals for every run x inference mask x background,
+Reads the per_sample.csv of several finished runs (same samples, same evaluation regions and holes,
+same device and GPU, every sample with its Manga109 book and page), and writes 95% bootstrap intervals for every run x inference mask x background,
 plus paired differences:
     (a) between runs, at each inference mask: B - A for every pair, A listed earlier in --runs
     (b) between inference masks, within each run (H4): later mask - earlier mask
@@ -12,9 +12,11 @@ MSE, as in run_eval's summary.json. No multiple-comparison correction is applied
 Outputs (in --out):
     config.yaml        the arguments as run
     table.csv          run, inference_mask, background, metric, n, n_pages, estimate, ci_low, ci_high
-    comparisons.csv    kind, a, b, inference_mask(s), background, metric, diff, ci_low, ci_high,
-                       excludes_zero, favours ("a" / "b" / "" when the interval includes 0)
-    summary.json       input runs (inpainter, SHA-256, device, GPU, commit, max pred_outside_maxdiff),
+    comparisons.csv    kind, a, b, run, inference_mask, background, metric, a_estimate, b_estimate,
+                       diff (b - a), ci_low, ci_high, excludes_zero, favours ("a" / "b" / "" when the
+                       interval includes 0). kind "run": a, b are runs, compared at inference_mask.
+                       kind "mask": a, b are inference masks, compared within run.
+    summary.json       input runs (inpainter, role, caveat, SHA-256, device, GPU, commit, max pred_outside_maxdiff),
                        group sizes, and median interval widths per background (written last)
 
 Usage:
@@ -39,7 +41,7 @@ from src.eval.bootstrap import LOWER_IS_BETTER, diff_replicates, interval, repli
 
 METRICS = ("mae", "psnr", "ssim", "lpips")
 TABLE_FIELDS = ("run", "inference_mask", "background", "metric", "n", "n_pages", "estimate", "ci_low", "ci_high")
-COMP_FIELDS = ("kind", "a", "b", "inference_mask", "background", "metric", "a_estimate", "b_estimate",
+COMP_FIELDS = ("kind", "a", "b", "run", "inference_mask", "background", "metric", "a_estimate", "b_estimate",
                "diff", "ci_low", "ci_high", "excludes_zero", "favours")
 
 
@@ -54,11 +56,23 @@ class Run:
         self.name = self.summary.get("run_name") or self.path.name
         with open(self.path / "per_sample.csv", newline="", encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
+        if not rows:
+            raise ValueError(f"{self.path}: per_sample.csv has no rows")
         self.rows = {(r["sample_id"], r["inference_mask"]): r for r in rows}
         if len(self.rows) != len(rows):
             raise ValueError(f"{self.path}: duplicate sample x inference mask rows")
         self.masks = list(self.summary["inference_masks"])
         self.samples = sorted({sid for sid, _ in self.rows})
+        expected = {(s, m) for s in self.samples for m in self.masks}
+        if set(self.rows) != expected:
+            gap = sorted(expected - set(self.rows))[:3] or sorted(set(self.rows) - expected)[:3]
+            raise ValueError(f"{self.path}: rows don't cover every sample x inference mask exactly once (e.g. {gap})")
+        # The page is the resampling unit (decided 2026-12-05). No silent fallback to single crops:
+        # per_sample.csv files written before book/page existed have to be rerun.
+        no_page = [r["sample_id"] for r in rows if r.get("book") in ("", None) or r.get("page") in ("", None)]
+        if no_page:
+            raise ValueError(f"{self.path}: {len(no_page)} rows lack book/page (e.g. {no_page[0]}); the bootstrap "
+                             "resamples pages, so rerun run_eval on samples whose meta.json has them")
 
     def values(self, sample_ids: list[str], mask: str, metric: str) -> np.ndarray | None:
         col = "mse" if metric == "psnr" else metric
@@ -72,13 +86,14 @@ class Run:
         maxdiff = max(int(r["pred_outside_maxdiff"]) for r in self.rows.values())
         inp = self.summary.get("inpainter", {})
         return {"path": str(self.path), "run_name": self.name, "inpainter": inp.get("name"),
-                "sha256": inp.get("sha256"), "caveat": inp.get("caveat"), "n_samples": len(self.samples),
+                "role": inp.get("role"), "sha256": inp.get("sha256"), "caveat": inp.get("caveat"), "n_samples": len(self.samples),
                 "device": env.get("device"), "gpu": env.get("gpu"), "git_commit": env.get("git_commit"),
                 "max_pred_outside_maxdiff": maxdiff}
 
 
 def check_compatible(runs: list[Run]) -> None:
-    """Refuse runs that aren't paired: other samples, masks, evaluation regions, or hardware."""
+    """Refuse runs that aren't paired: other samples, masks, evaluation regions or holes, or hardware.
+    Each Run has already checked that its rows cover every sample x mask once."""
     if len(runs) < 2:
         raise ValueError("need at least two runs to compare")
     names = [r.name for r in runs]
@@ -95,10 +110,13 @@ def check_compatible(runs: list[Run]) -> None:
             other = ref.rows.get((sid, mask))
             if other is None:
                 raise ValueError(f"{ref.name} has no row for {sid} [{mask}]")
-            for k in ("eval_px", "background", "book", "page"):
+            for k in ("eval_px", "hole_px", "background", "book", "page"):
                 if row.get(k) != other.get(k):
                     raise ValueError(f"{sid} [{mask}]: {k} differs between {r.name} ({row.get(k)}) "
                                      f"and {ref.name} ({other.get(k)}); not the same evaluation")
+        a, b = ref.summary.get("eval_region"), r.summary.get("eval_region")
+        if a != b:
+            raise ValueError(f"evaluation region differs: {ref.name} {a!r}, {r.name} {b!r}")
         for k in ("device", "gpu"):
             a, b = ref.summary["environment"].get(k), r.summary["environment"].get(k)
             if a != b:
@@ -115,9 +133,10 @@ def _favours(metric: str, lo: float | None, hi: float | None) -> tuple[bool | No
     return True, ("a" if b_higher == LOWER_IS_BETTER[metric] else "b")
 
 
-def _interval(reps: np.ndarray, info: dict) -> tuple[float | None, float | None]:
-    """No interval for a group drawn from a single page: every replicate would be identical."""
-    return interval(reps) if info["n_pages"] >= 2 else (None, None)
+def _interval(reps: np.ndarray, can_vary: bool) -> tuple[float | None, float | None]:
+    """No interval for a group whose replicates can't differ: every background type in it has a
+    single page, so every replicate draws the same samples and the width would be a false 0."""
+    return interval(reps) if can_vary else (None, None)
 
 
 def _r(v):
@@ -129,30 +148,31 @@ def compare(run_paths: list[str | Path], out_dir: str | Path, n_boot: int = 10_0
     runs = [Run(p) for p in run_paths]
     check_compatible(runs)
     out_dir = Path(out_dir)
+    # Everything that can fail runs before an earlier result is cleared (as in run_eval).
+    ref = runs[0]
+    sids = ref.samples
+    masks = ref.masks
+    first = {sid: ref.rows[(sid, masks[0])] for sid in sids}
+    backgrounds = [first[s]["background"] for s in sids]
+    clusters = [(first[s]["book"], first[s]["page"]) for s in sids]  # the page is the resampling unit
+    W = cluster_weights(clusters, backgrounds, n_boot, seed)
+
+    groups = {bg: [i for i, b in enumerate(backgrounds) if b == bg] for bg in sorted(set(backgrounds))}
+    groups["all"] = list(range(len(sids)))
+    group_info = {g: {"n": len(idx), "n_pages": len({clusters[i] for i in idx})} for g, idx in groups.items()}
+    # A group's replicates vary only if some background type in it has two or more pages.
+    pages_per_type = {bg: group_info[bg]["n_pages"] for bg in set(backgrounds)}
+    can_vary = {g: (max(pages_per_type.values()) if g == "all" else pages_per_type[g]) >= 2 for g in groups}
+
+    # values[(run, mask, metric)] -> per-sample array over all samples (sid order)
+    values = {(r.name, m, met): r.values(sids, m, met) for r in runs for m in masks for met in METRICS}
+
     if out_dir.exists() and any(out_dir.iterdir()):
         if not overwrite:
             raise FileExistsError(f"{out_dir} already holds results; pass --overwrite to replace them")
         if not (out_dir / "config.yaml").is_file():
             raise FileExistsError(f"{out_dir} is not empty and has no config.yaml; refusing to clear it")
         shutil.rmtree(out_dir)
-
-    ref = runs[0]
-    sids = ref.samples
-    masks = ref.masks
-    first = {sid: ref.rows[(sid, masks[0])] for sid in sids}
-    backgrounds = [first[s]["background"] for s in sids]
-    # The page is the resampling unit; a sample without book/page is its own cluster.
-    clusters = [(first[s]["book"], first[s]["page"]) if first[s].get("book") not in ("", None) else ("sample", s)
-                for s in sids]
-    W = cluster_weights(clusters, backgrounds, n_boot, seed)
-
-    groups = {bg: [i for i, b in enumerate(backgrounds) if b == bg] for bg in sorted(set(backgrounds))}
-    groups["all"] = list(range(len(sids)))
-    group_info = {g: {"n": len(idx), "n_pages": len({clusters[i] for i in idx})} for g, idx in groups.items()}
-
-    # values[(run, mask, metric)] -> per-sample array over all samples (sid order)
-    values = {(r.name, m, met): r.values(sids, m, met) for r in runs for m in masks for met in METRICS}
-
     out_dir.mkdir(parents=True, exist_ok=True)
     cfg = {"runs": [str(p) for p in run_paths], "out": str(out_dir), "n_boot": n_boot, "seed": seed,
            "ci_level": 0.95, "unit": "Manga109 page (book, page), resampled within each background type",
@@ -169,7 +189,7 @@ def compare(run_paths: list[str | Path], out_dir: str | Path, n_boot: int = 10_0
                     if x is None:
                         continue
                     point, reps = replicates(met, x[idx], W[:, idx])
-                    lo, hi = _interval(reps, group_info[g])
+                    lo, hi = _interval(reps, can_vary[g])
                     table.append({"run": r.name, "inference_mask": m, "background": g, "metric": met,
                                   **group_info[g], "estimate": _r(point), "ci_low": _r(lo), "ci_high": _r(hi)})
                     if lo is not None:
@@ -177,7 +197,7 @@ def compare(run_paths: list[str | Path], out_dir: str | Path, n_boot: int = 10_0
 
     comps = []
 
-    def add(kind, a_name, b_name, a_key, b_key, mask_label):
+    def add(kind, a_name, b_name, a_key, b_key, run_name, mask_name):
         for g, idx in groups.items():
             for met in METRICS:
                 a, b = values[a_key + (met,)], values[b_key + (met,)]
@@ -186,9 +206,9 @@ def compare(run_paths: list[str | Path], out_dir: str | Path, n_boot: int = 10_0
                 pa, _ = replicates(met, a[idx], W[:, idx])
                 pb, _ = replicates(met, b[idx], W[:, idx])
                 point, reps = diff_replicates(met, a[idx], b[idx], W[:, idx])
-                lo, hi = _interval(reps, group_info[g])
+                lo, hi = _interval(reps, can_vary[g])
                 excl, fav = _favours(met, lo, hi)
-                comps.append({"kind": kind, "a": a_name, "b": b_name, "inference_mask": mask_label,
+                comps.append({"kind": kind, "a": a_name, "b": b_name, "run": run_name, "inference_mask": mask_name,
                               "background": g, "metric": met, "a_estimate": _r(pa), "b_estimate": _r(pb),
                               "diff": _r(point), "ci_low": _r(lo), "ci_high": _r(hi),
                               "excludes_zero": _r(excl), "favours": fav})
@@ -197,10 +217,10 @@ def compare(run_paths: list[str | Path], out_dir: str | Path, n_boot: int = 10_0
 
     for m in masks:
         for ra, rb in combinations(runs, 2):
-            add("run", ra.name, rb.name, (ra.name, m), (rb.name, m), m)
+            add("run", ra.name, rb.name, (ra.name, m), (rb.name, m), "", m)
     for r in runs:
         for ma, mb in combinations(masks, 2):
-            add("mask", ma, mb, (r.name, ma), (r.name, mb), f"{r.name}: {mb} - {ma}")
+            add("mask", ma, mb, (r.name, ma), (r.name, mb), r.name, "")
 
     for name, rows, fields in (("table.csv", table, TABLE_FIELDS), ("comparisons.csv", comps, COMP_FIELDS)):
         with open(out_dir / name, "w", newline="", encoding="utf-8") as f:

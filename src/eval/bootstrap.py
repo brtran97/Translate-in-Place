@@ -3,7 +3,8 @@
 The resampling unit is a cluster of samples, here a Manga109 page: a page gives up to two crops,
 and crops from one page are correlated, so they are drawn together. Clusters are drawn with
 replacement within each stratum (background type), as many as the stratum has, so each type keeps
-its size and the "all" group keeps its mix of types. Crops from one title are still correlated;
+its page count and the "all" group keeps its mix of types. Crop counts vary a little between
+replicates, because a page can hold two crops of one type (6 of 276 pages in data/synth/test). Crops from one title are still correlated;
 with 11 test titles that is a report caveat, not something to resample.
 
 A replicate is stored as weights: W[b, i] = how often sample i's cluster was drawn in replicate b.
@@ -11,7 +12,7 @@ A group's statistic in replicate b is then a weighted mean over the group's samp
 condition and inference mask uses the same W, which makes comparisons paired.
 
 PSNR follows the rule of `summarize()` in run_eval: it comes from the group's (weighted) mean MSE,
-never from averaging per-sample PSNR. A PSNR difference is therefore 10 * log10(MSE_B' / MSE_A'),
+never from averaging per-sample PSNR. A PSNR difference B - A is therefore 10 * log10(MSE_A' / MSE_B'),
 with the primes marking replicate means.
 
 If one page holds crops of two background types, it forms one cluster in each stratum. That leaves
@@ -81,7 +82,11 @@ def replicates(metric: str, values: np.ndarray, W: np.ndarray) -> tuple[float | 
 
 
 def interval(reps: np.ndarray, level: float = CI_LEVEL) -> tuple[float | None, float | None]:
-    """Percentile interval. None if any replicate is not finite (e.g. PSNR of an all-exact group)."""
+    """Percentile interval. None if any replicate is not finite (e.g. PSNR of an all-exact group).
+
+    Deliberately conservative: a single replicate with mean MSE 0 drops the PSNR interval. That
+    can't happen in stage 1, but revisit it in stage 2 if a model is exact on almost every sample
+    of a group (e.g. white bubbles)."""
     if not np.isfinite(reps).all():
         return None, None
     a = (1 - level) / 2
