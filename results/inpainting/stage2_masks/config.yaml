@@ -32,6 +32,6 @@ mask_config:
   shrink: 0.6
   redraw_tries: 8
   max_primitives: 64
-git_commit: 7fe52a9648f8f4ba1361bf2e534434fbf588a546
+git_commit: 0dbf01600de87c861b78fcad6b19a89865a8c7c2
 python: 3.14.7
-seconds: 67.0
+seconds: 66.0
