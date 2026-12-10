@@ -621,6 +621,26 @@ The target is the untouched scan, so the input equals the target outside the eva
 
 **Report:** Methods (precision, once measured).
 
+### E1-34: ResNetPL runs in eval mode with the release's running statistics
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** conversation 2026-12-09 (PR #21 discussion), `upstream.FrozenResNetPL`
+**Decision:**
+- The perceptual loss's ResNet50 encoder is frozen and runs its BatchNorm in **eval mode**, in training and in validation.
+- Its weights and running statistics come from the release's `loss_segm_pl` (the statistics as they stood at the end of big-lama's training), not the CSAIL file's.
+- Same for C3 and C4. `bn_mode="train"` stays in the code but is unused.
+
+**Why:**
+- In eval mode a crop's loss doesn't depend on the other crops in its batch, the batch size, or gradient accumulation, and training and validation compute the same loss.
+- The prediction and target are normalized on the same scale. In train mode each is normalized by its own batch statistics, so a shift that moves a whole channel across the batch goes unseen.
+- Resume needs nothing extra.
+
+**Found (2026-12-09):** big-lama itself was trained with this encoder in train mode. In the release, all 165 learned tensors equal the CSAIL file, but all 110 BN running means/variances differ, and `num_batches_tracked` is 1,150,000 (2 × 575,000 steps). Upstream calls `impl.eval()` only in `__init__`, and PL's `model.train()` undoes it.
+
+**Alternatives:**
+- Train mode, as big-lama actually ran: exact continuity of the loss the generator converged under, and statistics recomputed on manga. Rejected for its batch dependence and the separate normalization.
+- Eval mode with the CSAIL (ADE20k) statistics. Rejected: the release's are closer to what big-lama's generator was trained against.
+
+**Report:** Methods (one sentence: "unlike the released training run, whose perceptual-loss encoder ran with batch statistics, we keep it in eval mode").
+
 ---
 
 ## E2: Experiment 2, translation (ButterJZ)

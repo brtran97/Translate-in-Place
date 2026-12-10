@@ -140,7 +140,8 @@ def build_discriminator(kwargs: dict | None = None) -> nn.Module:
 class FrozenResNetPL(nn.Module):
     """Upstream ResNetPL (high-receptive-field perceptual loss) with frozen weights and a fixed BatchNorm mode.
 
-    bn_mode "eval" (default, the plan's choice): running statistics, whatever `.train()` a parent module calls.
+    bn_mode "eval" (default; decided 2026-12-09, decision log E1-34): running statistics, whatever `.train()` a parent
+    module calls.
     bn_mode "train": batch statistics, which is what big-lama's training actually used. Upstream calls
     `impl.eval()` only in __init__ and PL's `model.train()` undoes it: the release's encoder has
     num_batches_tracked = 1,150,000 (2 x 575,000 steps) and running stats that differ from the CSAIL file,

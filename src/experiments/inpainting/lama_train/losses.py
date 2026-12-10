@@ -18,6 +18,7 @@ Our changes (decision log, stage 2 training code):
   this is upstream exactly.
 - **Precision.** D runs in fp32 in both steps (autocast off): the R1 penalty takes autograd.grad of D(real),
   which GradScaler doesn't scale. ResNetPL runs under the caller's autocast unless `resnet_pl_fp32`.
+- **ResNetPL in eval mode** with the release's running statistics (E1-34); big-lama's own run used batch statistics.
 - **D frozen in the G step** by turning off its parameters' requires_grad for the G forward (upstream does it
   per optimizer in base.py `_do_step`), so G-step backward never writes D gradients.
 - **One G forward per batch** is the loop's choice (upstream re-runs G for the D step): `discriminator_terms`

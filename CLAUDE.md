@@ -136,6 +136,7 @@ Manga109 notes (checked against the real data):
   - **Stage 2 training code (decided 2026-12-09):** our own PyTorch loop in the `tip` env around upstream LaMa modules. Upstream is `advimman/lama`, Apache-2.0, cloned at `786f5936` into `third_party/lama`, never vendored. We don't use its PL 1.2.9 / Hydra trainer, which needs a 2021 dependency stack.
   - **Weights:** from the official `big-lama-with-discr` checkpoint, which has the discriminator and the perceptual-loss (ResNetPL) weights but no optimizer state. Its generator matches `big-lama.pt`.
   - **C4's losses:** they compare against the hybrid reference (clean target inside the hole, input outside it).
+  - **ResNetPL (perceptual loss) in eval mode** with the release's running statistics (decided 2026-12-09, E1-34), although big-lama's own training ran it with batch statistics.
   - Fine-tuned models are exported to TorchScript with the same `forward(img, mask)` wrapper, so `LamaInpainter` loads them unchanged.
   - Details: plan `2026-12-09-stage2-training-code.md`. The decision log entries (E1-29+) come with its PR.
 - **Community manga LaMa (verified 2026-11-18 by comparing tensors):** big-lama fine-tuned on ~300k manga and anime images. Its training data and masks are undocumented, and it may have seen Manga109 or OpenMantra, so state that caveat wherever it's reported. It's one model in three formats, with all 989 generator tensors bit-identical:
