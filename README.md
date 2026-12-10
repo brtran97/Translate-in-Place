@@ -32,6 +32,19 @@ This fetches everything that isn't in git:
 | Noto Sans CJK JP and Noto Serif CJK JP, Regular and Bold (synthetic text) | `data/fonts/` | SIL OFL 1.1 |
 | OpenMantra (with `--datasets`) | `data/openmantra/` | CC BY-NC 4.0 |
 
+For Exp. 1 stage 2 (fine-tuning LaMa, conditions C3/C4), `--train` also fetches about 630 MB:
+
+| What | Where | License |
+|---|---|---|
+| LaMa training code (`advimman/lama`, cloned at `786f5936`, not vendored) | `third_party/lama/` | Apache-2.0 |
+| `big-lama-with-discr` release: generator, discriminator and perceptual-loss encoder (`best.ckpt`, 533 MB, plus `config.yaml`; from the `camenduru/big-lama` mirror, CRC32-checked against the official zip) | `checkpoints/big-lama-with-discr/` | Apache-2.0 |
+| ADE20k ResNet50 encoder for the perceptual loss (`encoder_epoch_20.pth`, MIT CSAIL) | `checkpoints/lama_pl/ade20k/ade20k-resnet50dilated-ppm_deepsup/` | BSD-3-Clause (CSAILVision/semantic-segmentation-pytorch) |
+
+```bash
+python scripts/download_models.py --train
+python -m src.experiments.inpainting.lama_train.check_release   # release vs. big-lama.pt, ~3 min on CPU
+```
+
 The weights and fonts are checked against SHA-256 hashes. manga-ocr (`kha-white/manga-ocr-base`) and NLLB (`facebook/nllb-200-distilled-600M`) download into `~/.cache/huggingface` on first use: about 450 MB and 2.5 GB.
 
 ### Datasets (not included in this repo)

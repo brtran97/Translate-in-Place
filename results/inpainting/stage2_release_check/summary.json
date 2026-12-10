@@ -1,0 +1,756 @@
+{
+  "release": {
+    "path": "checkpoints/big-lama-with-discr/models/best.ckpt",
+    "sha256": "0806dc98a99c09561f5e45542ded1126a7ea9eeb91858a468d92c63a0054a550",
+    "epoch": 23,
+    "global_step": 575000,
+    "pytorch_lightning_version": "1.2.9",
+    "optimizer_states": 0,
+    "ignored_evaluator_tensors": 1196,
+    "n_generator": 989,
+    "n_discriminator": 32,
+    "n_resnet_pl": 330
+  },
+  "big_lama_pt_sha256": "344c77bbcb158f17dd143070d1e789f38a66c04202311ae3a258ef66667a9ea9",
+  "mask": "pixel_dil5",
+  "device": "cpu",
+  "torch": "2.15.0",
+  "python": "3.14.7",
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "git_sha": "14c3860af36736cda4fceedce085bd5405802d78",
+  "a": {
+    "n_release": 989,
+    "n_big_lama_pt": 989,
+    "names_match": true,
+    "n_equal": 989,
+    "pass": true
+  },
+  "b": {
+    "n_crops": 20,
+    "max_abs_diff": 0.0,
+    "max_abs_diff_outside": 0.0,
+    "uint8_n_flipped_in_hole": 0,
+    "n_hole_values": 608448,
+    "pass": true,
+    "rows": [
+      {
+        "sample": "AppareKappore_002_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 17265,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "AppareKappore_056_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 55836,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "HisokaReturns_011_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 42705,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "HisokaReturns_047_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 39048,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "HisokaReturns_088_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 6771,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "KarappoHighschool_078_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 7173,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "KarappoHighschool_120_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 22140,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "MagicianLoad_034_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 62502,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "MagicianLoad_059_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 41592,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "MayaNoAkaiKutsu_009_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 9039,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "MayaNoAkaiKutsu_046_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 11577,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "MeteoSanStrikeDesu_006_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 21489,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "MeteoSanStrikeDesu_039_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 28125,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "MeteoSanStrikeDesu_074_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 16014,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "Nekodama_015_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 34767,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "Nekodama_047_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 28668,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "Nekodama_072_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 16491,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "Nekodama_098_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 38022,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "NichijouSoup_051_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 64947,
+        "uint8_max_abs_diff_outside": 0
+      },
+      {
+        "sample": "OhWareraRettouSeitokai_067_00",
+        "max_abs_diff": 0.0,
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 44277,
+        "uint8_max_abs_diff_outside": 0
+      }
+    ]
+  },
+  "c": {
+    "export": {
+      "weights": "checkpoints/stage2/release_export/big_lama_release.pt",
+      "sha256": "52fe0c880479339ec13919183fdf964325afa6210f1db17253a93cf89356e05c",
+      "trace_checks": {
+        "512x512": {
+          "max_abs_diff": 0.0,
+          "outside_hole_max_change": 0.0
+        },
+        "248x320": {
+          "max_abs_diff": 0.0,
+          "outside_hole_max_change": 0.0
+        },
+        "1176x832": {
+          "max_abs_diff": 0.0,
+          "outside_hole_max_change": 0.0
+        }
+      }
+    },
+    "forward_args": [
+      "img",
+      "mask"
+    ],
+    "512x512": {
+      "n": 20,
+      "uint8_max_abs_diff_in_hole": 0,
+      "uint8_n_flipped_in_hole": 0,
+      "n_hole_values": 608448,
+      "uint8_max_abs_diff_outside": 0,
+      "rows": [
+        {
+          "sample": "AppareKappore_002_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 17265,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "AppareKappore_056_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 55836,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "HisokaReturns_011_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 42705,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "HisokaReturns_047_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 39048,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "HisokaReturns_088_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 6771,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "KarappoHighschool_078_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 7173,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "KarappoHighschool_120_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 22140,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "MagicianLoad_034_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 62502,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "MagicianLoad_059_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 41592,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "MayaNoAkaiKutsu_009_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 9039,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "MayaNoAkaiKutsu_046_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 11577,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "MeteoSanStrikeDesu_006_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 21489,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "MeteoSanStrikeDesu_039_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 28125,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "MeteoSanStrikeDesu_074_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 16014,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "Nekodama_015_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 34767,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "Nekodama_047_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 28668,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "Nekodama_072_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 16491,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "Nekodama_098_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 38022,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "NichijouSoup_051_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 64947,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "OhWareraRettouSeitokai_067_00",
+          "size": [
+            512,
+            512
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 44277,
+          "uint8_max_abs_diff_outside": 0
+        }
+      ],
+      "pass": true
+    },
+    "248x320": {
+      "n": 2,
+      "uint8_max_abs_diff_in_hole": 0,
+      "uint8_n_flipped_in_hole": 0,
+      "n_hole_values": 72927,
+      "uint8_max_abs_diff_outside": 0,
+      "rows": [
+        {
+          "sample": "AppareKappore_002_00_crop",
+          "size": [
+            248,
+            320
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 17265,
+          "uint8_max_abs_diff_outside": 0
+        },
+        {
+          "sample": "AppareKappore_056_00_crop",
+          "size": [
+            248,
+            320
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 55662,
+          "uint8_max_abs_diff_outside": 0
+        }
+      ],
+      "pass": true
+    },
+    "page": {
+      "n": 1,
+      "uint8_max_abs_diff_in_hole": 0,
+      "uint8_n_flipped_in_hole": 0,
+      "n_hole_values": 277788,
+      "uint8_max_abs_diff_outside": 0,
+      "rows": [
+        {
+          "sample": "tojime_no_siora_001",
+          "size": [
+            1170,
+            830
+          ],
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
+          "n_hole_values": 277788,
+          "uint8_max_abs_diff_outside": 0
+        }
+      ],
+      "pass": true
+    },
+    "pass": true
+  },
+  "d": {
+    "samples": [
+      "AppareKappore_002_00",
+      "AppareKappore_006_00"
+    ],
+    "resnet_pl": {
+      "encoder_file": "checkpoints/lama_pl/ade20k/ade20k-resnet50dilated-ppm_deepsup/encoder_epoch_20.pth",
+      "file_missing_keys": [
+        "bn1.num_batches_tracked",
+        "bn2.num_batches_tracked",
+        "bn3.num_batches_tracked",
+        "layer1.0.bn1.num_batches_tracked",
+        "layer1.0.bn2.num_batches_tracked",
+        "layer1.0.bn3.num_batches_tracked",
+        "layer1.0.downsample.1.num_batches_tracked",
+        "layer1.1.bn1.num_batches_tracked",
+        "layer1.1.bn2.num_batches_tracked",
+        "layer1.1.bn3.num_batches_tracked",
+        "layer1.2.bn1.num_batches_tracked",
+        "layer1.2.bn2.num_batches_tracked",
+        "layer1.2.bn3.num_batches_tracked",
+        "layer2.0.bn1.num_batches_tracked",
+        "layer2.0.bn2.num_batches_tracked",
+        "layer2.0.bn3.num_batches_tracked",
+        "layer2.0.downsample.1.num_batches_tracked",
+        "layer2.1.bn1.num_batches_tracked",
+        "layer2.1.bn2.num_batches_tracked",
+        "layer2.1.bn3.num_batches_tracked",
+        "layer2.2.bn1.num_batches_tracked",
+        "layer2.2.bn2.num_batches_tracked",
+        "layer2.2.bn3.num_batches_tracked",
+        "layer2.3.bn1.num_batches_tracked",
+        "layer2.3.bn2.num_batches_tracked",
+        "layer2.3.bn3.num_batches_tracked",
+        "layer3.0.bn1.num_batches_tracked",
+        "layer3.0.bn2.num_batches_tracked",
+        "layer3.0.bn3.num_batches_tracked",
+        "layer3.0.downsample.1.num_batches_tracked",
+        "layer3.1.bn1.num_batches_tracked",
+        "layer3.1.bn2.num_batches_tracked",
+        "layer3.1.bn3.num_batches_tracked",
+        "layer3.2.bn1.num_batches_tracked",
+        "layer3.2.bn2.num_batches_tracked",
+        "layer3.2.bn3.num_batches_tracked",
+        "layer3.3.bn1.num_batches_tracked",
+        "layer3.3.bn2.num_batches_tracked",
+        "layer3.3.bn3.num_batches_tracked",
+        "layer3.4.bn1.num_batches_tracked",
+        "layer3.4.bn2.num_batches_tracked",
+        "layer3.4.bn3.num_batches_tracked",
+        "layer3.5.bn1.num_batches_tracked",
+        "layer3.5.bn2.num_batches_tracked",
+        "layer3.5.bn3.num_batches_tracked",
+        "layer4.0.bn1.num_batches_tracked",
+        "layer4.0.bn2.num_batches_tracked",
+        "layer4.0.bn3.num_batches_tracked",
+        "layer4.0.downsample.1.num_batches_tracked",
+        "layer4.1.bn1.num_batches_tracked",
+        "layer4.1.bn2.num_batches_tracked",
+        "layer4.1.bn3.num_batches_tracked",
+        "layer4.2.bn1.num_batches_tracked",
+        "layer4.2.bn2.num_batches_tracked",
+        "layer4.2.bn3.num_batches_tracked"
+      ],
+      "file_unexpected_keys": [
+        "bn1._tmp_running_mean",
+        "bn1._tmp_running_var",
+        "bn2._tmp_running_mean",
+        "bn2._tmp_running_var",
+        "bn3._tmp_running_mean",
+        "bn3._tmp_running_var",
+        "layer1.0.bn1._tmp_running_mean",
+        "layer1.0.bn1._tmp_running_var",
+        "layer1.0.bn2._tmp_running_mean",
+        "layer1.0.bn2._tmp_running_var",
+        "layer1.0.bn3._tmp_running_mean",
+        "layer1.0.bn3._tmp_running_var",
+        "layer1.0.downsample.1._tmp_running_mean",
+        "layer1.0.downsample.1._tmp_running_var",
+        "layer1.1.bn1._tmp_running_mean",
+        "layer1.1.bn1._tmp_running_var",
+        "layer1.1.bn2._tmp_running_mean",
+        "layer1.1.bn2._tmp_running_var",
+        "layer1.1.bn3._tmp_running_mean",
+        "layer1.1.bn3._tmp_running_var",
+        "layer1.2.bn1._tmp_running_mean",
+        "layer1.2.bn1._tmp_running_var",
+        "layer1.2.bn2._tmp_running_mean",
+        "layer1.2.bn2._tmp_running_var",
+        "layer1.2.bn3._tmp_running_mean",
+        "layer1.2.bn3._tmp_running_var",
+        "layer2.0.bn1._tmp_running_mean",
+        "layer2.0.bn1._tmp_running_var",
+        "layer2.0.bn2._tmp_running_mean",
+        "layer2.0.bn2._tmp_running_var",
+        "layer2.0.bn3._tmp_running_mean",
+        "layer2.0.bn3._tmp_running_var",
+        "layer2.0.downsample.1._tmp_running_mean",
+        "layer2.0.downsample.1._tmp_running_var",
+        "layer2.1.bn1._tmp_running_mean",
+        "layer2.1.bn1._tmp_running_var",
+        "layer2.1.bn2._tmp_running_mean",
+        "layer2.1.bn2._tmp_running_var",
+        "layer2.1.bn3._tmp_running_mean",
+        "layer2.1.bn3._tmp_running_var",
+        "layer2.2.bn1._tmp_running_mean",
+        "layer2.2.bn1._tmp_running_var",
+        "layer2.2.bn2._tmp_running_mean",
+        "layer2.2.bn2._tmp_running_var",
+        "layer2.2.bn3._tmp_running_mean",
+        "layer2.2.bn3._tmp_running_var",
+        "layer2.3.bn1._tmp_running_mean",
+        "layer2.3.bn1._tmp_running_var",
+        "layer2.3.bn2._tmp_running_mean",
+        "layer2.3.bn2._tmp_running_var",
+        "layer2.3.bn3._tmp_running_mean",
+        "layer2.3.bn3._tmp_running_var",
+        "layer3.0.bn1._tmp_running_mean",
+        "layer3.0.bn1._tmp_running_var",
+        "layer3.0.bn2._tmp_running_mean",
+        "layer3.0.bn2._tmp_running_var",
+        "layer3.0.bn3._tmp_running_mean",
+        "layer3.0.bn3._tmp_running_var",
+        "layer3.0.downsample.1._tmp_running_mean",
+        "layer3.0.downsample.1._tmp_running_var",
+        "layer3.1.bn1._tmp_running_mean",
+        "layer3.1.bn1._tmp_running_var",
+        "layer3.1.bn2._tmp_running_mean",
+        "layer3.1.bn2._tmp_running_var",
+        "layer3.1.bn3._tmp_running_mean",
+        "layer3.1.bn3._tmp_running_var",
+        "layer3.2.bn1._tmp_running_mean",
+        "layer3.2.bn1._tmp_running_var",
+        "layer3.2.bn2._tmp_running_mean",
+        "layer3.2.bn2._tmp_running_var",
+        "layer3.2.bn3._tmp_running_mean",
+        "layer3.2.bn3._tmp_running_var",
+        "layer3.3.bn1._tmp_running_mean",
+        "layer3.3.bn1._tmp_running_var",
+        "layer3.3.bn2._tmp_running_mean",
+        "layer3.3.bn2._tmp_running_var",
+        "layer3.3.bn3._tmp_running_mean",
+        "layer3.3.bn3._tmp_running_var",
+        "layer3.4.bn1._tmp_running_mean",
+        "layer3.4.bn1._tmp_running_var",
+        "layer3.4.bn2._tmp_running_mean",
+        "layer3.4.bn2._tmp_running_var",
+        "layer3.4.bn3._tmp_running_mean",
+        "layer3.4.bn3._tmp_running_var",
+        "layer3.5.bn1._tmp_running_mean",
+        "layer3.5.bn1._tmp_running_var",
+        "layer3.5.bn2._tmp_running_mean",
+        "layer3.5.bn2._tmp_running_var",
+        "layer3.5.bn3._tmp_running_mean",
+        "layer3.5.bn3._tmp_running_var",
+        "layer4.0.bn1._tmp_running_mean",
+        "layer4.0.bn1._tmp_running_var",
+        "layer4.0.bn2._tmp_running_mean",
+        "layer4.0.bn2._tmp_running_var",
+        "layer4.0.bn3._tmp_running_mean",
+        "layer4.0.bn3._tmp_running_var",
+        "layer4.0.downsample.1._tmp_running_mean",
+        "layer4.0.downsample.1._tmp_running_var",
+        "layer4.1.bn1._tmp_running_mean",
+        "layer4.1.bn1._tmp_running_var",
+        "layer4.1.bn2._tmp_running_mean",
+        "layer4.1.bn2._tmp_running_var",
+        "layer4.1.bn3._tmp_running_mean",
+        "layer4.1.bn3._tmp_running_var",
+        "layer4.2.bn1._tmp_running_mean",
+        "layer4.2.bn1._tmp_running_var",
+        "layer4.2.bn2._tmp_running_mean",
+        "layer4.2.bn2._tmp_running_var",
+        "layer4.2.bn3._tmp_running_mean",
+        "layer4.2.bn3._tmp_running_var"
+      ],
+      "release_equals_file": false,
+      "release_tensors_equal_to_file": "165/330",
+      "source": "release checkpoint loss_segm_pl",
+      "bn_mode": "eval"
+    },
+    "terms": {
+      "l1": {
+        "value": 3.1863787174224854,
+        "finite": true,
+        "grad_hole": 0.0,
+        "grad_known": 6.355580808303785e-06
+      },
+      "adv": {
+        "value": 2.1772220134735107,
+        "finite": true,
+        "grad_hole": 0.0003842274018097669,
+        "grad_known": 0.00027208213577978313
+      },
+      "fm": {
+        "value": 8.974634170532227,
+        "finite": true,
+        "grad_hole": 0.0005320919444784522,
+        "grad_known": 0.0001924322423292324
+      },
+      "resnet_pl": {
+        "value": 10.645291328430176,
+        "finite": true,
+        "grad_hole": 0.00038040700019337237,
+        "grad_known": 0.00044295116094872355
+      }
+    },
+    "g_param_grad_abs_sum": 8082.925251503183,
+    "d_grads_written_by_g_step": 0,
+    "r1": 11.427763938903809,
+    "d_loss": 11.9180908203125,
+    "d_grads_finite": true,
+    "d_grad_abs_sum": 84927.51695162688,
+    "ref_differs_from_input_outside_hole": false,
+    "input_differs_from_target_outside_hole": true,
+    "checks": {
+      "l1_zero_in_hole": true,
+      "resnet_pl_reaches_hole": true,
+      "adv_reaches_hole": true,
+      "fm_reaches_hole": true,
+      "all_finite": true,
+      "g_step_leaves_d_untouched": true,
+      "r1_finite_nonzero": true,
+      "d_grads_nonzero": true,
+      "ref_is_input_outside_hole": true
+    },
+    "pass": true
+  },
+  "pass": true,
+  "seconds": 170.5
+}

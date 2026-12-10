@@ -34,6 +34,9 @@ accelerate
 
 # Inpainting
 # big-lama TorchScript checkpoint: downloaded by scripts/download_models.py
+# Stage 2 fine-tuning: third_party/lama's ADE20k encoder (ResNetPL) imports these at import time
+pandas
+scipy
 
 # Evaluation
 sacrebleu
