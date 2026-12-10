@@ -7,11 +7,18 @@
 - Noto Sans/Serif CJK JP Regular+Bold (SIL OFL, synthetic text rendering) -> data/fonts/  (sha256-checked)
 - with --datasets: OpenMantra (CC BY-NC 4.0) -> data/openmantra
   (Manga109 needs its own academic license: download it yourself into data/manga109)
+- with --train (Exp. 1 stage 2 fine-tuning only, ~630 MB):
+  - advimman/lama code (Apache-2.0) pinned at LAMA_SHA -> third_party/lama  (cloned, never vendored)
+  - big-lama-with-discr best.ckpt + config.yaml (generator, discriminator, ResNetPL weights)
+    -> checkpoints/big-lama-with-discr/  (sha256-checked; best.ckpt also CRC32-checked against the
+    official LaMa_models.zip entry, which proves the HF mirror is byte-identical to the release)
+  - ADE20k ResNet50 encoder for the perceptual loss -> checkpoints/lama_pl/ade20k/...  (sha256-checked;
+    the path shape is what upstream's ModelBuilder.get_encoder builds from weights_path)
 
 manga-ocr and NLLB download themselves into ~/.cache/huggingface on first use.
 
 Usage:
-    python scripts/download_models.py [--datasets]
+    python scripts/download_models.py [--datasets] [--train]
 """
 
 from __future__ import annotations
@@ -20,10 +27,13 @@ import argparse
 import hashlib
 import subprocess
 import urllib.request
+import zlib
 from pathlib import Path
 
 CTD_REPO = "https://github.com/dmMaze/comic-text-detector.git"
 OPENMANTRA_REPO = "https://github.com/mantra-inc/open-mantra-dataset.git"
+LAMA_REPO = "https://github.com/advimman/lama.git"
+LAMA_SHA = "786f5936b27fb3dacd2b1ad799e4de968ea697e7"
 FILES = [
     # (url, destination, sha256 or None)
     ("https://github.com/zyddnys/manga-image-translator/releases/download/beta-0.2.1/comictextdetector.pt",
@@ -51,25 +61,56 @@ FILES = [
 ]
 
 
-def sha256(path: Path) -> str:
-    h = hashlib.sha256()
+_HF_LAMA = "https://huggingface.co/camenduru/big-lama/resolve/main/big-lama-with-discr"
+TRAIN_FILES = [
+    # (url, destination, sha256, crc32 or None)
+    (f"{_HF_LAMA}/models/best.ckpt", "checkpoints/big-lama-with-discr/models/best.ckpt",
+     "0806dc98a99c09561f5e45542ded1126a7ea9eeb91858a468d92c63a0054a550", 0x9F5770EF),
+    (f"{_HF_LAMA}/config.yaml", "checkpoints/big-lama-with-discr/config.yaml",
+     "bf5600ac09451abb30dce39d60d121c22391a819be7b15cc9ea2f1802c7d1b4b", None),
+    ("http://sceneparsing.csail.mit.edu/model/pytorch/ade20k-resnet50dilated-ppm_deepsup/encoder_epoch_20.pth",
+     "checkpoints/lama_pl/ade20k/ade20k-resnet50dilated-ppm_deepsup/encoder_epoch_20.pth",
+     "d7dcb0234a2c1fd23d490d48c2c2fc5c39dc2b0ce39085b2f6f7e867fdd5d304", None),
+]
+
+
+def digests(path: Path) -> tuple[str, int]:
+    """SHA-256 hex digest and CRC32 of a file, in one pass."""
+    h, crc = hashlib.sha256(), 0
     with path.open("rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
-    return h.hexdigest()
+            crc = zlib.crc32(chunk, crc)
+    return h.hexdigest(), crc
 
 
-def fetch(url: str, dest: Path, expected: str | None) -> None:
-    if dest.exists() and (expected is None or sha256(dest) == expected):
+def sha256(path: Path) -> str:
+    return digests(path)[0]
+
+
+def _check(path: Path, sha: str | None, crc: int | None) -> str | None:
+    """None if the file matches its pins, else a description of the mismatch."""
+    if sha is None and crc is None:
+        return None
+    got_sha, got_crc = digests(path)
+    if sha is not None and got_sha != sha:
+        return f"sha256 expected {sha}, got {got_sha}"
+    if crc is not None and got_crc != crc:
+        return f"crc32 expected {crc:08x}, got {got_crc:08x}"
+    return None
+
+
+def fetch(url: str, dest: Path, expected: str | None, crc32: int | None = None) -> None:
+    if dest.exists() and _check(dest, expected, crc32) is None:
         print(f"ok       {dest}")
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
     print(f"download {dest}  <- {url}")
     tmp = dest.with_suffix(dest.suffix + ".part")
     urllib.request.urlretrieve(url, tmp)
-    if expected is not None and (got := sha256(tmp)) != expected:
+    if (err := _check(tmp, expected, crc32)) is not None:
         tmp.unlink()
-        raise SystemExit(f"checksum mismatch for {dest}: expected {expected}, got {got}")
+        raise SystemExit(f"checksum mismatch for {dest}: {err}")
     tmp.rename(dest)
 
 
@@ -81,15 +122,41 @@ def clone(repo: str, dest: Path) -> None:
     subprocess.run(["git", "clone", "--depth", "1", repo, str(dest)], check=True)
 
 
+def clone_pinned(repo: str, dest: Path, sha: str) -> None:
+    """Shallow-fetch exactly one commit; verify HEAD even when the folder already exists."""
+    git = ["git", "-C", str(dest)]
+    if not dest.exists():
+        print(f"clone    {dest}  <- {repo} @ {sha[:8]}")
+        dest.mkdir(parents=True)
+        subprocess.run([*git, "init", "-q"], check=True)
+        subprocess.run([*git, "remote", "add", "origin", repo], check=True)
+        subprocess.run([*git, "fetch", "-q", "--depth", "1", "origin", sha], check=True)
+        subprocess.run([*git, "checkout", "-q", "FETCH_HEAD"], check=True)
+    head = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    if head != sha:
+        raise SystemExit(f"{dest} is at {head}, expected {sha}: remove the folder and re-run")
+    dirty = subprocess.run([*git, "status", "--porcelain", "--untracked-files=no"],
+                           check=True, capture_output=True, text=True).stdout.strip()
+    if dirty:
+        raise SystemExit(f"{dest} has local changes to tracked files: remove the folder and re-run")
+    print(f"ok       {dest} @ {sha[:8]}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--datasets", action="store_true", help="also clone OpenMantra into data/openmantra")
+    ap.add_argument("--train", action="store_true",
+                    help="also fetch the LaMa training code and weights for Exp. 1 stage 2 (~630 MB)")
     args = ap.parse_args()
     clone(CTD_REPO, Path("third_party/comic-text-detector"))
     for url, dest, expected in FILES:
         fetch(url, Path(dest), expected)
     if args.datasets:
         clone(OPENMANTRA_REPO, Path("data/openmantra"))
+    if args.train:
+        clone_pinned(LAMA_REPO, Path("third_party/lama"), LAMA_SHA)
+        for url, dest, expected, crc in TRAIN_FILES:
+            fetch(url, Path(dest), expected, crc)
 
 
 if __name__ == "__main__":

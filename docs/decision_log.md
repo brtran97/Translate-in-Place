@@ -42,6 +42,7 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | E1-25 | Real-page hand-check: one labeler, not paired across methods. Readable leftover text was rare (1 of 223 tiles), so the score's recall on readable text can't be estimated; `m` mixes text fragments and fill artifacts, and the score flags 24% of `m`/`t` tiles. |
 | E1-26 | Qualitative figures show cases selected by score (rule stated in each caption), not typical outputs. |
 | E1-28 | No fill-quality measure on real pages: the residual score can't see smooth wrong fills (Telea), so Telea's low score isn't read as cleaner than big-lama. H3's real-page test is an open stage 2 question. |
+| I-4 | Stage 2 GPU training isn't bit-exact (cuDNN nondeterminism); the data order and masks are seeded and identical for C3 and C4. |
 
 ---
 
@@ -542,6 +543,84 @@ The target is the untouched scan, so the input equals the target outside the eva
 
 **Report:** Experiments (how the real-page table is read) + Limitation (no fill-quality measure on real pages; the hand-check is one labeler and not paired).
 
+### E1-29: Stage 2 training code: our own loop around upstream LaMa modules
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-stage2-training-code.md`, PR #21
+**Decision:**
+- C3 and C4 are trained by our own plain-PyTorch loop (`src/experiments/inpainting/lama_train/`) in the main `tip` env.
+- It imports LaMa's generator, discriminator and loss modules unchanged from `advimman/lama` (Apache-2.0), cloned at `786f5936` into `third_party/lama` by `download_models.py --train` (pinned, never vendored).
+- Only the loss composition is ported: about 80 lines of upstream `trainers/default.py`, with line references in `losses.py`.
+- Hyperparameters are big-lama's (`big-lama-with-discr/config.yaml`), restated in our code; a test checks them against that file:
+  - L1 on known pixels (10, 0 on missing)
+  - non-saturating adversarial loss 10 with R1 (gp_coef 0.001, `mask_as_fake_target`)
+  - feature matching 100
+  - ResNetPL 30
+
+**Why:**
+- Upstream's trainer needs a 2021 stack (PL 1.2.9, Hydra 1.1, torch ≤1.10), which can't share the `tip` env (torch 2.7.1 on Explorer). No maintained fork exists: every fork checked pins the same stack.
+- We need full control of the mask samplers and the C3/C4 pairing, plus exact resume.
+- The released config also breaks under the current upstream trainer: it names the perceptual loss `segm_pl`, while the trainer reads `resnet_pl` with a default weight of 0, so the loss would be dropped silently. We map it explicitly.
+
+**Verification** (2026-12-09, Mac CPU; `results/inpainting/stage2_release_check/summary.json`):
+- (a) The release generator's 989 tensors equal `big-lama.pt`'s, name by name.
+- (b) Upstream `FFCResNetGenerator` with those weights reproduces `big-lama.pt` exactly: max float difference 0.0 on 20 test crops.
+- (c) Our TorchScript export of it, loaded through `LamaInpainter`, matches `big-lama.pt` with no uint8 differences at 512×512, 248×320 and an OpenMantra page (1176×832 padded), and leaves the pixels outside the hole unchanged.
+- (d) Per-term gradients on a C4-style batch:
+  - L1 is exactly 0 in the hole.
+  - ResNetPL, adversarial and feature matching reach the hole.
+  - The G step writes no D gradients.
+  - R1 is finite and nonzero.
+
+**Alternatives:** (A) upstream's trainer in a separate legacy env with our dataset patched in; (B) a maintained fork (none exists).
+**Report:** Methods (implementation paragraph: "our own training loop around the official LaMa modules; the loss composition is ported from upstream and checked against the release").
+
+### E1-30: Starting weights: the official `big-lama-with-discr` release, fresh Adam
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-stage2-training-code.md`, PR #21
+**Decision:**
+- C3 and C4 start from the official `big-lama-with-discr/models/best.ckpt` (PL 1.2.9, epoch 23, step 575,000): generator, discriminator (`pix2pixhd_nlayer`), and the perceptual loss's ADE20k ResNet50 encoder.
+- It's downloaded from the Hugging Face per-file mirror `camenduru/big-lama`, pinned by SHA-256. Its CRC32 equals the official Google Drive zip entry's (`9f5770ef`), so it's byte-identical to the release.
+- The checkpoint has no optimizer state, so Adam starts fresh for both conditions.
+- Loaded with a restricted unpickler after the SHA-256 check: only tensors and plain containers; the pickled omegaconf and PL objects become inert placeholders.
+
+**Why:**
+- It's the only release with the discriminator. The plain `big-lama` release has none.
+- Its generator is the one C1 evaluates (E1-29 (a)–(c)), so C1 → C3/C4 differs only by fine-tuning.
+
+**Report:** Methods (starting point; "the released checkpoint contains no optimizer state, so Adam is reinitialized").
+
+### E1-31: C4's losses compare against a hybrid reference
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-stage2-training-code.md` (section 7), PR #21
+**Decision:** G gets `input * (1 - M)`. Every loss compares G's raw output against `ref = M * target + (1 - M) * input`, i.e. the clean scan inside the training mask M and the input outside it. D(real) is `ref`. For C3 (and C4 with a box mask) input equals target, so this is upstream's loss exactly.
+**Why:**
+- Upstream is self-supervised: one image is both input and target. In C4 they differ inside E but outside M, where text halos remain (blur, JPEG ringing, anti-aliased edges).
+- `ref` is the best output reachable under inference compositing, which pastes the outside pixels back. Known-pixel L1 stays upstream's identity-to-input loss.
+- The perceptual and adversarial losses judge a fill next to the leftover halos, the "blend with leftover text pixels" signal C4 is meant to learn.
+- With `ref` as D's real, halos are labeled real and can't become a shortcut for spotting fakes.
+
+**Alternatives:** the clean target everywhere. Rejected: L1 would train G to erase halos outside the hole, which inference throws away, and G would be trained against clean surroundings it never sees at inference.
+**Report:** Methods (C4 training objective).
+
+### E1-32: One generator forward per batch
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-stage2-training-code.md` (section 4), PR #21
+**Decision:** The loop runs G once per batch and gives `predicted.detach()` to the D step.
+**Why:** this is the standard GAN loop and nearly halves G compute. Upstream (PL 1.2.9, two optimizers) re-runs G for the D step *after* the G update, which also updates G's BatchNorm statistics twice.
+**Report:** Methods (one sentence: a deviation from upstream's trainer).
+
+### E1-33: Precision policy for fine-tuning
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-stage2-training-code.md` (section 4), PR #21
+**Decision:**
+- If mixed precision is used, FFC's Fourier units run in fp32 with autocast off (`fft_in_fp32`, training only; exports are unpatched fp32).
+- D runs in fp32 in both steps, because the R1 penalty's `autograd.grad` isn't covered by GradScaler.
+- ResNetPL is measured both ways.
+- **AMP vs. fp32 is decided in the debug fine-tune by a stated rule:** AMP if it's ≥1.3× faster per image (or the only way the planned batch fits) *and* its first ~500 steps of losses track fp32 within run-to-run noise; otherwise fp32 with gradient accumulation.
+- C3 and C4 use the same choice.
+
+**Why:**
+- The P100 has no tensor cores, so AMP mostly saves memory.
+- cuFFT fp16 needs power-of-two sizes, and spectral magnitudes can overflow fp16.
+- This refines CLAUDE.md's "use fp16 mixed precision" into a measured rule.
+
+**Report:** Methods (precision, once measured).
+
 ---
 
 ## E2: Experiment 2, translation (ButterJZ)
@@ -621,3 +700,16 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Date:** 2026-11-09 · **Decided by:** both · **Source:** CLAUDE.md
 **Decision:** No datasets, weights, or keys ever go into git. Before the repo goes public, scrub its full history.
 **Report:** Not reported (code availability statement).
+
+### I-4: Training checkpoints and resume across 24 h jobs
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-stage2-training-code.md` (section 5), PR #21; implemented with the training loop
+**Decision:**
+- **Saved state:** G, D, both Adam optimizers, the GradScaler, the step, the data cursor, all RNG states, the config and its hash, the git SHA, and the start checkpoint's SHA-256.
+- **When and where:** saved only at optimizer-step boundaries, every ~30 min, to `$TIP_HOME/checkpoints/stage2/<run>/` in the course folder. Writes are atomic; the last 2 are kept, plus `final`.
+- **Self-timed stop:** the loop reads the job's end time (`$SLURM_JOB_END_TIME`, falling back to `squeue`), saves, and exits ~15 min before it.
+  - Backup: `--signal=B:USR1@600` to a backgrounded Python, with `wait || true`.
+- **Job chain:** a serial job array (`--array=1-N%1`) on `courses-gpu`. The task that reaches `max_steps` writes `final` and a `DONE` marker.
+- **Data order:** the epoch permutation is seeded by (seed, epoch) and each mask by (seed, epoch, sample). A resumed run and both conditions therefore see the same crops and masks in the same order.
+
+**Why:** courses-gpu jobs end at 24 h, and IdleBot or a node failure can end one early. With these choices a lost job costs at most ~30 min, and resume is exact up to cuDNN nondeterminism.
+**Report:** Reproducibility statement + Caveat (GPU runs aren't bit-exact because of cuDNN nondeterminism; the data order and masks are).
