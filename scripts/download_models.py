@@ -123,21 +123,40 @@ def clone(repo: str, dest: Path) -> None:
 
 
 def clone_pinned(repo: str, dest: Path, sha: str) -> None:
-    """Shallow-fetch exactly one commit; verify HEAD even when the folder already exists."""
-    git = ["git", "-C", str(dest)]
+    """Shallow-fetch exactly one commit; verify HEAD and a clean tree even when the folder already exists.
+
+    A fresh clone goes to `<dest>.part` and is renamed only after the checkout, so an interrupted fetch never
+    leaves a half-made `dest`. An existing `dest` must be its own repository (`dest/.git`): otherwise git would
+    walk up and report the parent repository's HEAD."""
+    import shutil
+
+    def git(where: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(where), *args], check=True, capture_output=True,
+                              text=True).stdout.strip()
+
     if not dest.exists():
         print(f"clone    {dest}  <- {repo} @ {sha[:8]}")
-        dest.mkdir(parents=True)
-        subprocess.run([*git, "init", "-q"], check=True)
-        subprocess.run([*git, "remote", "add", "origin", repo], check=True)
-        subprocess.run([*git, "fetch", "-q", "--depth", "1", "origin", sha], check=True)
-        subprocess.run([*git, "checkout", "-q", "FETCH_HEAD"], check=True)
-    head = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+        part = dest.with_name(dest.name + ".part")
+        shutil.rmtree(part, ignore_errors=True)  # left over from an interrupted run
+        part.mkdir(parents=True)
+        try:
+            git(part, "init", "-q")
+            git(part, "remote", "add", "origin", repo)
+            git(part, "fetch", "-q", "--depth", "1", "origin", sha)
+            git(part, "checkout", "-q", "FETCH_HEAD")
+        except BaseException:
+            shutil.rmtree(part, ignore_errors=True)
+            raise
+        part.rename(dest)
+    if not (dest / ".git").exists():
+        raise SystemExit(f"{dest} exists but is not a git checkout: remove the folder and re-run")
+    try:
+        head = git(dest, "rev-parse", "HEAD")
+    except subprocess.CalledProcessError:
+        raise SystemExit(f"{dest} has no commit checked out: remove the folder and re-run")
     if head != sha:
         raise SystemExit(f"{dest} is at {head}, expected {sha}: remove the folder and re-run")
-    dirty = subprocess.run([*git, "status", "--porcelain", "--untracked-files=no"],
-                           check=True, capture_output=True, text=True).stdout.strip()
-    if dirty:
+    if git(dest, "status", "--porcelain", "--untracked-files=no"):
         raise SystemExit(f"{dest} has local changes to tracked files: remove the folder and re-run")
     print(f"ok       {dest} @ {sha[:8]}")
 

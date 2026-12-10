@@ -85,9 +85,13 @@ def trace_wrapper(state_dict: dict, generator_kwargs: dict, trace_size=TRACE_SIZ
 
 
 def git_sha() -> str | None:
+    """HEAD's SHA, with "-dirty" if tracked files have uncommitted changes (as run_eval records it)."""
+    git = ["git", "-C", str(REPO)]
     try:
-        return subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], check=True, capture_output=True,
-                              text=True).stdout.strip()
+        sha = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+        dirty = subprocess.run([*git, "status", "--porcelain", "--untracked-files=no"], check=True,
+                               capture_output=True, text=True).stdout.strip()
+        return sha + ("-dirty" if dirty else "")
     except (OSError, subprocess.CalledProcessError):
         return None
 
@@ -131,10 +135,10 @@ def main(argv=None) -> None:
     if args.release:
         if args.out is None:
             ap.error("--release needs --out")
-        rel = load_release()
-        sidecar = export_generator(rel["generator"], args.out, source={
-            "kind": "release", "start_checkpoint_sha256": rel["meta"]["sha256"],
-            "epoch": rel["meta"]["epoch"], "global_step": rel["meta"]["global_step"]})
+        release = load_release()
+        sidecar = export_generator(release["generator"], args.out, source={
+            "kind": "release", "start_checkpoint_sha256": release["meta"]["sha256"],
+            "epoch": release["meta"]["epoch"], "global_step": release["meta"]["global_step"]})
     else:
         torch.manual_seed(0)
         state = build_generator(DEBUG_GENERATOR).state_dict()

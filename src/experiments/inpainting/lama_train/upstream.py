@@ -100,6 +100,8 @@ def _import_window():
         sys.modules.update(stashed)
         if sigusr1 is not None:
             signal.SIGUSR1 = sigusr1
+        elif hasattr(signal, "SIGUSR1"):  # Windows: upstream created it
+            del signal.SIGUSR1
 
 
 _UPSTREAM: types.SimpleNamespace | None = None
@@ -157,10 +159,9 @@ class FrozenResNetPL(nn.Module):
         self.train(False)
 
     def train(self, mode: bool = True):
-        super().train(False)
-        if self.bn_mode == "train":
-            self.pl.train(True)
-        return self
+        """bn_mode "eval": always eval. bn_mode "train": follows the parent, so `.eval()` (validation) still
+        freezes the running stats, as PL's `model.eval()` did upstream."""
+        return super().train(mode and self.bn_mode == "train")
 
     def forward(self, pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         return self.pl(pred, target)

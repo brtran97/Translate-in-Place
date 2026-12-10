@@ -2,7 +2,7 @@
 
 The loss *modules* are upstream's, unchanged (adversarial.NonSaturatingWithR1, feature_matching, ResNetPL).
 Only their composition is re-implemented, with references to default.py:
-- generator input, L59-65: `masked = img * (1 - mask)`, `cat([masked, mask])`, `predicted = G(...)`
+- generator input, L59-70: `masked = img * (1 - mask)`, `cat([masked, mask])`, `predicted = G(...)`
 - generator_loss, L88-138: L1 on known pixels (weight_known 10, weight_missing 0); D(real) and D(fake) for the
   non-saturating adversarial loss and feature matching (no mask: `pass_mask` is unset); ResNetPL. Every term
   sees the raw prediction (`image_to_discriminator='predicted_image'`), not the composite.
@@ -58,7 +58,7 @@ def hybrid_reference(inp: torch.Tensor, target: torch.Tensor, mask: torch.Tensor
 
 
 def generator_input(inp: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-    """default.py L59-65 with concat_mask=True and no noise: cat([input * (1 - mask), mask])."""
+    """default.py L59-70 with concat_mask=True and no noise: cat([input * (1 - mask), mask])."""
     return torch.cat([inp * (1 - mask), mask], dim=1)
 
 
@@ -111,7 +111,7 @@ class LamaLosses(nn.Module):
             real_pred, real_feats = self._d(ref)
             fake_pred, fake_feats = self._d(predicted)
         adv, _ = self.adversarial.generator_loss(real_batch=ref, fake_batch=predicted, discr_real_pred=real_pred,
-                                                 discr_fake_pred=fake_pred, mask=mask)
+                                                 discr_fake_pred=fake_pred, mask=mask.float())
         terms["adv"] = adv
         if cfg.feature_matching_weight > 0:
             terms["fm"] = self._fm(fake_feats, real_feats, mask=None) * cfg.feature_matching_weight

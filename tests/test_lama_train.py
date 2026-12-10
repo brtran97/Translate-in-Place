@@ -106,10 +106,89 @@ def test_load_release_splits_prefixes_and_rejects_unknown_keys(tmp_path):
         up.load_release(path, sha256=None)
 
 
-def test_pins_match_download_script():
+def _download_models():
     spec = importlib.util.spec_from_file_location("download_models", REPO / "scripts" / "download_models.py")
     dm = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(dm)
+    return dm
+
+
+def test_download_check_sha_and_crc(tmp_path):
+    import hashlib
+    import zlib
+    dm = _download_models()
+    f = tmp_path / "w.bin"
+    f.write_bytes(b"weights")
+    sha, crc = hashlib.sha256(b"weights").hexdigest(), zlib.crc32(b"weights")
+    assert dm._check(f, sha, crc) is None and dm._check(f, None, None) is None
+    assert "sha256" in dm._check(f, "0" * 64, crc)
+    assert "crc32" in dm._check(f, sha, crc ^ 1)
+
+
+def _git(where, *args):
+    import subprocess
+    return subprocess.run(["git", "-C", str(where), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+@pytest.fixture
+def upstream_repo(tmp_path):
+    """A local repository standing in for advimman/lama: two commits, returns (path, first sha, second sha)."""
+    src = tmp_path / "src_repo"
+    src.mkdir()
+    _git(src, "init", "-q")
+    _git(src, "config", "user.email", "t@example.com")
+    _git(src, "config", "user.name", "t")
+    (src / "a.txt").write_text("1")
+    _git(src, "add", "a.txt")
+    _git(src, "commit", "-q", "-m", "one")
+    first = _git(src, "rev-parse", "HEAD")
+    (src / "a.txt").write_text("2")
+    _git(src, "commit", "-q", "-am", "two")
+    return src, first, _git(src, "rev-parse", "HEAD")
+
+
+def test_clone_pinned(tmp_path, upstream_repo):
+    dm = _download_models()
+    src, first, second = upstream_repo
+    dest = tmp_path / "third_party" / "lama"
+    dm.clone_pinned(src.as_uri(), dest, first)  # an older commit, not the branch tip
+    assert _git(dest, "rev-parse", "HEAD") == first and (dest / "a.txt").read_text() == "1"
+    dm.clone_pinned(src.as_uri(), dest, first)  # existing folder: verified, not re-cloned
+    with pytest.raises(SystemExit, match="expected"):
+        dm.clone_pinned(src.as_uri(), dest, second)
+    (dest / "a.txt").write_text("edited")
+    with pytest.raises(SystemExit, match="local changes"):
+        dm.clone_pinned(src.as_uri(), dest, first)
+
+
+def test_clone_pinned_failed_fetch_leaves_nothing(tmp_path, upstream_repo):
+    import subprocess
+    dm = _download_models()
+    src, _, _ = upstream_repo
+    dest = tmp_path / "lama"
+    with pytest.raises(subprocess.CalledProcessError):
+        dm.clone_pinned(src.as_uri(), dest, "f" * 40)
+    assert not dest.exists() and not dest.with_name("lama.part").exists()
+
+
+def test_clone_pinned_refuses_folder_without_git(tmp_path):
+    dm = _download_models()
+    _git(tmp_path, "init", "-q")  # a parent repository, like Translate-in-Place itself
+    dest = tmp_path / "third_party" / "lama"
+    dest.mkdir(parents=True)
+    with pytest.raises(SystemExit, match="not a git checkout"):
+        dm.clone_pinned("unused", dest, "0" * 40)
+
+
+def test_uint8_keys_cannot_overwrite_float_keys():
+    from src.experiments.inpainting.lama_train.check_release import _uint8_compare
+    a = np.zeros((4, 4, 3), np.uint8)
+    keys = set(_uint8_compare(a, a, np.zeros((4, 4), bool)))
+    assert not keys & {"max_abs_diff", "max_abs_diff_outside", "sample"}
+
+
+def test_pins_match_download_script():
+    dm = _download_models()
     assert dm.LAMA_SHA == up.LAMA_SHA
     pins = {Path(dest): sha for _, dest, sha, _ in dm.TRAIN_FILES}
     assert pins[up.RELEASE_CKPT.relative_to(REPO)] == up.RELEASE_SHA256
@@ -198,7 +277,11 @@ def test_export_debug_cli(capsys):
     from src.experiments.inpainting.lama_train import export
     export.main(["--debug"])
     printed = json.loads(capsys.readouterr().out)
-    assert printed["build_inpainter"]["sha256"] == printed["sidecar"]["sha256"]
+    try:
+        assert printed["build_inpainter"]["sha256"] == printed["sidecar"]["sha256"]
+    finally:
+        import shutil
+        shutil.rmtree(Path(printed["build_inpainter"]["weights"]).parent, ignore_errors=True)
 
 
 @needs_clone
@@ -227,11 +310,13 @@ def test_fft_fp32_patch():
 def test_resnet_pl_frozen_and_bn_mode(bn_mode):
     pl, report = up.build_resnet_pl(30.0, weights_root=None, bn_mode=bn_mode)
     assert report["source"] == "random (test)" and report["bn_mode"] == bn_mode
+    bns = [m for m in pl.modules() if isinstance(m, torch.nn.BatchNorm2d)]
+    assert bns and not any(m.training for m in bns)  # built in eval mode either way
     parent = torch.nn.ModuleDict({"pl": pl})
     parent.train()
-    assert not pl.training
-    bns = [m for m in pl.modules() if isinstance(m, torch.nn.BatchNorm2d)]
-    assert bns and all(m.training == (bn_mode == "train") for m in bns)
+    assert all(m.training == (bn_mode == "train") for m in bns)
+    parent.eval()  # validation: running stats frozen in both modes
+    assert not any(m.training for m in bns)
     assert not any(p.requires_grad for p in pl.parameters())
     with pytest.raises(ValueError):
         up.build_resnet_pl(30.0, weights_root=None, bn_mode="frozen")
@@ -307,6 +392,31 @@ def test_resnet_pl_weight_must_match_config():
     pl, _ = up.build_resnet_pl(1.0, weights_root=None)
     with pytest.raises(ValueError, match="weight"):
         LamaLosses(up.build_discriminator(TINY_D), pl, LossConfig())
+
+
+@needs_clone
+@pytest.mark.parametrize("resnet_pl_fp32", [False, True])
+def test_precision_policy_under_autocast(resnet_pl_fp32):
+    """E1-33: D runs in fp32 in the G step and the D step; ResNetPL follows autocast unless resnet_pl_fp32."""
+    gen, losses = _tiny_losses(resnet_pl_fp32=resnet_pl_fp32)
+    inp, target, mask = _c4_batch()
+    d_dtypes, pl_dtypes = [], []
+    first_d_conv = next(m for m in losses.discriminator.modules() if isinstance(m, torch.nn.Conv2d))
+    first_d_conv.register_forward_hook(lambda m, i, o: d_dtypes.append(o.dtype))
+    losses.resnet_pl.pl.impl.conv1.register_forward_hook(lambda m, i, o: pl_dtypes.append(o.dtype))
+    from src.experiments.inpainting.lama_train.losses import generator_input, hybrid_reference
+    ref = hybrid_reference(inp, target, mask)
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        up.fft_in_fp32(gen)
+        predicted = gen(generator_input(inp, mask))
+        terms = losses.generator_terms(predicted, ref, mask)
+        n_g = len(d_dtypes)
+        d_terms = losses.discriminator_terms(predicted, ref, mask)
+    assert n_g == 2 and len(d_dtypes) == 4  # D(real), D(fake) in each step
+    assert all(d == torch.float32 for d in d_dtypes)
+    assert pl_dtypes and all(d == (torch.float32 if resnet_pl_fp32 else torch.bfloat16) for d in pl_dtypes)
+    assert all(v.dtype == torch.float32 and torch.isfinite(v) for v in terms.values())
+    assert torch.isfinite(d_terms["total"]) and d_terms["r1"] > 0
 
 
 # ------------------------------------------------------------------ tier 3: RUN_SLOW=1 and the weights

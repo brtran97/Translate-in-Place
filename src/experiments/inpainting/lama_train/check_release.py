@@ -29,7 +29,7 @@ import numpy as np
 import torch
 
 from src.data.synth.io import load_sample, sample_dirs
-from src.experiments.inpainting.lama_train.export import InpaintWrapper, export_generator
+from src.experiments.inpainting.lama_train.export import InpaintWrapper, export_generator, git_sha
 from src.experiments.inpainting.lama_train.losses import LamaLosses, LossConfig, generator_input, hybrid_reference
 from src.experiments.inpainting.lama_train.upstream import (BIG_LAMA_PT, REPO, build_discriminator, build_generator,
                                                             build_resnet_pl, load_release)
@@ -59,9 +59,11 @@ def _to_tensors(img: np.ndarray, mask: np.ndarray) -> tuple[torch.Tensor, torch.
 
 
 def _uint8_compare(a: np.ndarray, b: np.ndarray, hole: np.ndarray) -> dict:
+    """Differences after rounding to uint8; keys are prefixed so they can't overwrite float keys."""
     d = np.abs(a.astype(int) - b.astype(int))
-    return {"max_abs_diff_in_hole": int(d[hole].max(initial=0)), "n_flipped_in_hole": int((d[hole] > 0).sum()),
-            "n_hole_values": int(hole.sum() * 3), "max_abs_diff_outside": int(d[~hole].max(initial=0))}
+    return {"uint8_max_abs_diff_in_hole": int(d[hole].max(initial=0)),
+            "uint8_n_flipped_in_hole": int((d[hole] > 0).sum()),
+            "n_hole_values": int(hole.sum() * 3), "uint8_max_abs_diff_outside": int(d[~hole].max(initial=0))}
 
 
 def check_b(release_generator: dict, crops: list[tuple[str, np.ndarray, np.ndarray]],
@@ -78,12 +80,12 @@ def check_b(release_generator: dict, crops: list[tuple[str, np.ndarray, np.ndarr
             outside = (1 - mask_t).bool().expand_as(a)
             to_u8 = lambda t: (t[0].permute(1, 2, 0).numpy() * 255).clip(0, 255).round().astype(np.uint8)
             rows.append({"sample": sid, "max_abs_diff": (a - b).abs().max().item(),
-                         "max_abs_diff_outside": (a - b).abs()[outside].max().item(),
+                         "max_abs_diff_outside": (a - b).abs()[outside].max().item(),  # float
                          **_uint8_compare(to_u8(a), to_u8(b), mask > 0)})
     worst = max(r["max_abs_diff"] for r in rows)
     worst_out = max(r["max_abs_diff_outside"] for r in rows)
     return {"n_crops": len(rows), "max_abs_diff": worst, "max_abs_diff_outside": worst_out,
-            "n_flipped_in_hole": sum(r["n_flipped_in_hole"] for r in rows),
+            "uint8_n_flipped_in_hole": sum(r["uint8_n_flipped_in_hole"] for r in rows),
             "n_hole_values": sum(r["n_hole_values"] for r in rows),
             "pass": worst <= FLOAT_TOL and worst_out == 0, "rows": rows}
 
@@ -103,11 +105,11 @@ def check_c(release: dict, inputs: dict[str, list[tuple[str, np.ndarray, np.ndar
             m = (mask > 0).astype(np.uint8) * 255
             rows.append({"sample": sid, "size": list(img.shape[:2]),
                          **_uint8_compare(ours.inpaint(img, m), ref.inpaint(img, m), mask > 0)})
-        g = {"n": len(rows), "max_abs_diff_in_hole": max(r["max_abs_diff_in_hole"] for r in rows),
-             "n_flipped_in_hole": sum(r["n_flipped_in_hole"] for r in rows),
+        g = {"n": len(rows), "uint8_max_abs_diff_in_hole": max(r["uint8_max_abs_diff_in_hole"] for r in rows),
+             "uint8_n_flipped_in_hole": sum(r["uint8_n_flipped_in_hole"] for r in rows),
              "n_hole_values": sum(r["n_hole_values"] for r in rows),
-             "max_abs_diff_outside": max(r["max_abs_diff_outside"] for r in rows), "rows": rows}
-        g["pass"] = g["max_abs_diff_outside"] == 0 and g["max_abs_diff_in_hole"] <= 1
+             "uint8_max_abs_diff_outside": max(r["uint8_max_abs_diff_outside"] for r in rows), "rows": rows}
+        g["pass"] = g["uint8_max_abs_diff_outside"] == 0 and g["uint8_max_abs_diff_in_hole"] <= 1
         ok &= g["pass"]
         out[group] = g
     out["pass"] = ok
@@ -119,6 +121,8 @@ def check_d(generator: torch.nn.Module, losses: LamaLosses, inp: torch.Tensor, t
     """Gradient of each G loss term with respect to G's raw output, split into hole / known pixels; then one D step.
 
     Batch tensors are NCHW in [0, 1], mask in {0, 1}. Mean |grad| per pixel region."""
+    generator.zero_grad(set_to_none=True)  # so "D grads written by the G step" counts this call only
+    losses.discriminator.zero_grad(set_to_none=True)
     ref = hybrid_reference(inp, target, mask)
     predicted = generator(generator_input(inp, mask))
     terms = losses.generator_terms(predicted, ref, mask)
@@ -169,6 +173,10 @@ def _c4_batch(root: Path, n: int, mask_mode: str):
             imgs.append(s.input), tgts.append(s.target), masks.append(m), ids.append(s.sample_id)
         if len(ids) == n:
             break
+    if len(ids) < n:
+        raise ValueError(f"check (d) needs {n} samples whose input differs from the target outside the "
+                         f"{mask_mode!r} mask, found {len(ids)}; use a mask that leaves text halos outside "
+                         "the hole (pixel or pixel_dil<N>), not box")
     t = lambda a: torch.from_numpy(np.stack(a)).permute(0, 3, 1, 2).float().div(255)
     return ids, t(imgs), t(tgts), torch.from_numpy(np.stack(masks)).float()[:, None]
 
@@ -211,8 +219,12 @@ def main(argv=None) -> None:
     ap.add_argument("--debug", action="store_true", help="2 crops, no page: a quick run")
     ap.add_argument("--out", type=Path, default=REPO / "results" / "inpainting" / "stage2_release_check")
     ap.add_argument("--export-path", type=Path,
-                    default=REPO / "checkpoints" / "stage2" / "release_export" / "big_lama_release.pt")
+                    help="where (c) writes the exported release (default: checkpoints/stage2/release_export/"
+                         "big_lama_release.pt, or release_export_debug/ with --debug)")
     args = ap.parse_args(argv)
+    if args.export_path is None:
+        folder = "release_export_debug" if args.debug else "release_export"
+        args.export_path = REPO / "checkpoints" / "stage2" / folder / "big_lama_release.pt"
     torch.set_num_threads(max(torch.get_num_threads(), 1))
 
     t0 = time.time()
@@ -223,7 +235,7 @@ def main(argv=None) -> None:
     crops = _test_crops(args.synth_root, n, args.mask)
     summary = {"release": release["meta"], "big_lama_pt_sha256": BIG_LAMA_SHA256, "mask": args.mask,
                "device": "cpu", "torch": torch.__version__, "python": sys.version.split()[0],
-               "platform": platform.platform()}
+               "platform": platform.platform(), "git_sha": git_sha()}
     summary["a"] = check_a(release["generator"])
     print("(a)", {k: v for k, v in summary["a"].items()}, flush=True)
     summary["b"] = check_b(release["generator"], crops)
@@ -252,6 +264,8 @@ def main(argv=None) -> None:
     out.mkdir(parents=True, exist_ok=True)
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(f"pass={summary['pass']}  -> {out / 'summary.json'}")
+    if not summary["pass"]:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
