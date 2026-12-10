@@ -36,7 +36,7 @@ losses:                  # big-lama's values (E1-29); a test checks them against
   allow_scale_mask: true
   feature_matching_weight: 100.0
   resnet_pl_weight: 30.0
-  resnet_pl_fp32: false  # under AMP: ResNetPL under autocast unless true (measured in B2)
+  resnet_pl_fp32: false  # only matters under AMP; unused under fp32 (option C)
 masks: {}                # MaskConfig defaults (E1-35/E1-36); the resolved values are saved with every run
 # --- operational (may change on resume; not part of the training-settings hash)
 max_steps: 9000          # fixed budget (~9.7 epochs of 925 steps); may be run in legs (--max-steps), never cut short
