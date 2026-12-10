@@ -641,7 +641,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--no-detector", action="store_true", help="skip the comic-text-detector filter")
     ap.add_argument("--overwrite", action="store_true", help="replace an earlier run in out_root")
     ap.add_argument("--debug", action="store_true",
-                    help="5 samples per type, 15 census pages per title, CPU, into '<out_root>_debug' "
+                    help="5 windows per type (x variants_per_window samples), 15 census pages per title, CPU, into '<out_root>_debug' "
                          "(overwrites only a folder whose name ends in _debug), plus a contact sheet")
     args = ap.parse_args(argv)
 

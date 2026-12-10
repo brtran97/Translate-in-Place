@@ -317,3 +317,76 @@ def test_generator_variants(mock_root, tmp_path):
     with open(tmp_path / "k3" / "manifest.csv", newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     assert rows and all(r["variant"] in ("0", "1", "2") for r in rows)
+
+
+# ------------------------------------------------------------------ review fixes (PR #22)
+
+def test_stroke_drifts_one_way_per_stroke():
+    """Upstream flips the angle per stroke: an even stroke goes left all the way, an odd one right."""
+    from src.experiments.inpainting.lama_train.masks import stroke
+    cfg = MaskConfig(segments=(5, 5), width_frac=(0.1, 0.1))
+    for k in range(10):
+        for idx, sign in ((0, -1), (1, 1)):
+            m = stroke((S, S), 3000, (256, 256), np.random.default_rng(k), cfg, stroke_index=idx)
+            xs = np.nonzero(m)[1]
+            assert sign * (xs.mean() - 256) > 0, (k, idx, xs.mean())
+
+
+def test_negative_keys_raise(tmp_path):
+    from src.experiments.inpainting.lama_train.masks import mask_rng
+    with pytest.raises(ValueError):
+        mask_rng(-1, 0, 0, 0)
+    with pytest.raises(ValueError):
+        StreamSampler(5, 0, start=(-1, 0))
+    with pytest.raises(ValueError):
+        advance_cursor(-1, 0, 1, 5)
+    ds = SynthTrainSet(_make_split(tmp_path / "split", n=2), "c4", seed=0)
+    for key in ((0, -1), (-1, 0), (0, 2)):
+        with pytest.raises(IndexError):
+            ds[key]
+    with pytest.raises(ValueError):
+        SynthTrainSet(tmp_path / "split", "c4", seed=-1)
+
+
+def test_mask_stats_checks_are_exact_and_fail_empty():
+    from src.experiments.inpainting.lama_train.mask_stats import summarize
+    def row(bg, within=True, inside=True):
+        r = {"background": bg, "capped": False, "within": within, "ratio": 1.0, "c4_area": 100, "crop_px": S * S,
+             "kind": "boxes", "primitives": 1}
+        if bg == "white_bubble":
+            r.update(c3_inside=inside, c4_leaves_interior=False)
+        return r
+    ok = [row("white_bubble") for _ in range(30000)] + [row("line_art")]
+    assert all(summarize(ok)["checks"].values())
+    leak = ok[:-2] + [row("white_bubble", inside=False), row("line_art")]  # 1 in 30,000: rounds to 1.0
+    s = summarize(leak)
+    assert s["groups"]["white_bubble"]["c3_inside_eroded_interior"] == 1.0 and not s["checks"]["bubble_c3_inside"]
+    miss = [row("line_art", within=i >= 5) for i in range(100)]  # 95.0% passes, 94.0% fails
+    assert summarize(miss)["checks"]["within_tol_per_type"]
+    assert not summarize([row("line_art", within=i >= 6) for i in range(100)])["checks"]["within_tol_per_type"]
+    assert not summarize([])["checks"]["nonempty"]
+
+
+def test_mask_stats_cli_guards(tmp_path):
+    from src.experiments.inpainting.lama_train.mask_stats import collect, main
+    root = _make_split(tmp_path / "split", n=2)
+    with pytest.raises(ValueError, match="epochs"):
+        collect(root, 0, 0, MaskConfig())
+    with pytest.raises(ValueError, match="limit"):
+        collect(root, 0, 1, MaskConfig(), limit=0)
+    # a contact sheet in a tracked repo path is refused before anything is written
+    out = tmp_path / "stats"
+    with pytest.raises(PermissionError):
+        main(["--root", str(root), "--out", str(out), "--sheet", str(REPO / "docs" / "mask_sheet.jpg")])
+    assert not out.exists() and not (REPO / "docs" / "mask_sheet.jpg").exists()
+    # outside any repo the sheet is allowed (with a warning) and the run passes
+    with pytest.warns(UserWarning):
+        main(["--root", str(root), "--out", str(out), "--epochs", "1", "--sheet", str(tmp_path / "sheet.jpg")])
+    assert (out / "summary.json").is_file() and (tmp_path / "sheet.jpg").is_file()
+
+
+def test_variants_per_window_must_be_positive():
+    from src.data.synth.generate import variants_per_window
+    assert variants_per_window({}) == 1 and variants_per_window({"variants_per_window": 3}) == 3
+    with pytest.raises(ValueError):
+        variants_per_window({"variants_per_window": 0})

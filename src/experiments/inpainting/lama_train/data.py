@@ -31,12 +31,14 @@ _ORDER_TAG = 0x4F524452  # "ORDR"
 
 def epoch_order(n: int, seed: int, epoch: int) -> np.ndarray:
     """The sample order of one epoch: a permutation of range(n) seeded by (seed, epoch)."""
+    if seed < 0 or epoch < 0:
+        raise ValueError(f"seed and epoch must be >= 0, got seed={seed}, epoch={epoch}")
     return np.random.default_rng([int(seed), int(epoch), _ORDER_TAG]).permutation(n)
 
 
 def advance_cursor(epoch: int, position: int, count: int, n: int) -> tuple[int, int]:
     """The stream cursor after `count` more samples were consumed from (epoch, position)."""
-    if n <= 0 or not 0 <= position < n or count < 0:
+    if n <= 0 or epoch < 0 or not 0 <= position < n or count < 0:
         raise ValueError(f"bad cursor ({epoch}, {position}) + {count} for n={n}")
     total = position + count
     return epoch + total // n, total % n
@@ -48,10 +50,12 @@ class StreamSampler(Sampler):
     def __init__(self, n: int, seed: int, start: tuple[int, int] = (0, 0)):
         if n <= 0:
             raise ValueError("empty dataset")
-        epoch, position = start
+        epoch, position = int(start[0]), int(start[1])
+        if seed < 0 or epoch < 0:
+            raise ValueError(f"seed and start epoch must be >= 0, got seed={seed}, epoch={epoch}")
         if not 0 <= position < n:
             raise ValueError(f"start position {position} outside 0..{n - 1}")
-        self.n, self.seed, self.start = n, seed, (int(epoch), int(position))
+        self.n, self.seed, self.start = n, int(seed), (epoch, position)
 
     def __iter__(self) -> Iterator[tuple[int, int]]:
         epoch, pos = self.start
@@ -86,6 +90,8 @@ class SynthTrainSet(Dataset):
                  limit: int | None = None):
         if condition not in ("c3", "c4"):
             raise ValueError(f"condition must be 'c3' or 'c4', got {condition!r}")
+        if seed < 0:
+            raise ValueError(f"seed must be >= 0, got {seed}")
         check_complete(root)
         self.root, self.condition, self.seed, self.mask_cfg = Path(root), condition, int(seed), mask_cfg
         self.dirs = sample_dirs(root, limit)
@@ -97,6 +103,8 @@ class SynthTrainSet(Dataset):
         if not (isinstance(key, tuple) and len(key) == 2):
             raise TypeError(f"SynthTrainSet is indexed by (epoch, idx), got {key!r}; use StreamSampler or val_keys")
         epoch, idx = int(key[0]), int(key[1])
+        if epoch < 0 or not 0 <= idx < len(self.dirs):
+            raise IndexError(f"(epoch, idx) = {key!r}: epoch must be >= 0 and idx in 0..{len(self.dirs) - 1}")
         s = load_sample(self.dirs[idx])
         mask, info = sample_masks(s.mask_pixel, s.meta, self.seed, epoch, idx, self.condition, self.mask_cfg)
         inp = s.input if self.condition == "c4" else s.target

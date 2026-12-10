@@ -7,9 +7,9 @@ split: val
 out_root: data/synth/val
 seed: 0
 crop_px: 512                    # native resolution, never resized
-# Every usable window is taken (decided 2026-12-05): the 11 test titles can't supply 150 per type
-# (391 pages have a usable window, most only one). 150 is a cap; expect ~60-75 per type.
-types:                          # at most this many samples per background type (io.BACKGROUNDS)
+# Every usable window is taken, as for the test split: 150 per type is a cap the 11 val titles
+# don't reach (generated 2026-12-09: 108 / 88 / 109 / 47).
+types:                          # at most this many windows (= samples, 1 variant) per background type
   white_bubble: 150
   screentone: 150
   line_art: 150

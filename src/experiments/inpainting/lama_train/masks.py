@@ -74,7 +74,10 @@ class MaskConfig:
 
 
 def mask_rng(seed: int, epoch: int, idx: int, stream: int) -> np.random.Generator:
-    return np.random.default_rng([int(seed), int(epoch), int(idx), int(stream), _MASK_TAG])
+    key = [int(seed), int(epoch), int(idx), int(stream)]
+    if min(key) < 0:
+        raise ValueError(f"seed, epoch, idx and stream must be >= 0, got {key}")
+    return np.random.default_rng([*key, _MASK_TAG])
 
 
 def draw_dilation(seed: int, epoch: int, idx: int, cfg: MaskConfig) -> int:
@@ -133,9 +136,11 @@ def _anchor(free: np.ndarray, region: np.ndarray, rng: np.random.Generator) -> t
 
 
 def stroke(shape: tuple[int, int], budget: float, start: tuple[int, int], rng: np.random.Generator,
-           cfg: MaskConfig) -> np.ndarray:
-    """One brush stroke: upstream's random walk of 1-5 line segments (angle rule as upstream),
-    with width and total length set so width x length ~ budget."""
+           cfg: MaskConfig, stroke_index: int = 0) -> np.ndarray:
+    """One brush stroke: upstream's random walk of 1-5 line segments, with width and total length
+    set so width x length ~ budget. Angle rule as upstream (L33-35): every raw angle
+    0.01 + randint(max_angle) points right (sin > 0), and even strokes (stroke_index % 2 == 0)
+    mirror all their segments to the left, so each stroke drifts one way."""
     h, w = shape
     out = np.zeros((h, w), np.uint8)
     side = math.sqrt(max(budget, 1.0))
@@ -145,9 +150,10 @@ def stroke(shape: tuple[int, int], budget: float, start: tuple[int, int], rng: n
     parts = rng.uniform(0.5, 1.5, n_seg)
     lengths = total * parts / parts.sum()
     x, y = start
+    flip = stroke_index % 2 == 0
     for j in range(n_seg):
         angle = 0.01 + int(rng.integers(cfg.max_angle))
-        if j % 2 == 0:  # upstream flips on the stroke index; per segment gives the same zigzag family
+        if flip:
             angle = 2 * math.pi - angle
         ex = int(np.clip(x + lengths[j] * math.sin(angle), 0, w - 1))
         ey = int(np.clip(y + lengths[j] * math.cos(angle), 0, h - 1))
@@ -204,7 +210,7 @@ def c3_mask(shape: tuple[int, int], target_area: int, rng: np.random.Generator, 
         accepted = False
         for t in range(cfg.redraw_tries):
             anchor = _anchor(region & ~mask, region, rng)
-            prim = (stroke(shape, budget, anchor, rng, cfg) if kind == "strokes"
+            prim = (stroke(shape, budget, anchor, rng, cfg, stroke_index=n_prim) if kind == "strokes"
                     else box(shape, budget, anchor, bbox, rng, cfg)) & region
             new = mask | prim
             a = int(new.sum())
