@@ -214,7 +214,7 @@ bash scripts/hpc/submit.sh --gpu v100-sxm2 --array 1-2%1 scripts/hpc/train.sbatc
 - **One run = one folder pair:** results in `results/inpainting/stage2/<run>/` (`config.yaml`, `metrics.csv`, `val.csv`, `val/step_NNNNNNN/`, `run_log.jsonl`, `export.json`), checkpoints in `checkpoints/stage2/<run>/` (last 2 + `final_<step>.pt`, `DONE`, `export/<run>.pt`).
 - **Resume:** a job starts or resumes the run from its newest checkpoint, stops itself 15 min before its time limit (or on Slurm's USR1) after saving, and exits 0, so a serial array (`--array 1-N%1`) continues it. Resume is exact up to GPU nondeterminism (data order, masks, optimizer and RNG states are restored) and refuses a checkpoint whose training settings differ; operational settings (`max_steps`, `val_every`, ...) may change, and raising `max_steps` continues a finished run.
 - **Validation** scores the val split exactly like `run_eval` on the test split (step 0 = C1, checked to the last digit), so `compare.py` can bootstrap any two checks: `python -m src.experiments.inpainting.compare --runs <run>/val/step_0000000 <run>/val/step_0002000 --out ...`.
-- **Export:** the run that reaches `max_steps` writes a TorchScript file with big-lama.pt's `forward(img, mask)`, so `LamaInpainter` evaluates it like C1 (step 5 uses each run's fixed-budget `final`, never the best checkpoint on val).
+- **Export:** the run that reaches `max_steps` writes a TorchScript file with big-lama.pt's `forward(img, mask)`, so `LamaInpainter` evaluates it like C1. Step 5 uses each run's fixed-budget `final`, never the best checkpoint on val (commands in "Evaluating C3 and C4" below). Paths in the run's records (`export.json`, val configs, run log) stay relative to the repo, also through the `checkpoints/` and `data/` symlinks on Explorer.
 
 #### Background count of real text
 
@@ -239,6 +239,8 @@ Each condition is one config, scored by the same runner on synthetic samples (`i
 | C0 | `configs/inpainting/telea.yaml` | OpenCV Telea, radius 3 |
 | C1 | `configs/inpainting/big_lama.yaml` | big-lama, zero-shot |
 | C2 | `configs/inpainting/community_lama.yaml` | community manga LaMa, zero-shot |
+| C3 | `configs/inpainting/c3.yaml` | big-lama fine-tuned on our train crops with random masks (stage 2; see "Evaluating C3 and C4") |
+| C4 | `configs/inpainting/c4.yaml` | big-lama fine-tuned on our train crops with text masks (stage 2) |
 | reference | `configs/inpainting/white_fill.yaml` | paint the hole white (synthetic only; not a hypothesis condition, it shows what pixel metrics reward on textures) |
 
 ```bash
@@ -257,7 +259,7 @@ All conditions go in one Slurm job, so they run on the same GPU. Every Exp. 1 ev
 
 ```bash
 # on Explorer, from the repo: a 3-sample CUDA smoke test, then the full runs
-bash scripts/hpc/submit.sh --short --gpu p100 scripts/hpc/run_eval.sbatch --limit 3 --suffix _cuda_smoke configs/inpainting/*.yaml
+bash scripts/hpc/submit.sh --short --gpu p100 scripts/hpc/run_eval.sbatch --limit 3 --suffix _cuda_smoke configs/inpainting/{white_fill,telea,big_lama,community_lama}.yaml
 bash scripts/hpc/submit.sh --gpu p100 scripts/hpc/run_eval.sbatch configs/inpainting/{white_fill,telea,big_lama,community_lama}.yaml
 
 # paired bootstrap over the finished runs (CPU, seconds)
@@ -315,6 +317,62 @@ python -m src.experiments.inpainting.qual_grid --help    # all selection options
   - One count option picks how many: `--top N`, `--random N` or `--per-background N`.
 - **Output:** `results/debug/qual_grid/<name>.png`, plus a `.json` sidecar. The sidecar holds the command, the commit, the runs and their SHA-256, every shown score, the selection rule and the Manga109 titles shown.
 - **License:** the crops come from Manga109, so the script refuses any output path that git would track. Figures stay local. A figure used in the report credits each title's author ("courtesy of [Author]"; the sidecar lists the titles) and cites Manga109. Its caption states the selection rule, e.g. "the 12 bubbles where C2 trails C1 most", so selected cases aren't read as typical ones.
+
+#### Evaluating C3 and C4 (stage 2, step 5)
+
+C3 and C4 are scored exactly like C1: `configs/inpainting/c3.yaml` and `c4.yaml` equal `big_lama.yaml` except for `run_name`, the weights (each training run's final TorchScript export, `checkpoints/stage2/train_c{3,4}/export/train_c{3,4}.pt`) and the SHA-256 pin (`tests/test_stage2_eval.py` checks this). Both run on a P100 and are compared with stage 1's C1 runs (`big_lama`, `big_lama_real`), which aren't rerun.
+
+Before the first run, copy each export's SHA-256 from `results/inpainting/stage2/train_c{3,4}/export.json` into the config, in quotes. The placeholder `"PENDING_export_json"` is refused at load, and the test checks the pin against `export.json`.
+
+```bash
+# the pins (laptop, after the training results are pulled)
+for r in c3 c4; do python -c "import json,sys; print(sys.argv[1], json.load(open(f'results/inpainting/stage2/train_{sys.argv[1]}/export.json'))['sha256'])" $r; done
+
+# on Explorer, after git pull: exports present and equal to the pins, input detection/OCR cache still there
+ls checkpoints/stage2/train_c3/DONE checkpoints/stage2/train_c4/DONE
+sha256sum checkpoints/stage2/train_c3/export/train_c3.pt checkpoints/stage2/train_c4/export/train_c4.pt
+ls data/cache/real_pages | head
+
+# CUDA smoke tests (pred_outside_maxdiff must be 0), then the full runs, all on a P100
+bash scripts/hpc/submit.sh --short --gpu p100 scripts/hpc/run_eval.sbatch --limit 3 --suffix _cuda_smoke configs/inpainting/{c3,c4}.yaml
+bash scripts/hpc/submit.sh --short --gpu p100 scripts/hpc/run_real.sbatch --limit-per-dataset 2 --suffix _cuda_smoke configs/inpainting/{c3,c4}.yaml
+bash scripts/hpc/submit.sh --gpu p100 scripts/hpc/run_eval.sbatch configs/inpainting/{c3,c4}.yaml
+bash scripts/hpc/submit.sh --gpu p100 --time 03:00:00 scripts/hpc/run_real.sbatch configs/inpainting/{c3,c4}.yaml
+
+# on the laptop: copy the runs back (synthetic outputs/ for qual_grid; real-page outputs/ stay on Explorer)
+R=<user>@xfer.discovery.neu.edu:/courses/CS7150.202710/students/<user>/Translate-in-Place/results/inpainting
+for r in c3 c4; do
+  mkdir -p results/inpainting/$r results/inpainting/${r}_real
+  rsync -av $R/$r/ results/inpainting/$r/
+  rsync -av --exclude outputs/ $R/${r}_real/ results/inpainting/${r}_real/
+done
+
+# paired page bootstraps (CPU, seconds); run order C1, C3, C4 gives C3-C1, C4-C1 and C4-C3
+python -m src.experiments.inpainting.compare --runs results/inpainting/{big_lama,c3,c4} --out results/inpainting/stage2_synth
+python -m src.experiments.inpainting.real_pages compare --runs results/inpainting/{big_lama,c3,c4}_real --out results/inpainting/stage2_real
+```
+
+Where each hypothesis is read (rows with `kind=run`):
+
+| Hypothesis | File | Rows | Headline |
+|---|---|---|---|
+| H1: fine-tuning beats zero-shot big-lama | `stage2_synth/comparisons.csv` | `a=big_lama`, `b=c3` (C4−C1 alongside) | `metric=lpips`, `inference_mask=pixel_dil5`, `background=all`, then per background |
+| H2: text masks beat random masks | `stage2_synth/comparisons.csv` | `a=c3`, `b=c4` | the same |
+| H3: the H2 gain holds on real pages | `stage2_real/comparisons.csv` | `a=c3_real`, `b=c4_real`, per `dataset` | `metric=residual_ratio`, `background=all`, at `inference_mask` `pixel` and `box` (E1-37) |
+
+- The H1/H2 headline was fixed before any C3/C4 result existed. The other metrics and masks are reported as secondary results.
+- Per-background rows sit next to `all`: the synthetic split is 69% art backgrounds, while about 97% of real text is on white, so the synthetic `all` doesn't stand for real pages.
+- For H3, `pixel_dil5` is reported but not tested: C1 already leaves under 1% of letters there. A low `box` score only rules out text-like marks (Telea scores low with blurry smears), so box results need the figures.
+- `compare` refuses runs made on another GPU model. Stage 1's C1 ran on a Tesla P100-PCIE-12GB. If it ever refuses, rerun `big_lama.yaml` in the same job under a `--suffix` and compare against that run.
+
+Figures: `qual_grid` needs `--runs`, since its default is the stage 1 runs. With the default `--order worst`, the gap `c4…-c3…` on LPIPS lists where C4 trails C3 most; `--order best` lists C4's biggest wins.
+
+```bash
+python -m src.experiments.inpainting.qual_grid --runs results/inpainting/{big_lama,c3,c4} --name c4_vs_c3_worst \
+    --masks pixel_dil5 --sort c4:pixel_dil5:lpips-c3:pixel_dil5:lpips --top 12
+python -m src.experiments.inpainting.qual_grid --runs results/inpainting/{big_lama,c3,c4} --name c4_vs_c3_best \
+    --masks pixel_dil5 --sort c4:pixel_dil5:lpips-c3:pixel_dil5:lpips --order best --top 12
+```
 
 ### Experiment 2: Context-aware translation
 TODO

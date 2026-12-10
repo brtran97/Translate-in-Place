@@ -21,6 +21,7 @@ placeholders, and anything else is refused.
 from __future__ import annotations
 
 import contextlib
+import os
 import pickle
 import signal
 import sys
@@ -52,9 +53,17 @@ RESNET_PL_ARCH = dict(arch_encoder="resnet50dilated", segmentation=True)
 # ------------------------------------------------------------------ importing upstream
 
 def rel(path: str | Path) -> str:
-    """A path relative to the repo when it lies inside it (records stay valid on another machine)."""
-    path = Path(path).resolve()
-    return str(path.relative_to(REPO)) if path.is_relative_to(REPO) else str(path)
+    """A path relative to the repo when it lies inside it (records stay valid on another machine).
+
+    The lexical path is tried first, so a path through one of the repo's symlinks stays relative: on Explorer
+    data/ and checkpoints/ link into the course folder (scripts/hpc/setup_env.sh), and in a worktree they link
+    to the main checkout. Resolving them first would record an absolute path with the user's folder in it."""
+    lexical = Path(os.path.abspath(path))
+    resolved = lexical.resolve()
+    for p in (lexical, resolved):
+        if p.is_relative_to(REPO):
+            return str(p.relative_to(REPO))
+    return str(resolved)
 
 
 def _raiser(name: str):

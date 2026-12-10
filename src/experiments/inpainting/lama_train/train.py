@@ -176,6 +176,11 @@ def _repo_path(p) -> Path:
     return Path(p) if Path(p).is_absolute() else REPO / p
 
 
+def export_weights_path(ckpt_root, run_name: str) -> Path:
+    """Where a finished run's TorchScript export goes; configs/inpainting/c3.yaml / c4.yaml point here."""
+    return _repo_path(ckpt_root) / run_name / "export" / f"{run_name}.pt"
+
+
 def training_settings(cfg: dict) -> dict:
     out = {k: cfg[k] for k in TRAINING_KEYS if k != "data"}
     out["data"] = {k: cfg["data"].get(k) for k in DATA_TRAINING_KEYS}
@@ -428,7 +433,7 @@ def run_val(G: nn.Module, cfg: dict, step: int, device: str, lpips_model: LPIPSB
     (vdir / "config.yaml").write_text(yaml.safe_dump(
         {"run_name": run_name, "step": step, "data": {"root": rel(root), "limit": cfg["data"].get("val_limit")},
          "inference_masks": modes, "metrics": m, "inpainter": provenance}, sort_keys=False))
-    summary = {"run_name": run_name, "out_dir": str(vdir), "step": step, "n_samples": len(dirs),
+    summary = {"run_name": run_name, "out_dir": rel(vdir), "step": step, "n_samples": len(dirs),
                "inference_masks": modes, "eval_region": f"mask_box | dilate(mask_pixel, {region_px})",
                "psnr": "group PSNR from the group's mean MSE; n_exact counts samples with MSE 0",
                "inpainter": provenance, "seed": cfg["seed"], "environment": _environment(device), "results": results}
@@ -714,7 +719,7 @@ def run(cfg: dict, overwrite: bool = False, stop_check: Callable[[int], bool] | 
     if status == "done":
         exp = cfg["export"]
         sidecar = export_generator(
-            {k: v.detach().cpu() for k, v in G.state_dict().items()}, ckpt_dir / "export" / f"{run_name}.pt",
+            {k: v.detach().cpu() for k, v in G.state_dict().items()}, export_weights_path(cfg["ckpt_root"], run_name),
             generator_kwargs=info["generator_kwargs"],
             source={"kind": "run", "run": run_name, "condition": cfg["condition"], "step": step,
                     "start_checkpoint_sha256": start_sha, "settings_hash": shash},
