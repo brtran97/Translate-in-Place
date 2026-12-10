@@ -42,6 +42,7 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | E1-25 | Real-page hand-check: one labeler, not paired across methods. Readable leftover text was rare (1 of 223 tiles), so the score's recall on readable text can't be estimated; `m` mixes text fragments and fill artifacts, and the score flags 24% of `m`/`t` tiles. |
 | E1-26 | Qualitative figures show cases selected by score (rule stated in each caption), not typical outputs. |
 | E1-28 | No fill-quality measure on real pages: the residual score can't see smooth wrong fills (Telea), so Telea's low score isn't read as cleaner than big-lama. H3's real-page test: E1-37. |
+| E1-38 | If the 9,000-step final can't be evaluated by the deadline, the 6,000-step results are the main result (fixed before any test numbers). 9,000 steps is ~9.7 epochs, just below the planned 10–15. |
 | E1-37 | H3 on real pages uses the residual score on the pixel and box masks; a low box score only rules out text-like marks (Telea scores low with smears). Without the optional human rating, real-page fill quality is shown only qualitatively. |
 | I-4 | Stage 2 GPU training isn't bit-exact (cuDNN nondeterminism); the data order and masks are seeded and identical for C3 and C4. |
 
@@ -687,6 +688,19 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Why:** C1 leaves room for a gain only on the tight and the box masks. Residual ratio (letters left / letters in), OpenMantra / Manga109: pixel 2.56% / 5.73%, box 1.99% / 6.06%, pixel_dil5 0.27% / 0.98% (`results/inpainting/stage1_real/`). The score can't see fill artifacts (E1-25, E1-28), and a human rating costs labeling time that may not exist before the deadline.
 **Alternatives:** a human rating as the required H3 test (measures what shows, but costs labeling time); H3 on pixel_dil5 (almost no room: C1 already < 1%).
 **Report:** Methods (H3 test on pixel and box) and Limitation (no fill-quality measure on real pages unless the rating is done; box results need the figures).
+
+### E1-38: Training budget 9,000 steps, run in two legs; the 9,000-step final is reported, 6,000 is the fallback
+**Date:** 2026-12-10 · **Decided by:** brtran97 · **Source:** conversation 2026-12-10 (stage 2 Part B, option C), PR #26
+**Decision:**
+- **Budget:** C3 and C4 each train 9,000 optimizer steps (~9.7 epochs of 925 steps at effective batch 8), on P100. That is just below the 10–15 epochs planned for option C, chosen to get results sooner.
+- **Two legs:** each run trains to 6,000 steps (`--max-steps 6000`), writes a full export, and is then resumed to 9,000. The learning rate is constant (no schedule), so the legs give the same training as one 9,000-step run, up to GPU nondeterminism.
+- **Evaluation at 6,000:** both 6,000-step exports are evaluated on the synthetic test set and the real pages (P100, like stage 1) before leg 2, as an intermediate budget.
+- **What is reported, fixed before any test numbers exist:** the 9,000-step final is the headline result for H1–H3. The 6,000-step results are reported as an intermediate budget (6,000 vs. 9,000). **Only if the 9,000-step final can't be evaluated by the deadline** are the 6,000-step results reported as the main result, labelled as such. The choice is never made by comparing test numbers.
+- **Extending past 9,000** is allowed only for both runs together, decided on time available, not on test numbers. Changing the budget at 6,000 (e.g. if the white-bubble guard fails on val) is decided on val only.
+
+**Why:** results are needed quickly. The 6,000-step evaluation gives a complete results table ~4 h earlier, at the cost of ~1 h 15 min of training delay. Fixing the reported budget now keeps the test set out of model selection (step 5 evaluates each run's fixed-budget final, never the best checkpoint on val).
+**Alternatives:** 11,000 steps (~12 epochs, the plan's target; ~2 h more per run); one 9,000-step leg with no intermediate evaluation (~1 h 15 min sooner); a val-curve-only preliminary at 6,000.
+**Report:** Methods (budget, legs, constant LR). Experiments (6,000 vs. 9,000 as an intermediate point). Caveat if the fallback is used.
 
 ---
 
