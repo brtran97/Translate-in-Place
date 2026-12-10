@@ -2,8 +2,10 @@
 # paired C4 area, E1-36). train_c4.yaml differs only in `condition` and `run_name` (a test checks this).
 #     python -m src.experiments.inpainting.lama_train.train --config configs/inpainting/train_c3.yaml
 # Tuning runs never edit this file: they use CLI overrides (--lr-g, --bn-d, --precision, ...; see --help).
-# PLACEHOLDERS until step 3's measurements (plan 2026-12-10-stage2-debug-finetune.md, Part B): micro_batch /
-# grad_accum (B2), precision (B2/B3), bn_d (B4), lr_g / lr_d (B5), max_steps (B6). The effective batch (8) is decided.
+# Final values from step 3, run as option C (2026-12-10; results in results/inpainting/stage2_bench/ and stage2_tune/):
+# P100 (micro 4 runs out of memory), fp32 (AMP not checked), D BatchNorm in train mode (upstream), lr 3e-5/3e-6 chosen
+# over 1e-4/1e-5 on 2k-step C3 pilots (1e-4 failed the white-bubble guard), gp_coef 0.001 (fallback not triggered),
+# fixed budget of 9,000 steps (~9.7 epochs), evaluated at the final step.
 run_name: train_c3
 condition: c3
 seed: 0
@@ -16,20 +18,20 @@ model:
   resnet_pl_weights_root: checkpoints/lama_pl
 optim:
   effective_batch: 8     # decided 2026-12-10, held fixed whatever the GPU; micro_batch x grad_accum must equal it
-  micro_batch: 4         # placeholder (B2: the largest power of 2 <= 8 that fits)
-  grad_accum: 2          # placeholder (= 8 / micro_batch)
-  lr_g: 1.0e-4           # placeholder (B5); big-lama from scratch: 1e-3
-  lr_d: 1.0e-5           # placeholder (B5); big-lama from scratch: 1e-4
+  micro_batch: 2         # largest power of 2 that fits a 12 GB P100 in fp32 (bench: micro 4 out of memory)
+  grad_accum: 4          # = 8 / micro_batch
+  lr_g: 3.0e-5           # C3 pilot choice (0.03x big-lama's from-scratch 1e-3)
+  lr_d: 3.0e-6           # C3 pilot choice (0.03x big-lama's from-scratch 1e-4)
   betas: [0.9, 0.999]    # torch's Adam defaults (upstream sets only lr)
   grad_clip: 1.0         # upstream gradient_clip_val 1 (norm), for G and D
-precision: fp32          # placeholder (B2/B3): fp32 | amp (fp16 + GradScaler) | amp_bf16 (A100/H200)
+precision: fp32          # option C: the AMP check wasn't run
 bn_g: frozen             # prior from PR #21 (train-mode BN at batch 2: known-pixel error 0.017 -> 0.325)
-bn_d: train              # placeholder (B4); upstream's default
+bn_d: train              # upstream's default (micro-batch 2, so batch statistics over 2 crops)
 losses:                  # big-lama's values (E1-29); a test checks them against the release config
   l1_weight_known: 10.0
   l1_weight_missing: 0.0
   adversarial_weight: 10.0
-  gp_coef: 0.001         # decision 6: fallback 0.00025 only if B4 shows D over-regularised
+  gp_coef: 0.001         # decision 6; its fallback (0.00025) was not triggered in the pilots
   mask_as_fake_target: true
   allow_scale_mask: true
   feature_matching_weight: 100.0
@@ -37,8 +39,8 @@ losses:                  # big-lama's values (E1-29); a test checks them against
   resnet_pl_fp32: false  # under AMP: ResNetPL under autocast unless true (measured in B2)
 masks: {}                # MaskConfig defaults (E1-35/E1-36); the resolved values are saved with every run
 # --- operational (may change on resume; not part of the training-settings hash)
-max_steps: 1000          # placeholder (B6)
-val_every: 500
+max_steps: 9000          # fixed budget (~9.7 epochs of 925 steps); may be run in legs (--max-steps), never cut short
+val_every: 1000
 val_masks: [pixel, pixel_dil5, box]
 log_every: 10
 num_workers: 6           # train.sbatch asks for 8 CPUs
