@@ -34,8 +34,14 @@ def _yaml(name: str) -> dict:
     return yaml.safe_load((REPO / "configs" / "inpainting" / f"{name}.yaml").read_text())
 
 
+def _train(cond: str) -> dict:
+    return resolve_config(_yaml(f"train_{cond}"))
+
+
 def _export_json(cond: str) -> Path:
-    return REPO / "results" / "inpainting" / "stage2" / f"train_{cond}" / "export.json"
+    """Where train.py writes the run's export sidecar (out_root / run_name / export.json)."""
+    train = _train(cond)
+    return REPO / train["out_root"] / train["run_name"] / "export.json"
 
 
 # ---------------------------------------------------------------- configs
@@ -57,7 +63,7 @@ def test_c3_c4_eval_configs_match_c1():
     for cond, cfg in cfgs.items():
         assert cfg["run_name"] == cond  # run_eval.sbatch / run_real.sbatch name runs after the config stem anyway
         assert strip(cfg) == strip(c1), f"{cond}.yaml must evaluate exactly like big_lama.yaml"
-        train = resolve_config(_yaml(f"train_{cond}"))
+        train = _train(cond)
         assert train["condition"] == cond
         assert cfg["inpainter"]["weights"] == up.rel(export_weights_path(train["ckpt_root"], train["run_name"]))
 
@@ -142,10 +148,11 @@ def test_real_pages_run_with_lama_export(roots, tmp_path, tiny_export):  # noqa:
 
 
 @needs_clone
-@pytest.mark.parametrize("pin", [PLACEHOLDER, "0" * 64])
-def test_real_pages_refuses_a_bad_pin_before_writing(roots, tmp_path, tiny_export, pin):  # noqa: F811
+@pytest.mark.parametrize("pin, reason", [(PLACEHOLDER, "must be 64 hex characters"),  # config format
+                                         ("0" * 64, "does not match the config's pin")])  # file differs
+def test_real_pages_refuses_a_bad_pin_before_writing(roots, tmp_path, tiny_export, pin, reason):  # noqa: F811
     weights, _ = tiny_export
     out = tmp_path / "c4_real"
-    with pytest.raises(ValueError, match="sha256|SHA-256"):
+    with pytest.raises(ValueError, match=reason):
         _run_lama(_rp(roots, tmp_path), out, _lama_icfg(weights, pin))
     assert not out.exists()

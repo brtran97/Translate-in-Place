@@ -2,7 +2,7 @@
 # Exp. 1: run_eval for several inpainting configs, back to back in ONE job, so every condition
 # runs on the same GPU (CLAUDE.md: one GPU type per experiment). Exp. 1 evaluation is pinned to
 # P100 (decision log E1-14), so later runs (stage 2) stay comparable. Submit through submit.sh:
-#     bash scripts/hpc/submit.sh --short --gpu p100 scripts/hpc/run_eval.sbatch --limit 3 --suffix _cuda_smoke configs/inpainting/*.yaml
+#     bash scripts/hpc/submit.sh --short --gpu p100 scripts/hpc/run_eval.sbatch --limit 3 --suffix _cuda_smoke configs/inpainting/{white_fill,telea,big_lama,community_lama}.yaml
 #     bash scripts/hpc/submit.sh --gpu p100 scripts/hpc/run_eval.sbatch \
 #         configs/inpainting/white_fill.yaml configs/inpainting/telea.yaml \
 #         configs/inpainting/big_lama.yaml configs/inpainting/community_lama.yaml
