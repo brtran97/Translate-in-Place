@@ -55,7 +55,6 @@ class LamaInpainter(Inpainter):
         import torch
         if not Path(weights).exists():
             raise FileNotFoundError(f"LaMa weights not found at {weights}. Run: python scripts/download_models.py")
-        self._torch = torch
         self.device = device
         model = torch.jit.load(str(weights), map_location="cpu").eval()
         self.forward_args = forward_arg_names(model)
@@ -65,19 +64,26 @@ class LamaInpainter(Inpainter):
         self.model = model.to(device)
 
     def inpaint(self, img: np.ndarray, mask: np.ndarray) -> np.ndarray:
-        torch = self._torch
-        if not (mask > 127).any():
-            return img.copy()
-        H, W = img.shape[:2]
-        ph, pw = (-H) % 8, (-W) % 8  # the network needs sides divisible by 8
-        img_p = np.pad(img, ((0, ph), (0, pw), (0, 0)), mode="reflect")
-        mask_p = np.pad(mask, ((0, ph), (0, pw)), mode="reflect")
-        img_t = torch.from_numpy(img_p).permute(2, 0, 1)[None].float().div(255).to(self.device)
-        mask_t = (torch.from_numpy(mask_p) > 127).float()[None, None].to(self.device)
-        with torch.no_grad():
-            out = self.model(img_t, mask_t)
-        out = out[0].permute(1, 2, 0).cpu().numpy()[:H, :W]
-        return (out * 255).clip(0, 255).round().astype(np.uint8)
+        return lama_inpaint(self.model, img, mask, self.device)
+
+
+def lama_inpaint(model, img: np.ndarray, mask: np.ndarray, device: str) -> np.ndarray:
+    """LaMa pre/post-processing around any forward(img, mask) callable: binarize the mask (> 127), reflect-pad
+    to a multiple of 8, run in [0, 1] floats, crop, round to uint8. Shared by LamaInpainter and the stage 2
+    validation pass (lama_train/train.py), so both score a generator exactly the same way."""
+    import torch
+    if not (mask > 127).any():
+        return img.copy()
+    H, W = img.shape[:2]
+    ph, pw = (-H) % 8, (-W) % 8  # the network needs sides divisible by 8
+    img_p = np.pad(img, ((0, ph), (0, pw), (0, 0)), mode="reflect")
+    mask_p = np.pad(mask, ((0, ph), (0, pw)), mode="reflect")
+    img_t = torch.from_numpy(img_p).permute(2, 0, 1)[None].float().div(255).to(device)
+    mask_t = (torch.from_numpy(mask_p) > 127).float()[None, None].to(device)
+    with torch.no_grad():
+        out = model(img_t, mask_t)
+    out = out[0].permute(1, 2, 0).cpu().numpy()[:H, :W]
+    return (out * 255).clip(0, 255).round().astype(np.uint8)
 
 
 def forward_arg_names(model) -> list[str]:
