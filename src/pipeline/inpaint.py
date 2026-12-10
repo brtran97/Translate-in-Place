@@ -55,7 +55,6 @@ class LamaInpainter(Inpainter):
         import torch
         if not Path(weights).exists():
             raise FileNotFoundError(f"LaMa weights not found at {weights}. Run: python scripts/download_models.py")
-        self._torch = torch
         self.device = device
         model = torch.jit.load(str(weights), map_location="cpu").eval()
         self.forward_args = forward_arg_names(model)

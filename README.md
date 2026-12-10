@@ -211,7 +211,7 @@ bash scripts/hpc/submit.sh --short --gpu v100-sxm2 scripts/hpc/bench.sbatch
 bash scripts/hpc/submit.sh --gpu v100-sxm2 --array 1-2%1 scripts/hpc/train.sbatch --config configs/inpainting/train_c3.yaml
 ```
 
-- **One run = one folder pair:** results in `results/inpainting/stage2/<run>/` (`config.yaml`, `metrics.csv`, `val.csv`, `val/step_NNNNNNN/`, `run_log.jsonl`, `export.json`), checkpoints in `checkpoints/stage2/<run>/` (last 2 + `final.pt`, `DONE`, `export/<run>.pt`).
+- **One run = one folder pair:** results in `results/inpainting/stage2/<run>/` (`config.yaml`, `metrics.csv`, `val.csv`, `val/step_NNNNNNN/`, `run_log.jsonl`, `export.json`), checkpoints in `checkpoints/stage2/<run>/` (last 2 + `final_<step>.pt`, `DONE`, `export/<run>.pt`).
 - **Resume:** a job starts or resumes the run from its newest checkpoint, stops itself 15 min before its time limit (or on Slurm's USR1) after saving, and exits 0, so a serial array (`--array 1-N%1`) continues it. Resume is exact up to GPU nondeterminism (data order, masks, optimizer and RNG states are restored) and refuses a checkpoint whose training settings differ; operational settings (`max_steps`, `val_every`, ...) may change, and raising `max_steps` continues a finished run.
 - **Validation** scores the val split exactly like `run_eval` on the test split (step 0 = C1, checked to the last digit), so `compare.py` can bootstrap any two checks: `python -m src.experiments.inpainting.compare --runs <run>/val/step_0000000 <run>/val/step_0002000 --out ...`.
 - **Export:** the run that reaches `max_steps` writes a TorchScript file with big-lama.pt's `forward(img, mask)`, so `LamaInpainter` evaluates it like C1 (step 5 uses each run's fixed-budget `final`, never the best checkpoint on val).

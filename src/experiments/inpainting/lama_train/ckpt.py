@@ -1,7 +1,9 @@
 """Checkpoints for stage 2 training (decision log I-4; plan plans/2026-12-10-stage2-debug-finetune.md, local).
 
-- Files in the run's checkpoint folder: `ckpt_<step:08d>.pt` (rolling, the last `keep` kept), `final.pt` (written
-  when the run reaches max_steps) and `DONE` (JSON with the step it was written at).
+- Files in the run's checkpoint folder: `ckpt_<step:08d>.pt` (rolling, the last `keep` kept), `final_<step:08d>.pt`
+  (written when the run reaches max_steps; only the newest is kept) and `DONE` (JSON with the step it was written at).
+  Every name carries its step, so the newest checkpoint is chosen by step, never by file time (review of PR #24:
+  equal or copied timestamps picked an older file).
 - Writes are atomic: `<name>.part`, then os.replace. A leftover `.part` (job killed mid-write) is ignored.
 - Everything saved loads with `torch.load(weights_only=True)` (the default since torch 2.6): RNG states are stored
   as plain ints / tuples / ByteTensors, never NumPy arrays (an np.random.get_state() tuple fails weights_only).
@@ -22,7 +24,7 @@ import numpy as np
 import torch
 
 _CKPT = re.compile(r"^ckpt_(\d{8})\.pt$")
-FINAL = "final.pt"
+_FINAL = re.compile(r"^final_(\d{8})\.pt$")
 DONE = "DONE"
 
 
@@ -49,7 +51,8 @@ def set_rng_state(state: dict) -> None:
                          "has_gauss": n["has_gauss"], "gauss": n["gauss"]})
     torch.set_rng_state(state["torch"])
     if "cuda" in state and torch.cuda.is_available():
-        torch.cuda.set_rng_state_all(state["cuda"])
+        for i, s in enumerate(state["cuda"][:torch.cuda.device_count()]):  # the GPUs present (one per job here)
+            torch.cuda.set_rng_state(s, i)
 
 
 # ------------------------------------------------------------------ config hash
@@ -67,22 +70,33 @@ def _atomic_save(obj, path: Path) -> None:
     os.replace(tmp, path)
 
 
-def rolling(ckpt_dir: Path) -> list[tuple[int, Path]]:
-    """Rolling checkpoints, oldest first."""
+def _matching(ckpt_dir: Path, pattern: re.Pattern) -> list[tuple[int, Path]]:
     if not ckpt_dir.is_dir():
         return []
-    found = [(int(m.group(1)), p) for p in ckpt_dir.iterdir() if (m := _CKPT.match(p.name))]
-    return sorted(found)
+    return sorted((int(m.group(1)), p) for p in ckpt_dir.iterdir() if (m := pattern.match(p.name)))
+
+
+def rolling(ckpt_dir: Path) -> list[tuple[int, Path]]:
+    """Rolling checkpoints, oldest first."""
+    return _matching(ckpt_dir, _CKPT)
+
+
+def finals(ckpt_dir: Path) -> list[tuple[int, Path]]:
+    """Final checkpoints, oldest first (normally one; an older one exists only during a write)."""
+    return _matching(ckpt_dir, _FINAL)
 
 
 def save(state: dict, ckpt_dir: Path, step: int, keep: int = 2, final: bool = False) -> Path:
-    """Write a checkpoint atomically; prune rolling checkpoints to the newest `keep`. `final` writes final.pt."""
+    """Write a checkpoint atomically. Rolling: prune to the newest `keep`. Final: remove older finals after the write
+    (a run continued past its first final, after max_steps was raised)."""
+    if keep < 1:
+        raise ValueError(f"keep must be >= 1, got {keep}")
     ckpt_dir.mkdir(parents=True, exist_ok=True)
-    path = ckpt_dir / (FINAL if final else f"ckpt_{step:08d}.pt")
+    path = ckpt_dir / (f"final_{step:08d}.pt" if final else f"ckpt_{step:08d}.pt")
     _atomic_save(state, path)
-    if not final:
-        for _, old in rolling(ckpt_dir)[:-keep]:
-            old.unlink()
+    old = [p for s, p in (finals(ckpt_dir) if final else rolling(ckpt_dir)[:-keep]) if p != path]
+    for p in old:
+        p.unlink()
     return path
 
 
@@ -93,14 +107,11 @@ def load(path: Path) -> dict:
 def latest(ckpt_dir: Path) -> tuple[dict, Path] | None:
     """The newest checkpoint that loads, or None if there are none.
 
-    Files are tried newest first by modification time (steps only ever increase, also past a raised max_steps), so
-    a resume normally reads one file. One that fails to load is skipped with a warning (atomic writes make that
-    unlikely) and the next older one is tried; if checkpoint files exist but none loads, this raises rather than
-    let the run start over from step 0."""
-    candidates = [p for _, p in rolling(ckpt_dir)]
-    if (ckpt_dir / FINAL).is_file():
-        candidates.append(ckpt_dir / FINAL)
-    for p in sorted(candidates, key=lambda q: q.stat().st_mtime, reverse=True):
+    Ordered by the step in the file name (a final before a rolling checkpoint of the same step), so a resume normally
+    reads one file. One that fails to load is skipped with a warning (atomic writes make that unlikely) and the next
+    older one is tried; if checkpoint files exist but none loads, this raises rather than let the run start over."""
+    candidates = [(s, 1, p) for s, p in finals(ckpt_dir)] + [(s, 0, p) for s, p in rolling(ckpt_dir)]
+    for _, _, p in sorted(candidates, key=lambda t: (t[0], t[1]), reverse=True):
         try:
             return load(p), p
         except Exception as e:  # noqa: BLE001 - report and fall back to an older checkpoint

@@ -12,7 +12,8 @@ Per micro-batch: one G forward (E1-32), G loss against the hybrid reference (E1-
 (GradScaler under fp16 AMP); then D's loss in fp32 on predicted.detach(), backward of loss/accum. Neither
 optimizer steps mid-accumulation, so every micro-batch of a step sees the same D. Then: G unscale, clip, step;
 D clip, step. D still steps when the GradScaler skips G (its loss is fp32 and finite-checked). Under fp16 AMP a
-non-finite D loss skips D's step (counted with the G skips); under fp32/bf16 any non-finite loss stops the run.
+non-finite D loss or D gradient norm skips D's step; under fp32/bf16 any non-finite loss or gradient norm stops the
+run. The skip guard counts steps with any skip (G or D), at most 1% after 100 steps.
 
 Per step: train -> log (if due) -> val (if due) -> checkpoint (if due, stopping, or final).
 
@@ -152,6 +153,14 @@ def resolve_config(cfg: dict) -> dict:
     if o["micro_batch"] * o["grad_accum"] != o["effective_batch"]:
         raise ValueError(f"micro_batch x grad_accum = {o['micro_batch']} x {o['grad_accum']} != effective_batch "
                          f"{o['effective_batch']} (decision: the effective batch is fixed; change micro x accum)")
+    for k in ("train_root", "val_root"):
+        if not cfg["data"].get(k):
+            raise ValueError(f"data needs {k!r}")
+    for k, v in (("micro_batch", o["micro_batch"]), ("grad_accum", o["grad_accum"]),
+                 ("effective_batch", o["effective_batch"]), ("keep_checkpoints", cfg["keep_checkpoints"]),
+                 ("val_every", cfg["val_every"]), ("log_every", cfg["log_every"]), ("max_steps", cfg["max_steps"])):
+        if not (isinstance(v, int) and v >= 1):
+            raise ValueError(f"{k} must be an integer >= 1, got {v!r}")
     cfg["data"].setdefault("train_limit", None)
     cfg["data"].setdefault("val_limit", None)
     cfg["losses"] = LossConfig(**(cfg.get("losses") or {})).to_dict()
@@ -160,6 +169,11 @@ def resolve_config(cfg: dict) -> dict:
     for k in ("generator", "discriminator", "release", "release_sha256", "resnet_pl_weights_root"):
         cfg["model"].setdefault(k, None)
     return cfg
+
+
+def _repo_path(p) -> Path:
+    """A config path: relative paths are relative to the repo, whatever the working directory."""
+    return Path(p) if Path(p).is_absolute() else REPO / p
 
 
 def training_settings(cfg: dict) -> dict:
@@ -184,6 +198,8 @@ def apply_overrides(cfg: dict, args: argparse.Namespace) -> dict:
             cfg.setdefault("optim", {})[arg] = v
     if args.gp_coef is not None:
         cfg.setdefault("losses", {})["gp_coef"] = args.gp_coef
+    if args.resnet_pl_fp32 is not None:
+        cfg.setdefault("losses", {})["resnet_pl_fp32"] = args.resnet_pl_fp32
     if args.val_limit is not None:
         cfg.setdefault("data", {})["val_limit"] = args.val_limit
     return cfg
@@ -312,6 +328,16 @@ def _append_csv(path: Path, fields: tuple[str, ...], rows: list[dict]) -> None:
             w.writerow({k: ("" if r.get(k) is None else r.get(k)) for k in fields})
 
 
+def _complete_row(r: dict, max_step: int) -> bool:
+    """A whole row (a line cut off by a kill has missing fields, None here) at a step <= max_step."""
+    if None in r or any(v is None for v in r.values()):
+        return False
+    try:
+        return int(r["step"]) <= max_step
+    except (TypeError, ValueError):
+        return False
+
+
 def truncate_logs(out_dir: Path, max_step: int) -> None:
     """Resume at max_step: drop log rows and val folders from after it (a job killed between checkpoints)."""
     for name in ("metrics.csv", "val.csv"):
@@ -320,7 +346,11 @@ def truncate_logs(out_dir: Path, max_step: int) -> None:
             continue
         with open(p, newline="", encoding="utf-8") as f:
             reader = csv.DictReader(f)
-            fields, rows = reader.fieldnames, [r for r in reader if int(r["step"]) <= max_step]
+            fields = reader.fieldnames
+            rows = [r for r in reader if _complete_row(r, max_step)] if fields else []
+        if not fields:  # empty file (killed before the header was written): the next append rewrites it
+            p.unlink()
+            continue
         tmp = p.with_name(name + ".part")
         with open(tmp, "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=fields)
@@ -354,7 +384,7 @@ def run_val(G: nn.Module, cfg: dict, step: int, device: str, lpips_model: LPIPSB
     m = cfg["metrics"]
     modes = cfg["val_masks"]
     region_px = m["eval_dilate_px"]
-    root = cfg["data"]["val_root"]
+    root = _repo_path(cfg["data"]["val_root"])
     check_complete(root)
     dirs = sample_dirs(root, cfg["data"].get("val_limit"))
     vdir = out_dir / "val" / f"step_{step:07d}"
@@ -396,7 +426,7 @@ def run_val(G: nn.Module, cfg: dict, step: int, device: str, lpips_model: LPIPSB
     run_name = f"{cfg['run_name']}_step_{step:07d}"
     results = summarize(rows)
     (vdir / "config.yaml").write_text(yaml.safe_dump(
-        {"run_name": run_name, "step": step, "data": {"root": root, "limit": cfg["data"].get("val_limit")},
+        {"run_name": run_name, "step": step, "data": {"root": rel(root), "limit": cfg["data"].get("val_limit")},
          "inference_masks": modes, "metrics": m, "inpainter": provenance}, sort_keys=False))
     summary = {"run_name": run_name, "out_dir": str(vdir), "step": step, "n_samples": len(dirs),
                "inference_masks": modes, "eval_region": f"mask_box | dilate(mask_pixel, {region_px})",
@@ -452,22 +482,49 @@ def train_step(G, losses: LamaLosses, opt_g, opt_d, scaler, batches, cfg: dict, 
                 empty += v
             else:
                 sums[k] += v / accum
+    # A finite loss can still give non-finite gradients (R1 differentiates twice; FFT overflow). Clipping a
+    # non-finite norm writes NaN into the gradients and Adam into the weights, so check the norm before stepping.
     scaler.unscale_(opt_g)
-    gn_g = torch.nn.utils.clip_grad_norm_(G.parameters(), clip)
+    gn_g = torch.nn.utils.clip_grad_norm_(G.parameters(), clip).item()
+    if not scaler.is_enabled() and not math.isfinite(gn_g):
+        raise NonFiniteLoss(f"non-finite G gradient norm {gn_g} (finite loss)")
     old_scale = scaler.get_scale()
-    scaler.step(opt_g)
+    scaler.step(opt_g)  # under AMP the scaler skips the step itself when G's gradients are non-finite
     scaler.update()
     g_skipped = scaler.is_enabled() and scaler.get_scale() < old_scale
+    if g_skipped:
+        gn_g = float("nan")  # the skipped step's norm is inf/NaN; don't let it into the log window
     gn_d = float("nan")
     if d_ok:
         gn_d = torch.nn.utils.clip_grad_norm_(losses.discriminator.parameters(), clip).item()
-        opt_d.step()
+        if math.isfinite(gn_d):
+            opt_d.step()
+        elif scaler.is_enabled():
+            d_ok, gn_d = False, float("nan")  # AMP: skip D's step, as for a non-finite D loss
+        else:
+            raise NonFiniteLoss(f"non-finite D gradient norm {gn_d} (finite loss)")
     return {**sums, "discr_fake_hole_out": float(np.mean(hole_vals)) if hole_vals else float("nan"),
-            "empty_hole_grid": empty, "grad_norm_g": gn_g.item(), "grad_norm_d": gn_d, "data_wait": data_wait,
+            "empty_hole_grid": empty, "grad_norm_g": gn_g, "grad_norm_d": gn_d, "data_wait": data_wait,
             "g_skipped": bool(g_skipped), "d_skipped": not d_ok, "scale": scaler.get_scale()}
 
 
 # ------------------------------------------------------------------ run
+
+def _ever_checkpointed(out_dir: Path) -> bool:
+    """True if the run's log shows a checkpoint, stop or finish, or it has an export."""
+    if (out_dir / "export.json").is_file():
+        return True
+    log = out_dir / "run_log.jsonl"
+    if not log.is_file():
+        return False
+    for line in log.read_text(encoding="utf-8").splitlines():
+        try:
+            if json.loads(line).get("event") in ("checkpoint", "stop", "done"):
+                return True
+        except json.JSONDecodeError:
+            continue
+    return False
+
 
 def _prepare_dirs(cfg: dict, out_dir: Path, ckpt_dir: Path, overwrite: bool, settings_hash: str):
     """Returns (checkpoint state or None, its path). Clears a fresh run's leftovers only when safe."""
@@ -491,6 +548,11 @@ def _prepare_dirs(cfg: dict, out_dir: Path, ckpt_dir: Path, overwrite: bool, set
                                   "replace them")
         if not cfg_path.is_file():
             raise FileExistsError(f"{out_dir} is not empty and has no config.yaml; refusing to clear it")
+        if same and not overwrite and _ever_checkpointed(out_dir):
+            # The checkpoints existed and are gone (deleted to free space after export, or a purge): never wipe a
+            # run's results automatically then.
+            raise FileExistsError(f"{out_dir} belongs to a run that wrote checkpoints or finished, but {ckpt_dir} has "
+                                  "none now; pass --overwrite to start it over, or use another --run-name")
         shutil.rmtree(out_dir)  # a run that died before its first checkpoint, or --overwrite
     return None, None
 
@@ -512,8 +574,8 @@ def run(cfg: dict, overwrite: bool = False, stop_check: Callable[[int], bool] | 
     settings = training_settings(cfg)
     shash = C.settings_hash(settings)
     run_name = cfg["run_name"]
-    out_dir = REPO / cfg["out_root"] / run_name if not Path(cfg["out_root"]).is_absolute() else Path(cfg["out_root"]) / run_name
-    ckpt_dir = REPO / cfg["ckpt_root"] / run_name if not Path(cfg["ckpt_root"]).is_absolute() else Path(cfg["ckpt_root"]) / run_name
+    out_dir = _repo_path(cfg["out_root"]) / run_name
+    ckpt_dir = _repo_path(cfg["ckpt_root"]) / run_name
     max_steps = int(cfg["max_steps"])
 
     done = C.read_done(ckpt_dir)
@@ -529,11 +591,10 @@ def run(cfg: dict, overwrite: bool = False, stop_check: Callable[[int], bool] | 
     opt_g = torch.optim.Adam(G.parameters(), lr=o["lr_g"], betas=tuple(o["betas"]))
     opt_d = torch.optim.Adam(D.parameters(), lr=o["lr_d"], betas=tuple(o["betas"]))
     scaler = torch.amp.GradScaler("cuda", enabled=cfg["precision"] == "amp")
-    ds = SynthTrainSet(REPO / cfg["data"]["train_root"] if not Path(cfg["data"]["train_root"]).is_absolute()
-                       else cfg["data"]["train_root"], cfg["condition"], cfg["seed"],
+    ds = SynthTrainSet(_repo_path(cfg["data"]["train_root"]), cfg["condition"], cfg["seed"],
                        MaskConfig.from_dict(cfg["masks"]), limit=cfg["data"]["train_limit"])
     n = len(ds)
-    step, cursor, skips = 0, (0, 0), {"g": 0, "d": 0}
+    step, cursor, skips = 0, (0, 0), {"g": 0, "d": 0, "steps": 0}
     start_sha = info["start_checkpoint_sha256"]
     gpu = _gpu_name(device)
     if state is not None:
@@ -571,7 +632,9 @@ def run(cfg: dict, overwrite: bool = False, stop_check: Callable[[int], bool] | 
               "discriminator": D.state_dict(), "opt_g": opt_g.state_dict(), "opt_d": opt_d.state_dict(),
               "scaler": scaler.state_dict(), "rng": C.rng_state(), "config": saved_cfg, "settings_hash": shash,
               "git_sha": git_sha(), "start_checkpoint_sha256": start_sha, "gpu": gpu, "torch": str(torch.__version__)}
-        return C.save(st, ckpt_dir, step, keep=cfg["keep_checkpoints"], final=final)
+        path = C.save(st, ckpt_dir, step, keep=cfg["keep_checkpoints"], final=final)
+        _event(out_dir, "checkpoint", step=step, file=path.name)
+        return path
 
     train_mode(G, losses, cfg)
     if state is None and step < max_steps:
@@ -597,16 +660,18 @@ def run(cfg: dict, overwrite: bool = False, stop_check: Callable[[int], bool] | 
             cursor = advance_cursor(cursor[0], cursor[1], o["effective_batch"], n)
             skips["g"] += m["g_skipped"]
             skips["d"] += m["d_skipped"]
+            skips["steps"] += m["g_skipped"] or m["d_skipped"]
             w_steps += 1
             w_time += dt
             for k, v in m.items():
                 if k in ("g_skipped", "d_skipped", "scale"):
                     continue
-                if k in ("discr_fake_hole_out", "grad_norm_d") and math.isnan(v):
+                if not math.isfinite(v):  # e.g. a skipped AMP step's loss terms; counted in g_skips/d_skips
                     continue
                 window[k] += v
                 window[f"_n_{k}"] += 1
-            if step % cfg["log_every"] == 0 or step == max_steps:
+            stopping = step < max_steps and (stopper.due() or (stop_check is not None and stop_check(step)))
+            if step % cfg["log_every"] == 0 or step == max_steps or stopping:
                 row = {k: window[k] / window[f"_n_{k}"] for k in list(window) if not k.startswith("_n_")
                        and k not in ("data_wait", "empty_hole_grid")}
                 row.update(step=step, epoch=cursor[0], position=cursor[1], images=step * o["effective_batch"],
@@ -628,12 +693,11 @@ def run(cfg: dict, overwrite: bool = False, stop_check: Callable[[int], bool] | 
             if step % cfg["val_every"] == 0 or step == max_steps:
                 run_val(G, cfg, step, device, lpips_model, out_dir, {**provenance, "step": step})
             g = cfg["skip_guard"]
-            if step >= g["warmup_steps"] and (skips["g"] + skips["d"]) / step > g["max_share"]:
-                raise RuntimeError(f"skipped steps {skips} exceed {g['max_share']:.0%} of {step} steps")
+            if step >= g["warmup_steps"] and skips["steps"] / step > g["max_share"]:
+                raise RuntimeError(f"steps with a skip ({skips}) exceed {g['max_share']:.0%} of {step} steps")
             if step == max_steps:
                 checkpoint(final=True)
                 break
-            stopping = stopper.due() or (stop_check is not None and stop_check(step))
             if stopping or time.time() - last_save >= cfg["ckpt_every_min"] * 60:
                 checkpoint()
                 last_save = time.time()
@@ -682,6 +746,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--micro-batch", type=int)
     ap.add_argument("--grad-accum", type=int)
     ap.add_argument("--gp-coef", type=float)
+    ap.add_argument("--resnet-pl-fp32", action=argparse.BooleanOptionalAction, default=None,
+                    help="under AMP, run ResNetPL in fp32 (losses.resnet_pl_fp32)")
     ap.add_argument("--max-steps", type=int)
     ap.add_argument("--seed", type=int)
     ap.add_argument("--val-every", type=int)

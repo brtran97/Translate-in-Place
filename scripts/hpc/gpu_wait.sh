@@ -3,7 +3,7 @@
 # (sbatch --test-only only estimates). Safe on a login node.
 #     bash scripts/hpc/gpu_wait.sh            # all candidates
 # Per candidate GPU (courses-gpu: p100, v100-sxm2; gpu: a100, h200):
-#   GPUs total / in use on nodes that are up, jobs pending for that type (and untyped "gpu:1" requests),
+#   GPUs total / in use on nodes that are up, jobs pending for that type (and untyped "gpu:N" requests),
 #   and Slurm's estimated start for the TRAINING job shape (24 h on courses-gpu, 8 h on gpu; 32G, 8 CPUs, 1 GPU).
 # When Slurm gives no estimate, the table says so: use the fallback in the plan (pending for the type / its GPU
 # count x the partition's median recent job length; that median is printed when sacct allows it).
@@ -21,7 +21,7 @@ for c in "${candidates[@]}"; do
               if (match($3, "gpu:" t ":[0-9]+")) { split(substr($3, RSTART, RLENGTH), b, ":"); use += b[3] } }
               END { print tot + 0, use + 0 }')
     pending=$(squeue -h -p "$part" -t PD -o "%b" 2>/dev/null | grep -c "gpu:$type" || true)
-    untyped=$(squeue -h -p "$part" -t PD -o "%b" 2>/dev/null | grep -cE "gpu(:1)?$" || true)
+    untyped=$(squeue -h -p "$part" -t PD -o "%b" 2>/dev/null | grep -cE "gpu(:[0-9]+)?$" || true)
     est=$(sbatch --test-only --partition="$part" --account="$ACCOUNT" --gres="gpu:$type:1" --mem=32G \
           --cpus-per-task=8 --time="$tlimit" --wrap=true 2>&1 | grep -oE "to start at [^ ]+" | sed 's/to start at //' || true)
     printf "%-12s %-10s %6s %6s %8s %9s  %s\n" "$part" "$type" "$total" "$used" "$pending" "$untyped" "${est:-no estimate (use the fallback)}"

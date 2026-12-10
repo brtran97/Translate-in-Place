@@ -94,8 +94,9 @@ def _equal_nested(a, b, path="") -> None:
 
 
 def _final(cfg) -> dict:
-    p = Path(cfg["ckpt_root"]) / cfg["run_name"] / "final.pt"
-    return torch.load(p, map_location="cpu", weights_only=True)  # also checks weights_only loading
+    found = sorted((Path(cfg["ckpt_root"]) / cfg["run_name"]).glob("final_*.pt"))
+    assert len(found) == 1, found  # only the newest final is kept
+    return torch.load(found[0], map_location="cpu", weights_only=True)  # also checks weights_only loading
 
 
 def _rows(path: Path) -> list[dict]:
@@ -168,6 +169,7 @@ def test_cursor_advances_by_effective_batch(tmp_path, splits):
 # ------------------------------------------------------------------ checkpoints and config
 
 def test_rotation_part_files_and_latest(tmp_path):
+    import os
     from src.experiments.inpainting.lama_train import ckpt as C
     d = tmp_path / "ck"
     for step in range(1, 5):
@@ -177,11 +179,19 @@ def test_rotation_part_files_and_latest(tmp_path):
     state, path = C.latest(d)
     assert state["step"] == 4 and path.name == "ckpt_00000004.pt"
     C.save({"step": 6}, d, 6, final=True)
-    assert C.latest(d)[1].name == "final.pt"
+    assert C.latest(d)[1].name == "final_00000006.pt"
+    C.save({"step": 6}, d, 6, keep=2)  # a rolling file of the same step: the final wins the tie
+    assert C.latest(d)[1].name == "final_00000006.pt"
     C.save({"step": 7}, d, 7, keep=2)  # max_steps raised after final: the rolling checkpoint is newer
+    for p in d.iterdir():  # equal (or copied) file times must not matter: the step decides
+        os.utime(p, ns=(10**18, 10**18))
     assert C.latest(d)[0]["step"] == 7
-    (d / "ckpt_00000008.pt").write_bytes(b"corrupt")  # newest but unreadable: skipped with a warning
-    assert C.latest(d)[0]["step"] == 7
+    C.save({"step": 9}, d, 9, final=True)  # a new final replaces the old one
+    assert [s for s, _ in C.finals(d)] == [9]
+    (d / "ckpt_00000010.pt").write_bytes(b"corrupt")  # newest but unreadable: skipped with a warning
+    assert C.latest(d)[0]["step"] == 9
+    with pytest.raises(ValueError):
+        C.save({"step": 1}, d, 1, keep=0)
     bad = tmp_path / "bad"
     bad.mkdir()
     (bad / "ckpt_00000005.pt").write_bytes(b"corrupt")
@@ -207,7 +217,7 @@ def test_config_checks():
     from src.experiments.inpainting.lama_train.train import resolve_config
     base = {"run_name": "x", "condition": "c3", "seed": 0, "data": {"train_root": "a"},
             "optim": {"effective_batch": 8, "micro_batch": 4, "grad_accum": 2, "lr_g": 1e-4, "lr_d": 1e-5}}
-    assert resolve_config(base)["optim"]["grad_clip"] == 1.0
+    base["data"]["val_root"] = "b"
     with pytest.raises(ValueError, match="effective_batch"):
         resolve_config({**base, "optim": {**base["optim"], "grad_accum": 1}})
     with pytest.raises(ValueError, match="unknown config keys"):
@@ -216,6 +226,13 @@ def test_config_checks():
         resolve_config({**base, "optim": {**base["optim"], "momentum": 0.9}})
     with pytest.raises(ValueError, match="precision"):
         resolve_config({**base, "precision": "fp16"})
+    with pytest.raises(ValueError, match="val_root"):
+        resolve_config({**base, "data": {"train_root": "a"}})
+    ok = {**base, "data": {"train_root": "a", "val_root": "b"}}
+    assert resolve_config(ok)["optim"]["grad_clip"] == 1.0
+    for k, v in (("val_every", 0), ("log_every", 0), ("keep_checkpoints", 0), ("max_steps", 0)):
+        with pytest.raises(ValueError, match=k):
+            resolve_config({**ok, k: v})
 
 
 def test_train_configs_differ_only_in_condition_and_name():
@@ -409,3 +426,108 @@ def test_bench_debug_cli():
     summary = json.loads((REPO / "results/inpainting/stage2_bench_debug/cpu/summary.json").read_text())
     assert summary["best_at_target_effective"]["fp32"]["img_per_s"] > 0
     assert summary["val_cost"]["seconds_per_full_check"] > 0
+
+
+# ------------------------------------------------------------------ PR #24 review fixes
+
+def _loader(splits):
+    from src.experiments.inpainting.lama_train.data import StreamSampler, SynthTrainSet
+    from torch.utils.data import DataLoader
+    ds = SynthTrainSet(splits[0], "c3", 0)
+    return iter(DataLoader(ds, batch_size=1, sampler=StreamSampler(len(ds), 0)))
+
+
+@pytest.mark.parametrize("which", ["g", "d"])
+def test_non_finite_gradient_with_finite_loss_stops_before_step(tmp_path, splits, which):
+    """fp32: an inf gradient behind a finite loss raises before the optimizer writes NaN into the weights."""
+    from src.experiments.inpainting.lama_train import train as T
+    cfg = T.resolve_config(_cfg(tmp_path, splits))
+    G, losses, _ = T.build_models(cfg, "cpu")
+    T.train_mode(G, losses, cfg)
+    net = G if which == "g" else losses.discriminator
+    hooked = next(p for p in net.parameters() if p.requires_grad)
+    hooked.register_hook(lambda g: g * float("inf"))
+    before = [p.detach().clone() for p in net.parameters()]
+    with pytest.raises(T.NonFiniteLoss, match="gradient norm"):
+        T.train_step(G, losses, torch.optim.Adam(G.parameters()), torch.optim.Adam(losses.discriminator.parameters()),
+                     torch.amp.GradScaler("cuda", enabled=False), _loader(splits), cfg, "cpu")
+    assert all(torch.equal(b, p) for b, p in zip(before, net.parameters()))
+    assert all(torch.isfinite(p).all() for p in net.parameters())
+
+
+def test_skipped_steps_dont_poison_logs_and_count_once(tmp_path, splits, monkeypatch):
+    """A step where G and D both skip (AMP overflow) counts once for the guard, and its inf/NaN values stay out of
+    the log window's averages (simulated: the skip itself needs CUDA's GradScaler)."""
+    from src.experiments.inpainting.lama_train import train as T
+    orig = T.train_step
+    calls = []
+
+    def fake(*a, **k):
+        m = orig(*a, **k)
+        calls.append(m)
+        if len(calls) == 2:
+            m.update(g_skipped=True, d_skipped=True, grad_norm_g=float("nan"), gen_l1=float("inf"),
+                     grad_norm_d=float("nan"))
+        return m
+    monkeypatch.setattr(T, "train_step", fake)
+    cfg = _cfg(tmp_path, splits, max_steps=3, log_every=3, skip_guard={"warmup_steps": 3, "max_share": 0.4})
+    assert T.run(cfg)["status"] == "done"  # 1 of 3 steps skipped = 33% < 40% (G + D counted apart would be 67%)
+    row = _rows(Path(cfg["out_root"]) / "t" / "metrics.csv")[-1]
+    assert (row["g_skips"], row["d_skips"]) == ("1", "1")
+    import math
+    assert math.isfinite(float(row["grad_norm_g"])) and math.isfinite(float(row["gen_l1"]))
+    expect = (calls[0]["gen_l1"] + calls[2]["gen_l1"]) / 2
+    assert float(row["gen_l1"]) == pytest.approx(expect)
+
+
+def test_truncate_logs_handles_empty_and_cut_off_files(tmp_path):
+    from src.experiments.inpainting.lama_train.train import METRIC_FIELDS, truncate_logs
+    out = tmp_path / "run"
+    out.mkdir()
+    (out / "val.csv").write_text("")  # killed before the header
+    lines = [",".join(METRIC_FIELDS)] + [",".join([str(s)] + ["1"] * (len(METRIC_FIELDS) - 1)) for s in (1, 2, 3)]
+    (out / "metrics.csv").write_text("\n".join(lines) + "\n12,1,1")  # a row cut off mid-write ("12" of "1205")
+    truncate_logs(out, 2)
+    assert not (out / "val.csv").exists()
+    assert [r["step"] for r in _rows(out / "metrics.csv")] == ["1", "2"]
+
+
+def test_relative_paths_resolve_against_repo_not_cwd(tmp_path, splits, monkeypatch):
+    from src.experiments.inpainting.lama_train import train as T
+    import shutil as sh
+    fake_repo = tmp_path / "repo"
+    sh.copytree(splits[0], fake_repo / "data" / "train")
+    sh.copytree(splits[1], fake_repo / "data" / "val")
+    monkeypatch.setattr(T, "REPO", fake_repo)
+    monkeypatch.chdir(tmp_path)  # not the (fake) repo
+    cfg = _cfg(tmp_path, splits, max_steps=1, data={"train_root": "data/train", "val_root": "data/val"},
+               out_root="res", ckpt_root="ckpt")
+    r = T.run(cfg)
+    assert r["status"] == "done" and Path(r["out_dir"]).is_relative_to(fake_repo)
+
+
+def test_resnet_pl_fp32_override():
+    import argparse
+    from src.experiments.inpainting.lama_train.train import apply_overrides
+    args = argparse.Namespace(gp_coef=None, val_limit=None, resnet_pl_fp32=True)
+    assert apply_overrides({"losses": {}}, args)["losses"]["resnet_pl_fp32"] is True
+    args.resnet_pl_fp32 = None
+    assert "resnet_pl_fp32" not in apply_overrides({"losses": {}}, args)["losses"]
+
+
+def test_stop_writes_a_log_row(tmp_path, splits):
+    cfg = _cfg(tmp_path, splits, max_steps=6, log_every=5)
+    r = _run(cfg, stop_check=lambda step: step == 2)
+    assert r["status"] == "stopped"
+    assert [x["step"] for x in _rows(Path(r["out_dir"]) / "metrics.csv")] == ["2"]  # not lost before the resume
+
+
+def test_finished_results_kept_when_checkpoints_are_gone(tmp_path, splits):
+    import shutil as sh
+    cfg = _cfg(tmp_path, splits, max_steps=2)
+    r = _run(cfg)
+    sh.rmtree(r["ckpt_dir"])  # e.g. deleted to free course storage after export
+    with pytest.raises(FileExistsError, match="wrote checkpoints or finished"):
+        _run(cfg)
+    assert (Path(r["out_dir"]) / "export.json").is_file()
+    assert _run(cfg, overwrite=True)["status"] == "done"  # explicit

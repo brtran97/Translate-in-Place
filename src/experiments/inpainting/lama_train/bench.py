@@ -130,12 +130,14 @@ def _val_cost(cfg: dict, states: dict, device: str, val_limit: int, out_dir: Pat
     lp = LPIPSBox(net=mm["lpips_net"], device=device, pad=mm["lpips_pad_px"], min_size=mm["lpips_min_px"],
                   pretrained=mm["lpips_pretrained"])
     tmp = out_dir / "_val_tmp"
-    T.run_val(G, vcfg, 0, device, lp, tmp, {"name": "bench"})  # warm-up (LPIPS load, cuDNN autotune)
-    t0 = time.perf_counter()
-    T.run_val(G, vcfg, 1, device, lp, tmp, {"name": "bench"})
-    dt = time.perf_counter() - t0
-    shutil.rmtree(tmp)
-    n_full = len(sample_dirs(cfg["data"]["val_root"]))
+    try:
+        T.run_val(G, vcfg, 0, device, lp, tmp, {"name": "bench"})  # warm-up (LPIPS load, cuDNN autotune)
+        t0 = time.perf_counter()
+        T.run_val(G, vcfg, 1, device, lp, tmp, {"name": "bench"})
+        dt = time.perf_counter() - t0
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    n_full = len(sample_dirs(T._repo_path(cfg["data"]["val_root"])))
     n = min(val_limit, n_full)
     del G
     return {"crops_timed": n, "seconds": dt, "seconds_per_crop": dt / n, "val_crops": n_full,
@@ -171,7 +173,7 @@ def run(cfg: dict, modes: list[str], micros: list[int], warmup: int, steps: int,
         if precision == "amp_bf16" and not (cuda and T.native_bf16()):
             cells.append({"mode": mode, "status": "skipped (no native bf16)"})
             continue
-        for micro in micros:
+        for micro in sorted(set(micros)):  # ascending, so the stop at the first OOM skips only larger ones
             accum = max(1, target // micro)
             c = copy.deepcopy(base)
             c["precision"] = precision

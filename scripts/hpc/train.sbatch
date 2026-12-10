@@ -8,9 +8,10 @@
 #         --config configs/inpainting/train_c3.yaml --run-name chain_test --max-steps 100000 --stop-margin-min 15
 # Arguments after the script go to `python -m src.experiments.inpainting.lama_train.train` (see its --help).
 # Backup stop: Slurm sends USR1 to this script 10 min before the end (--signal=B:USR1@600). Python runs in the
-# background so the trap fires at once (bash defers traps until a foreground command ends); `wait || true`
-# because the interrupted wait returns 138 under set -e; the second wait returns the trainer's real status.
-# Tested on Explorer's bash 5.1.8 (2026-12-09).
+# background so the trap fires at once (bash defers traps until a foreground command ends). A wait interrupted by
+# the trap returns 128+signal, so we wait again while the trainer is still alive and keep its real exit status.
+# A non-zero exit cancels this array's PENDING tasks: a crash in training (non-finite loss, skip guard, config
+# error) would repeat in every later task from the same checkpoint. A clean stop or a DONE run exits 0.
 #SBATCH --job-name=tip-train
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
@@ -33,6 +34,14 @@ echo "commit $(git rev-parse HEAD)"
 "$PY" -m src.experiments.inpainting.lama_train.train "$@" &
 pid=$!
 trap 'echo "USR1 at $(date): asking the trainer to checkpoint and stop"; kill -USR1 "$pid" 2>/dev/null || true' USR1
-wait "$pid" || true
-wait "$pid"
-echo "finished $(date)"
+rc=0; wait "$pid" || rc=$?
+while kill -0 "$pid" 2>/dev/null; do rc=0; wait "$pid" || rc=$?; done
+if (( rc != 0 )); then
+    echo "trainer exited with status $rc"
+    if [[ -n "${SLURM_ARRAY_JOB_ID:-}" ]]; then
+        echo "cancelling the pending tasks of array $SLURM_ARRAY_JOB_ID (the crash would repeat)"
+        scancel --state=PENDING "$SLURM_ARRAY_JOB_ID" || true
+    fi
+fi
+echo "finished $(date) (exit $rc)"
+exit "$rc"
