@@ -92,7 +92,7 @@ def _cell(cfg: dict, states: dict, ds: SynthTrainSet, device: str, warmup: int, 
         for _ in range(steps):
             r = T.train_step(G, losses, opt_g, opt_d, scaler, batches, cfg, device)
             wait += r["data_wait"]
-            skips += r["g_skipped"] + r["d_skipped"]
+            skips += r["g_skipped"] or r["d_skipped"]  # steps with any skip, as train.py's guard counts
         if cuda:
             torch.cuda.synchronize()
         dt = time.perf_counter() - t0

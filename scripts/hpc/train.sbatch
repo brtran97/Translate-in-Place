@@ -9,7 +9,9 @@
 # Arguments after the script go to `python -m src.experiments.inpainting.lama_train.train` (see its --help).
 # Backup stop: Slurm sends USR1 to this script 10 min before the end (--signal=B:USR1@600). Python runs in the
 # background so the trap fires at once (bash defers traps until a foreground command ends). A wait interrupted by
-# the trap returns 128+signal, so we wait again while the trainer is still alive and keep its real exit status.
+# the trap returns 128+signal, so after a USR1 we always wait once more: that returns the trainer's real status even
+# if it exited (and bash reaped it) before the check. Checking `kill -0` instead had a race that turned a clean stop
+# into 138 and cancelled the chain (review of PR #24; reproduced with a delayed trap on bash 3.2 and 5.1.8).
 # A non-zero exit cancels this array's PENDING tasks: a crash in training (non-finite loss, skip guard, config
 # error) would repeat in every later task from the same checkpoint. A clean stop or a DONE run exits 0.
 #SBATCH --job-name=tip-train
@@ -33,9 +35,15 @@ echo "commit $(git rev-parse HEAD)"
 
 "$PY" -m src.experiments.inpainting.lama_train.train "$@" &
 pid=$!
-trap 'echo "USR1 at $(date): asking the trainer to checkpoint and stop"; kill -USR1 "$pid" 2>/dev/null || true' USR1
+got_usr1=0
+trap 'got_usr1=1; echo "USR1 at $(date): asking the trainer to checkpoint and stop"; kill -USR1 "$pid" 2>/dev/null || true' USR1
 rc=0; wait "$pid" || rc=$?
-while kill -0 "$pid" 2>/dev/null; do rc=0; wait "$pid" || rc=$?; done
+while (( got_usr1 )); do
+    got_usr1=0
+    if (( rc > 128 )) || kill -0 "$pid" 2>/dev/null; then
+        rc=0; wait "$pid" || rc=$?
+    fi
+done
 if (( rc != 0 )); then
     echo "trainer exited with status $rc"
     if [[ -n "${SLURM_ARRAY_JOB_ID:-}" ]]; then

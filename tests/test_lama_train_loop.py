@@ -230,7 +230,7 @@ def test_config_checks():
         resolve_config({**base, "data": {"train_root": "a"}})
     ok = {**base, "data": {"train_root": "a", "val_root": "b"}}
     assert resolve_config(ok)["optim"]["grad_clip"] == 1.0
-    for k, v in (("val_every", 0), ("log_every", 0), ("keep_checkpoints", 0), ("max_steps", 0)):
+    for k, v in (("val_every", 0), ("log_every", 0), ("keep_checkpoints", 0), ("max_steps", 0), ("val_every", True)):
         with pytest.raises(ValueError, match=k):
             resolve_config({**ok, k: v})
 

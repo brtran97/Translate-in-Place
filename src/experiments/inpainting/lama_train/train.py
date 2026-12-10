@@ -159,7 +159,7 @@ def resolve_config(cfg: dict) -> dict:
     for k, v in (("micro_batch", o["micro_batch"]), ("grad_accum", o["grad_accum"]),
                  ("effective_batch", o["effective_batch"]), ("keep_checkpoints", cfg["keep_checkpoints"]),
                  ("val_every", cfg["val_every"]), ("log_every", cfg["log_every"]), ("max_steps", cfg["max_steps"])):
-        if not (isinstance(v, int) and v >= 1):
+        if not (isinstance(v, int) and not isinstance(v, bool) and v >= 1):
             raise ValueError(f"{k} must be an integer >= 1, got {v!r}")
     cfg["data"].setdefault("train_limit", None)
     cfg["data"].setdefault("val_limit", None)
