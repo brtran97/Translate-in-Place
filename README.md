@@ -181,6 +181,21 @@ python -m src.data.synth.generate --config configs/data/synth_test.yaml --debug 
 - The background classifier was checked against 100 hand-labeled train regions: `python -m src.data.background_check make`, label the CSV, then `... score <csv> [--recompute]` (66/74 agree).
 - **Caveat for per-type results:** screentone, line art and dark fill are labels from that rule-based classifier, not ground truth. Borderline regions (dense hatching, dark textured tone) can land in either neighbouring type. White bubbles are exact, since the bubble is drawn.
 
+#### Train and val splits, training masks (stage 2)
+
+The fine-tuned conditions C3 and C4 train on synthetic samples from the 87 train titles and watch their training on the 11 val titles. Both splits use the generator and filters of the test split:
+
+```bash
+python -m src.data.synth.generate --config configs/data/synth_val.yaml      # like test -> data/synth/val
+python -m src.data.synth.generate --config configs/data/synth_train.yaml    # every usable window x 3 -> data/synth/train
+python -m src.data.synth.generate --config configs/data/synth_train.yaml --debug --books ARMS Akuhamu AosugiruHaru
+python -m src.experiments.inpainting.lama_train.mask_stats --root data/synth/train --epochs 2
+```
+
+- **Train:** every usable 512 window, each with **3 text renderings** (`variants_per_window: 3`; ids `<window>v0..v2`, `variant` in `meta.json` and `manifest.csv`). Quotas, `made_windows` and the shortfall count windows; `made` counts samples. With one variant (test, val), the generator writes neither key, so the test split regenerates byte for byte. As generated (seed 0): train 2,493 windows → 7,404 samples (about 37 min on a laptop CPU, 4.0 GB); val 352 samples.
+- **Val:** built exactly like the test split. It's for training curves and tuning only, never reported.
+- **Training masks** (`src/experiments/inpainting/lama_train/masks.py`): C4 trains on the text's pixel mask dilated by a random 0–8 px. C3 trains on LaMa-style random strokes or boxes grown to the same area (within ±10%, paired per sample and epoch), placed anywhere on the crop, or inside the bubble interior eroded by 2 px for white-bubble samples. Every mask is seeded by (seed, epoch, sample), so C3 and C4 see the same crops in the same order and a resumed run sees the same masks. `mask_stats` checks the area match per background type (`results/inpainting/stage2_masks/summary.json`: every uncapped C3 mask within ±10% on the train split) and writes a contact sheet to the gitignored `results/debug/stage2_masks/`.
+
 #### Background count of real text
 
 How much real text sits on each background type: every annotated text box of the Manga109 test split and every OpenMantra bubble, labeled by the same classifier with the text pixels masked out (detector text mask dilated 3 px). Then a 100-region hand-check corrects the shares.

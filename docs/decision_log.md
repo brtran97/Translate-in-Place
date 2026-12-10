@@ -187,6 +187,20 @@ The target is the untouched scan, so the input equals the target outside the eva
 
 **Report:** Methods / reproducibility statement.
 
+### S-12: Train and val splits for stage 2: every usable window, 3 text variants on train
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-stage2-train-split.md`, PR #22
+**Decision:**
+- **Train** (87 titles): the test split's generator, filters and text settings, but no per-type cap (every usable 512 window) and **3 text renderings per window** (`variants_per_window: 3`). A window's variants share the crop and background type; their text, font, size, position and style differ. Bubble variants each get their own drawn bubble.
+- **Val** (11 titles): built exactly like the test split (one rendering per window). Used for training curves and the debug fine-tune's choices only, never reported.
+- Quotas, `made_windows` and the shortfall count windows; `made` counts samples. With one variant the generator writes no `variant` key or column, and the test split regenerates byte for byte (checked 2026-12-09: 1,482 files identical to d12fce5's).
+- Result (2026-12-09, Mac CPU, 7fe52a9, seed 0):
+  - train: 2,493 windows → **7,404 samples** (white_bubble 735 / 2,205, screentone 568 / 1,654, line_art 779 / 2,333, dark_fill 411 / 1,212; windows / samples). 75 extra variants found no placement (not retried). The detector rejected 4,217 windows. 37 min, 4.0 GB. The shortfall in its `config.yaml` is against the no-cap totals and means nothing.
+  - val: **352 samples** (108 / 88 / 109 / 47), 4.3 min.
+
+**Why:** a 512 window clear of text is rare (on the test titles, only ~36% of pages have one), so the 87 train titles give 2,493 crops. Three renderings per crop add text variety for C4 without more crops. C3 sees the same crops (each variant's clean target, with fresh random masks), so the crop set stays identical for C3 and C4.
+**Alternatives:** one rendering per crop (~2.3k samples; regenerate if the debug fine-tune overfits); 256 px native crops (many more windows, 4x cheaper steps, but text blocks capped at ~150 px, it supersedes S-2's 512 crops, and the train resolution would differ from the 512 test crops).
+**Report:** Methods (training data: crops, variants, val split). **Methods note:** the type mix follows the census (art-heavy: 71% of train windows are art types, white_bubble 29%), not the real-page distribution (~97% of real text on white after correction, E1-20); it is identical for C3 and C4.
+
 ---
 
 ## E1: Experiment 1, text removal
@@ -640,6 +654,25 @@ The target is the untouched scan, so the input equals the target outside the eva
 - Eval mode with the CSAIL (ADE20k) statistics. Rejected: the release's are closer to what big-lama's generator was trained against.
 
 **Report:** Methods (one sentence: "unlike the released training run, whose perceptual-loss encoder ran with batch statistics, we keep it in eval mode").
+
+### E1-35: C4 trains on pixel text masks dilated by a random 0–8 px
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-stage2-train-split.md` (Exp. 1 plan open decision 2)
+**Decision:** each (sample, epoch) draws an integer dilation d uniform in 0..8 and dilates the sample's pixel text mask with the same square kernel as the evaluation region E. No box masks in training; boxes remain an inference condition (H4).
+**Why:** covers tight masks that leave soft stroke edges and outline halos next to the hole (the leftover-pixel case on real pages) through loose ones that cover the whole text, always in the shape of text. A box at a random position is nearly a C3 sample and would dilute the C3 vs. C4 difference.
+**Report:** Methods.
+
+### E1-36: C3's random masks: LaMa strokes and boxes at the paired C4 area
+**Date:** 2026-12-09 · **Decided by:** brtran97 · **Source:** plan `2026-12-09-stage2-train-split.md`, `lama_train/masks.py`
+**Decision:**
+- Shape: big-lama's mask grammar (brush-stroke random walks or rectangles, 50/50 per sample; 1–5 strokes of 1–5 segments, or 1–3 boxes), ported from upstream `masks.py` with an explicit seeded RNG. As upstream, each stroke drifts one way (even strokes left, odd strokes right); the first version flipped per segment, which the PR #22 review caught before any training.
+- **Area paired per sample:** for each (seed, epoch, sample), C3 draws the same dilation as C4, takes the area A of C4's mask, and grows primitives (sizes scaled to the area still to fill) until its own area is within ±10% of A.
+- Placement: anywhere on the crop minus an 8 px margin; for white-bubble samples, inside the bubble interior polygon eroded by 2 px (the polygon's 1 px rim holds anti-aliased outline pixels). If A exceeds 90% of that region, the goal is capped there and the sample flagged.
+- Seeds: mask streams keyed by (seed, epoch, sample, stream); the dilation stream is shared by C3 and C4.
+- Measured on the train split (`mask_stats`, 2 epochs, 14,808 draws; `results/inpainting/stage2_masks/`): every uncapped C3 mask is within ±10% (14,791 of 14,791), in every background type; C3/C4 area ratio p5 / p50 / p95 = 0.917 / 0.999 / 1.065. 17 draws were capped (0.4% of white-bubble draws; their ratio median 0.88). C3 bubble masks are 100% inside the eroded interior. C4 masks cover a median 3.3% of the crop (p5 0.7%, p95 10.6%). Strokes 49.9%.
+
+**Why:** big-lama's own masks cover 10–50% of a 256 image; text masks cover ~0.1–25% of a 512 crop (test split: median 1.5% undilated, 4% at 8 px). Without matching, "text masks win" could just mean "smaller holes are easier" (Exp. 1 plan, Held fixed). Pairing per sample is stricter than matching the distribution and easy to verify.
+**Alternatives:** match only the area distribution (looser; needs histograms to show); upstream's sizes as is (far larger holes than C4's).
+**Report:** Methods. Also state the two placement differences that remain: on art types C4's text sits only on homogeneous patches of the type while C3's holes go anywhere on the crop (as in LaMa's training); C4's mask leaves the bubble interior on 0.3% of train draws (large dilations), C3's never does.
 
 ---
 

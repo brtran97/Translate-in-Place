@@ -4,11 +4,14 @@ For each title of the chosen split:
   1. census: sample native crop windows clear of text boxes (+margin) and COO sound effects, not
      crossing the spine of the two-page spread; drop near-blank and colour ones; probe each with the
      background classifier to see which background types it can host
-  2. quotas: spread the per-type totals over titles (water-filling, capped per title)
+  2. quotas: spread the per-type totals over titles (water-filling, capped per title); quotas
+     count windows (crops)
   3. generation: walk the census windows in seeded order; reject windows where comic-text-detector
      finds unannotated text; render one text block (in a drawn bubble for white_bubble, straight
      onto art of the wanted type otherwise); degrade the text (src/data/synth/degrade.py); write the
-     sample atomically (hidden temp folder, then rename)
+     sample atomically (hidden temp folder, then rename). With variants_per_window K > 1 (train
+     split), each accepted window gets K text renderings, ids <window id>v0..v<K-1>, meta "variant";
+     K = 1 writes neither, so earlier splits regenerate unchanged
 
 Each title uses its own RNG seeded from (seed, split, title), so a title's samples don't depend
 on which other titles are generated or in what order. The output root also gets config.yaml
@@ -17,6 +20,9 @@ on which other titles are generated or in what order. The output root also gets 
 Usage:
     python -m src.data.synth.generate --config configs/data/synth_test.yaml
     python -m src.data.synth.generate --config configs/data/synth_test.yaml --debug   # ~20 samples, CPU
+    python -m src.data.synth.generate --config configs/data/synth_val.yaml
+    python -m src.data.synth.generate --config configs/data/synth_train.yaml   # 3 variants per window
+    python -m src.data.synth.generate --config configs/data/synth_train.yaml --debug --books A B C
 """
 
 from __future__ import annotations
@@ -424,10 +430,23 @@ class PageDetector:
         self.cache.clear()
 
 
+def variants_per_window(cfg: dict) -> int:
+    """Text renderings per accepted window (train split: 3; test/val: 1). Quotas count windows."""
+    k = int(cfg.get("variants_per_window", 1))
+    if k < 1:
+        raise ValueError(f"variants_per_window must be >= 1, got {k}")
+    return k
+
+
+def window_key(row: dict) -> tuple:
+    return (row["book"], row["page"], row["x"], row["y"])
+
+
 def generate_title(ds: Manga109, book: str, cands: list[dict], need: dict[str, int], pool: list[str],
                    cfg: dict, out_root: Path, rng: np.random.Generator, detector: PageDetector | None,
                    stats: Counter) -> list[dict]:
     size = cfg["crop_px"]
+    n_var = variants_per_window(cfg)
     pages = {p.index: p for p in ds.pages(book)}
     need = dict(need)
     used: dict[int, list[tuple[int, int, int, int]]] = {}
@@ -468,21 +487,38 @@ def generate_title(ds: Manga109, book: str, cands: list[dict], need: dict[str, i
             stats[f"failed_{bg}"] += 1
         if made is None:
             continue
-        inp, target, mask_pixel, mask_box, meta = made
-        sid = f"{safe_name(book)}_{page.index:03d}_{len(wins):02d}"
-        meta = {**meta, "split": cfg["split"], "book": book, "page": page.index,
-                "crop_xywh": [c["x"], c["y"], size, size], "seed": cfg["seed"]}
-        write_atomic(out_root, Sample(sid, inp, target, mask_pixel, mask_box, meta))
+        # the sample found above is variant 0; extra variants re-render text on the same crop and
+        # type. With K=1 no extra RNG draws happen, so earlier splits regenerate byte for byte.
+        win_idx = len(wins)
+        variants = [made]
+        for _ in range(1, n_var):
+            extra = make_sample(crop, bg, rng, pool, cfg, frames)
+            if extra is None:
+                stats[f"failed_variant_{bg}"] += 1
+            variants.append(extra)
+        for k, v in enumerate(variants):
+            if v is None:
+                continue
+            inp, target, mask_pixel, mask_box, meta = v
+            sid = f"{safe_name(book)}_{page.index:03d}_{win_idx:02d}" + (f"v{k}" if n_var > 1 else "")
+            meta = {**meta, "split": cfg["split"], "book": book, "page": page.index,
+                    "crop_xywh": [c["x"], c["y"], size, size], "seed": cfg["seed"]}
+            if n_var > 1:
+                meta["variant"] = k
+            write_atomic(out_root, Sample(sid, inp, target, mask_pixel, mask_box, meta))
+            stats[f"made_{bg}"] += 1
+            row = {"sample_id": sid, "background": bg, "book": book, "page": page.index, "x": c["x"],
+                   "y": c["y"], "font": meta["font"]["file"], "font_px": meta["font_px"],
+                   "vertical": meta["layout"]["vertical"], "style": meta["style"]["name"],
+                   "bubble": meta["bubble"]["shape"] if meta["bubble"] else "",
+                   "text_px": int(mask_pixel.sum()), "box_px": int(mask_box.sum()),
+                   "blur_sigma": meta["degradation"]["blur_sigma"],
+                   "jpeg_quality": meta["degradation"]["jpeg_quality"] or "", "text": meta["text"]}
+            if n_var > 1:
+                row["variant"] = k
+            rows.append(row)
         used.setdefault(c["page"], []).append(win)
-        need[bg] -= 1
-        stats[f"made_{bg}"] += 1
-        rows.append({"sample_id": sid, "background": bg, "book": book, "page": page.index, "x": c["x"],
-                     "y": c["y"], "font": meta["font"]["file"], "font_px": meta["font_px"],
-                     "vertical": meta["layout"]["vertical"], "style": meta["style"]["name"],
-                     "bubble": meta["bubble"]["shape"] if meta["bubble"] else "",
-                     "text_px": int(mask_pixel.sum()), "box_px": int(mask_box.sum()),
-                     "blur_sigma": meta["degradation"]["blur_sigma"],
-                     "jpeg_quality": meta["degradation"]["jpeg_quality"] or "", "text": meta["text"]})
+        need[bg] -= 1  # quotas count windows, not samples
     return rows
 
 
@@ -542,6 +578,7 @@ def run(cfg: dict, overwrite: bool = False, books: list[str] | None = None, log=
     if len({safe_name(t) for t in split_titles}) != len(split_titles):
         raise ValueError("two titles map to the same sample-id prefix")
     check_params(cfg.get("classifier"))
+    n_var = variants_per_window(cfg)
     # everything that can fail fast does so before out_root is touched
     pool = text_pool(ds, split_titles, [font_cmap(f["path"]) for f in cfg["fonts"]], cfg["text"])
     if not pool:
@@ -573,15 +610,20 @@ def run(cfg: dict, overwrite: bool = False, books: list[str] | None = None, log=
             continue
         made = generate_title(ds, b, census[b], need, pool, cfg, out_root, rngs[b], detector, stats)
         rows += made
-        log(f"  {b}: {len(made)} samples (quota {sum(need.values())})")
+        log(f"  {b}: {len({window_key(r) for r in made})} windows, {len(made)} samples "
+            f"(quota {sum(need.values())} windows)")
     rows.sort(key=lambda r: r["sample_id"])
+    fields = MANIFEST_FIELDS + (("variant",) if n_var > 1 else ())
     with open(out_root / "manifest.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=MANIFEST_FIELDS)
+        w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
+    # quotas, totals and shortfall count windows (crops); "made" counts samples (= windows x variants)
     made_by = Counter(r["background"] for r in rows)
-    shortfall = {bg: totals[bg] - made_by.get(bg, 0) for bg in totals if made_by.get(bg, 0) < totals[bg]}
-    record = {**base, "complete": True, "quotas": quotas, "made": dict(made_by), "shortfall": shortfall,
+    windows_by = Counter(bg for (bg, _) in {(r["background"], window_key(r)) for r in rows})
+    shortfall = {bg: totals[bg] - windows_by.get(bg, 0) for bg in totals if windows_by.get(bg, 0) < totals[bg]}
+    record = {**base, "complete": True, "quotas": quotas, "made": dict(made_by),
+              "made_windows": dict(windows_by), "shortfall": shortfall,
               "stats": dict(stats), "seconds": round(time.time() - t0, 1)}
     (out_root / "config.yaml").write_text(yaml.safe_dump(record, sort_keys=False, allow_unicode=True))
     return record
@@ -599,7 +641,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--no-detector", action="store_true", help="skip the comic-text-detector filter")
     ap.add_argument("--overwrite", action="store_true", help="replace an earlier run in out_root")
     ap.add_argument("--debug", action="store_true",
-                    help="5 samples per type, 15 census pages per title, CPU, into '<out_root>_debug' "
+                    help="5 windows per type (x variants_per_window samples), 15 census pages per title, CPU, into '<out_root>_debug' "
                          "(overwrites only a folder whose name ends in _debug), plus a contact sheet")
     args = ap.parse_args(argv)
 
@@ -621,7 +663,7 @@ def main(argv: list[str] | None = None) -> None:
     out_root = Path(cfg["out_root"])
     overwrite = args.overwrite or (args.debug and out_root.name.endswith("_debug"))
     rec = run(cfg, overwrite=overwrite, books=args.books)
-    print(f"made {rec['made']} -> {out_root}  shortfall {rec['shortfall'] or 'none'}  "
+    print(f"made {rec['made']} samples, {rec['made_windows']} windows -> {out_root}  shortfall {rec['shortfall'] or 'none'}  "
           f"stats {rec['stats']}  {rec['seconds']} s")
     if args.debug:
         from src.data.synth.sheet import contact_sheet
