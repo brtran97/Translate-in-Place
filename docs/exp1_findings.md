@@ -234,7 +234,7 @@ Background types other than white_bubble come from our classifier (see the label
 
 **Why it matters for the report.**
 - It's direct evidence for H4: the best inference mask depends on the model. Context-aware models like LaMa need the whole text, including its soft edge, inside the hole.
-- It connects to the real pipeline: the detector's pixel mask misses edges and furigana (CLAUDE.md, Known challenges), so the pipeline's default of dilating by 5 px is justified.
+- It connects to the real pipeline: the detector's pixel mask misses edges and furigana (`docs/architecture.md` §8, failure modes of the first pipeline run), so the pipeline's default of dilating by 5 px is justified.
 - It's the case C4 (training on tight text masks with leftover edges) is meant to improve in stage 2.
 
 ## 2026-12-08: community manga LaMa (C2) draws stray marks into empty bubbles

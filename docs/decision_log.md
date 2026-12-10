@@ -5,7 +5,7 @@ The choices we made on this project: what we decided, why, and where it shows up
 - **What goes here:** any choice that changes what we measure or how we report it: data, splits, models, metrics, statistics, hardware, scope, and the alternatives we turned down. Pure code-structure choices don't go here; they stay in the PRs.
 - **When to update:** whenever a task finishes (one PR or one plan), add the decisions it made. Also add any decision made in a meeting or a discussion with course staff the same day. If a later decision replaces an earlier one, don't delete the old entry: mark it **Superseded by** the new ID, so the report can explain what changed.
 - **Who:** both partners. Each person logs the decisions in their own area (see Ownership, P2). Exp. 2's entries are ButterJZ's to write.
-- **Relation to other files:** CLAUDE.md holds the current rules for working in the repo; this file holds the history and the reasons. `docs/exp1_findings.md` holds observations (things we measured), not choices.
+- **Relation to other files:** CLAUDE.md holds the current rules for working in the repo; `docs/architecture.md` holds the reference detail (code layout, data, models, setup); this file holds the history and the reasons. `docs/exp1_findings.md` holds observations (things we measured), not choices.
 
 ## Entry format
 

@@ -157,6 +157,7 @@ notebooks/     Open OnDemand notebooks that call into src/
 results/       metric tables and figures
 demo/          Gradio app
 tests/         CPU tests
+docs/          architecture.md (code layout, data, models, setup in detail), decision_log.md, exp1_findings.md
 ```
 
 ## Reproducing experiments
