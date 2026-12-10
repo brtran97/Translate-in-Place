@@ -17,6 +17,7 @@
   "torch": "2.15.0",
   "python": "3.14.7",
   "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "git_sha": "14c3860af36736cda4fceedce085bd5405802d78",
   "a": {
     "n_release": 989,
     "n_big_lama_pt": 989,
@@ -27,177 +28,197 @@
   "b": {
     "n_crops": 20,
     "max_abs_diff": 0.0,
-    "max_abs_diff_outside": 0,
-    "n_flipped_in_hole": 0,
+    "max_abs_diff_outside": 0.0,
+    "uint8_n_flipped_in_hole": 0,
     "n_hole_values": 608448,
     "pass": true,
     "rows": [
       {
         "sample": "AppareKappore_002_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 17265
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 17265,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "AppareKappore_056_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 55836
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 55836,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "HisokaReturns_011_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 42705
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 42705,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "HisokaReturns_047_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 39048
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 39048,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "HisokaReturns_088_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 6771
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 6771,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "KarappoHighschool_078_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 7173
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 7173,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "KarappoHighschool_120_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 22140
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 22140,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "MagicianLoad_034_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 62502
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 62502,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "MagicianLoad_059_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 41592
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 41592,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "MayaNoAkaiKutsu_009_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 9039
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 9039,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "MayaNoAkaiKutsu_046_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 11577
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 11577,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "MeteoSanStrikeDesu_006_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 21489
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 21489,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "MeteoSanStrikeDesu_039_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 28125
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 28125,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "MeteoSanStrikeDesu_074_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 16014
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 16014,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "Nekodama_015_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 34767
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 34767,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "Nekodama_047_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 28668
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 28668,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "Nekodama_072_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 16491
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 16491,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "Nekodama_098_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 38022
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 38022,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "NichijouSoup_051_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 64947
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 64947,
+        "uint8_max_abs_diff_outside": 0
       },
       {
         "sample": "OhWareraRettouSeitokai_067_00",
         "max_abs_diff": 0.0,
-        "max_abs_diff_outside": 0,
-        "max_abs_diff_in_hole": 0,
-        "n_flipped_in_hole": 0,
-        "n_hole_values": 44277
+        "max_abs_diff_outside": 0.0,
+        "uint8_max_abs_diff_in_hole": 0,
+        "uint8_n_flipped_in_hole": 0,
+        "n_hole_values": 44277,
+        "uint8_max_abs_diff_outside": 0
       }
     ]
   },
   "c": {
     "export": {
       "weights": "checkpoints/stage2/release_export/big_lama_release.pt",
-      "sha256": "9ead55fdd424242478f4ba3031f1b688af79159eaf278f1ef0e9dca203f8be22",
+      "sha256": "52fe0c880479339ec13919183fdf964325afa6210f1db17253a93cf89356e05c",
       "trace_checks": {
         "512x512": {
           "max_abs_diff": 0.0,
@@ -219,10 +240,10 @@
     ],
     "512x512": {
       "n": 20,
-      "max_abs_diff_in_hole": 0,
-      "n_flipped_in_hole": 0,
+      "uint8_max_abs_diff_in_hole": 0,
+      "uint8_n_flipped_in_hole": 0,
       "n_hole_values": 608448,
-      "max_abs_diff_outside": 0,
+      "uint8_max_abs_diff_outside": 0,
       "rows": [
         {
           "sample": "AppareKappore_002_00",
@@ -230,10 +251,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 17265,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "AppareKappore_056_00",
@@ -241,10 +262,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 55836,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "HisokaReturns_011_00",
@@ -252,10 +273,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 42705,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "HisokaReturns_047_00",
@@ -263,10 +284,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 39048,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "HisokaReturns_088_00",
@@ -274,10 +295,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 6771,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "KarappoHighschool_078_00",
@@ -285,10 +306,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 7173,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "KarappoHighschool_120_00",
@@ -296,10 +317,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 22140,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "MagicianLoad_034_00",
@@ -307,10 +328,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 62502,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "MagicianLoad_059_00",
@@ -318,10 +339,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 41592,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "MayaNoAkaiKutsu_009_00",
@@ -329,10 +350,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 9039,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "MayaNoAkaiKutsu_046_00",
@@ -340,10 +361,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 11577,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "MeteoSanStrikeDesu_006_00",
@@ -351,10 +372,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 21489,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "MeteoSanStrikeDesu_039_00",
@@ -362,10 +383,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 28125,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "MeteoSanStrikeDesu_074_00",
@@ -373,10 +394,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 16014,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "Nekodama_015_00",
@@ -384,10 +405,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 34767,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "Nekodama_047_00",
@@ -395,10 +416,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 28668,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "Nekodama_072_00",
@@ -406,10 +427,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 16491,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "Nekodama_098_00",
@@ -417,10 +438,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 38022,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "NichijouSoup_051_00",
@@ -428,10 +449,10 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 64947,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "OhWareraRettouSeitokai_067_00",
@@ -439,20 +460,20 @@
             512,
             512
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 44277,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         }
       ],
       "pass": true
     },
     "248x320": {
       "n": 2,
-      "max_abs_diff_in_hole": 0,
-      "n_flipped_in_hole": 0,
+      "uint8_max_abs_diff_in_hole": 0,
+      "uint8_n_flipped_in_hole": 0,
       "n_hole_values": 72927,
-      "max_abs_diff_outside": 0,
+      "uint8_max_abs_diff_outside": 0,
       "rows": [
         {
           "sample": "AppareKappore_002_00_crop",
@@ -460,10 +481,10 @@
             248,
             320
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 17265,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         },
         {
           "sample": "AppareKappore_056_00_crop",
@@ -471,20 +492,20 @@
             248,
             320
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 55662,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         }
       ],
       "pass": true
     },
     "page": {
       "n": 1,
-      "max_abs_diff_in_hole": 0,
-      "n_flipped_in_hole": 0,
+      "uint8_max_abs_diff_in_hole": 0,
+      "uint8_n_flipped_in_hole": 0,
       "n_hole_values": 277788,
-      "max_abs_diff_outside": 0,
+      "uint8_max_abs_diff_outside": 0,
       "rows": [
         {
           "sample": "tojime_no_siora_001",
@@ -492,10 +513,10 @@
             1170,
             830
           ],
-          "max_abs_diff_in_hole": 0,
-          "n_flipped_in_hole": 0,
+          "uint8_max_abs_diff_in_hole": 0,
+          "uint8_n_flipped_in_hole": 0,
           "n_hole_values": 277788,
-          "max_abs_diff_outside": 0
+          "uint8_max_abs_diff_outside": 0
         }
       ],
       "pass": true
@@ -731,5 +752,5 @@
     "pass": true
   },
   "pass": true,
-  "seconds": 174.5
+  "seconds": 170.5
 }
