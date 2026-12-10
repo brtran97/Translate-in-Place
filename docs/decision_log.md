@@ -42,7 +42,7 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | E1-25 | Real-page hand-check: one labeler, not paired across methods. Readable leftover text was rare (1 of 223 tiles), so the score's recall on readable text can't be estimated; `m` mixes text fragments and fill artifacts, and the score flags 24% of `m`/`t` tiles. |
 | E1-26 | Qualitative figures show cases selected by score (rule stated in each caption), not typical outputs. |
 | E1-28 | No fill-quality measure on real pages: the residual score can't see smooth wrong fills (Telea), so Telea's low score isn't read as cleaner than big-lama. H3's real-page test: E1-37. |
-| E1-38 | If the 9,000-step final can't be evaluated by the deadline, the 6,000-step results are the main result (fixed before any test numbers). 9,000 steps is ~9.7 epochs, just below the planned 10–15. |
+| E1-38, E1-39 | If the 9,000-step final can't be evaluated by the deadline, the 4,000-step results are the main result (fixed before any test numbers; E1-39 moved this from 6,000). 9,000 steps is ~9.7 epochs, just below the planned 10–15. |
 | E1-37 | H3 on real pages uses the residual score on the pixel and box masks; a low box score only rules out text-like marks (Telea scores low with smears). Without the optional human rating, real-page fill quality is shown only qualitatively. |
 | I-4 | Stage 2 GPU training isn't bit-exact (cuDNN nondeterminism); the data order and masks are seeded and identical for C3 and C4. |
 
@@ -691,6 +691,7 @@ The target is the untouched scan, so the input equals the target outside the eva
 
 ### E1-38: Training budget 9,000 steps, run in two legs; the 9,000-step final is reported, 6,000 is the fallback
 **Date:** 2026-12-10 · **Decided by:** brtran97 · **Source:** conversation 2026-12-10 (stage 2 Part B, option C), PR #26
+**Superseded in part by E1-39** (the intermediate budget and the fallback moved from 6,000 to 4,000 steps). The 9,000-step budget and the reporting rule stand.
 **Decision:**
 - **Budget:** C3 and C4 each train 9,000 optimizer steps (~9.7 epochs of 925 steps at effective batch 8), on P100. That is just below the 10–15 epochs planned for option C, chosen to get results sooner.
 - **Two legs:** each run trains to 6,000 steps (`--max-steps 6000`), writes a full export, and is then resumed to 9,000. The learning rate is constant (no schedule), so the legs give the same training as one 9,000-step run, up to GPU nondeterminism.
@@ -701,6 +702,17 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Why:** results are needed quickly. The 6,000-step evaluation gives a complete results table ~4 h earlier, at the cost of ~1 h 15 min of training delay. Fixing the reported budget now keeps the test set out of model selection (step 5 evaluates each run's fixed-budget final, never the best checkpoint on val).
 **Alternatives:** 11,000 steps (~12 epochs, the plan's target; ~2 h more per run); one 9,000-step leg with no intermediate evaluation (~1 h 15 min sooner); a val-curve-only preliminary at 6,000.
 **Report:** Methods (budget, legs, constant LR). Experiments (6,000 vs. 9,000 as an intermediate point). Caveat if the fallback is used.
+
+### E1-39: The intermediate budget and the fallback are 4,000 steps, not 6,000
+**Date:** 2026-12-10 · **Decided by:** brtran97 · **Source:** conversation 2026-12-10 (step 4, leg 1)
+**Decision:** Replaces the 6,000-step parts of E1-38.
+- **Legs:** leg 1 was stopped by signal at steps 3,921 (C3) and 3,907 (C4), with checkpoints saved, and resumed to exactly 4,000 (`--max-steps 4000`). Leg 2 resumes both runs from 4,000 straight to 9,000; there is no 6,000-step export.
+- **Evaluation at 4,000:** both 4,000-step exports are evaluated on the synthetic test set and the real pages (P100) before leg 2, as the intermediate budget.
+- **Reporting, fixed before any test numbers exist:** the 9,000-step final stays the headline. The 4,000-step results are reported as an intermediate budget, and as the main result **only if** the 9,000-step final can't be evaluated by the deadline.
+
+**Why:** test-set numbers ~2 h 15 min earlier than at 6,000. Only validation-split numbers had been seen when this was decided (val is the tuning split; no test numbers exist yet). The stop and resume use the checkpoint path verified exactly in the B1 chain test (same step and data cursor).
+**Alternatives:** keep 6,000 (E1-38); evaluate at both 4,000 and 6,000 (~1 h 15 min more training delay).
+**Report:** Methods (legs, intermediate budget). Caveat if the fallback is used.
 
 ---
 
