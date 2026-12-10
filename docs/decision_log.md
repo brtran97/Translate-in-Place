@@ -41,7 +41,8 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | E1-24 | Real pages: paired page bootstrap per dataset; pages within a title are correlated; art-type rows on fewer than ~12 pages have no interval. |
 | E1-25 | Real-page hand-check: one labeler, not paired across methods. Readable leftover text was rare (1 of 223 tiles), so the score's recall on readable text can't be estimated; `m` mixes text fragments and fill artifacts, and the score flags 24% of `m`/`t` tiles. |
 | E1-26 | Qualitative figures show cases selected by score (rule stated in each caption), not typical outputs. |
-| E1-28 | No fill-quality measure on real pages: the residual score can't see smooth wrong fills (Telea), so Telea's low score isn't read as cleaner than big-lama. H3's real-page test is an open stage 2 question. |
+| E1-28 | No fill-quality measure on real pages: the residual score can't see smooth wrong fills (Telea), so Telea's low score isn't read as cleaner than big-lama. H3's real-page test: E1-37. |
+| E1-37 | H3 on real pages uses the residual score on the pixel and box masks; a low box score only rules out text-like marks (Telea scores low with smears). Without the optional human rating, real-page fill quality is shown only qualitatively. |
 | I-4 | Stage 2 GPU training isn't bit-exact (cuDNN nondeterminism); the data order and masks are seeded and identical for C3 and C4. |
 
 ---
@@ -544,7 +545,7 @@ The target is the untouched scan, so the input equals the target outside the eva
   - pixel_dil5 is the best mask for C0 and C1
 - **Claim it does not make:** that Telea cleans better than big-lama. Telea scores lowest at every mask, but its fills are visibly wrong on lines, tone and grey, and the score can't see them.
 - **Hand-check shares per method and per mask** are given as descriptive context only, since they aren't paired.
-- **For stage 2, open question:** how H3 ("lower residual-text score on real pages") is tested. With pixel_dil5, C1 already leaves < 1% of letters, so the score has little room to show a C3/C4 gain. To be settled in the stage 2 plan (e.g. a paired human artifact rating on real pages, or H3 restated on the masks where the score has room).
+- **For stage 2, open question (answered by E1-37, 2026-12-10):** how H3 ("lower residual-text score on real pages") is tested. With pixel_dil5, C1 already leaves < 1% of letters, so the score has little room to show a C3/C4 gain. To be settled in the stage 2 plan (e.g. a paired human artifact rating on real pages, or H3 restated on the masks where the score has room).
 
 **Why:**
 - **Hand-check (E1-25):** 1 readable tile in 223, but visible artifacts on 55%. The score flags 24% of those, mostly C2's text-like ones.
@@ -673,6 +674,19 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Why:** big-lama's own masks cover 10–50% of a 256 image; text masks cover ~0.1–25% of a 512 crop (test split: median 1.5% undilated, 4% at 8 px). Without matching, "text masks win" could just mean "smaller holes are easier" (Exp. 1 plan, Held fixed). Pairing per sample is stricter than matching the distribution and easy to verify.
 **Alternatives:** match only the area distribution (looser; needs histograms to show); upstream's sizes as is (far larger holes than C4's).
 **Report:** Methods. Also state the two placement differences that remain: on art types C4's text sits only on homogeneous patches of the type while C3's holes go anywhere on the crop (as in LaMa's training); C4's mask leaves the bubble interior on 0.3% of train draws (large dilations), C3's never does.
+
+### E1-37: H3 on real pages is tested on the pixel and box masks; a human artifact rating only if time allows
+**Date:** 2026-12-10 · **Decided by:** brtran97 · **Source:** conversation 2026-12-10 (stage 2 Part B plan); answers E1-28's open question
+**Decision:**
+- **H3** ("the C4 > C3 gain holds on real pages") is tested with the residual-text score on the **pixel** and **box** inference masks, with the same paired page bootstrap as stage 1 (E1-24). pixel_dil5 is still reported, but not used to test H3.
+- **What each mask tests:**
+  - `pixel` is the direct test of C4's expected advantage: with a tight mask, stroke edges and outline halos stay outside the hole, and the model has to fill so that it blends with them.
+  - `box` mainly tests that a model doesn't redraw text-like marks inside a large hole (C2's failure). A low box score only rules out such marks. Telea scores 0.33% / 0.66% there with blurry smears (E1-28), so box results are read together with the qualitative grid.
+- **Optional, only if time allows after step 5:** a small blind paired artifact rating of C1 / C3 / C4 on the same real regions, labeled by brtran97. If it isn't done, fill quality on real pages is shown only qualitatively.
+
+**Why:** C1 leaves room for a gain only on the tight and the box masks. Residual ratio (letters left / letters in), OpenMantra / Manga109: pixel 2.56% / 5.73%, box 1.99% / 6.06%, pixel_dil5 0.27% / 0.98% (`results/inpainting/stage1_real/`). The score can't see fill artifacts (E1-25, E1-28), and a human rating costs labeling time that may not exist before the deadline.
+**Alternatives:** a human rating as the required H3 test (measures what shows, but costs labeling time); H3 on pixel_dil5 (almost no room: C1 already < 1%).
+**Report:** Methods (H3 test on pixel and box) and Limitation (no fill-quality measure on real pages unless the rating is done; box results need the figures).
 
 ---
 
