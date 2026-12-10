@@ -23,6 +23,9 @@ Our changes (decision log, stage 2 training code):
   per optimizer in base.py `_do_step`), so G-step backward never writes D gradients.
 - **One G forward per batch** is the loop's choice (upstream re-runs G for the D step): `discriminator_terms`
   takes the G-step prediction and detaches it.
+- **Logging only:** `discriminator_terms` also returns `fake_hole_out`, D's mean output on the fake over the hole
+  (mask downsampled like the loss: upstream's `interpolate_mask`, mode 'nearest'), NaN for a sample whose hole has no
+  cell on D's grid; `discriminator_loss` reports its batch mean and the empty count. It doesn't enter any loss.
 """
 
 from __future__ import annotations
@@ -142,10 +145,30 @@ class LamaLosses(nn.Module):
                                                                  discr_real_pred=real_pred, discr_fake_pred=fake_pred,
                                                                  mask=mask.float())
         gp = metrics["discr_real_gp"]  # already inside `total`; detached copy for logging
+        hole_out, empty = self.fake_hole_out(fake_pred.detach(), mask)
         return {"total": total, "r1": gp.detach() if torch.is_tensor(gp) else torch.tensor(float(gp)),
-                "real_out": metrics["discr_real_out"].detach(), "fake_out": metrics["discr_fake_out"].detach()}
+                "real_out": metrics["discr_real_out"].detach(), "fake_out": metrics["discr_fake_out"].detach(),
+                "fake_hole_out": hole_out, "empty_hole_grid": empty}
+
+    def fake_hole_out(self, fake_pred: torch.Tensor, mask: torch.Tensor) -> tuple[torch.Tensor, int]:
+        """D's mean output on the fake over the hole only, per sample (N,), and the count of samples whose hole
+        has no cell on D's output grid (their value is NaN).
+
+        The mask is downsampled exactly as the loss does it: upstream's `interpolate_mask` with its default
+        mode, 'nearest' (the release config sets no `mask_scale_mode`). Under `mask_as_fake_target` D is trained
+        to call the fake's known region real, so the whole-image `discr_fake_out` is mostly known pixels and
+        can't show D collapse; this value can (collapse: fake_hole_out ~ real_out)."""
+        with torch.no_grad():
+            mask_d = self.adversarial.interpolate_mask(mask.float(), fake_pred.shape[-2:])
+            cells = mask_d.flatten(1).sum(1)
+            hole_sum = (fake_pred.float() * mask_d).flatten(1).sum(1)
+            out = torch.where(cells > 0, hole_sum / cells.clamp(min=1), torch.full_like(cells, float("nan")))
+        return out, int((cells == 0).sum().item())
 
     def discriminator_loss(self, predicted, ref, mask) -> tuple[torch.Tensor, dict[str, float]]:
         t = self.discriminator_terms(predicted, ref, mask)
+        hole = t["fake_hole_out"]
         return t["total"], {"discr_adv": t["total"].item(), "discr_r1": t["r1"].item(),
-                            "discr_real_out": t["real_out"].item(), "discr_fake_out": t["fake_out"].item()}
+                            "discr_real_out": t["real_out"].item(), "discr_fake_out": t["fake_out"].item(),
+                            "discr_fake_hole_out": hole.nanmean().item() if (~hole.isnan()).any() else float("nan"),
+                            "empty_hole_grid": t["empty_hole_grid"]}
