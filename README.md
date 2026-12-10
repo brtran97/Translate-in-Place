@@ -121,6 +121,7 @@ rsync -av --progress data/manga109/ <user>@xfer.discovery.neu.edu:/courses/CS715
 bash scripts/hpc/submit.sh --short scripts/hpc/run_pipeline.sbatch --debug        # 1 page, 1 h limit
 bash scripts/hpc/submit.sh scripts/hpc/run_pipeline.sbatch --run-name demo        # 6 pages
 bash scripts/hpc/submit.sh --test-only --big a100 scripts/hpc/run_pipeline.sbatch  # estimated start on an A100, nothing runs
+bash scripts/hpc/submit.sh --mem 32G --time 08:00:00 --array 1-3%1 <job.sbatch>     # memory, time limit, serial array
 squeue -u $USER                                                                   # job status
 tail -f logs/tip-pipeline-<jobid>.out                                             # live log
 seff <jobid>                                                                      # CPU/memory actually used
@@ -142,7 +143,7 @@ rsync -av <user>@xfer.discovery.neu.edu:/courses/CS7150.202710/students/<user>/T
 - The course space is **1 TB shared by the whole class**, and **student folders are deleted when the course ends**. Copy final checkpoints and results off Explorer before then (checkpoints go to the Hugging Face Hub).
 - Copies *within* the cluster (scratch ↔ course folder) run on a compute node (`srun -p courses --account=cs7150.202710 --pty bash`), not the login node. `check-quota <path>` (also from a compute node) shows usage.
 
-**Long jobs:** `courses-gpu` stops jobs at 24 h and `gpu` at 8 h. Longer training must checkpoint and resume, run as a serial job array (`#SBATCH --array=1-N%1`, one task at a time, each loading the latest checkpoint). Routine maintenance is the **first Tuesday of every month**; Slurm won't start a job that can't finish before it.
+**Long jobs:** `courses-gpu` stops jobs at 24 h and `gpu` at 8 h. Longer training must checkpoint and resume, run as a serial job array (`submit.sh --array 1-N%1`, one task at a time, each loading the latest checkpoint; `scripts/hpc/train.sbatch` does this for stage 2). `submit.sh` passes `--mem` only when you give it (otherwise the job script's `#SBATCH --mem` applies), and with `--big` it defaults to `--time 08:00:00`. Routine maintenance is the **first Tuesday of every month**; Slurm won't start a job that can't finish before it.
 
 ## Repo structure
 
@@ -196,6 +197,24 @@ python -m src.experiments.inpainting.lama_train.mask_stats --root data/synth/tra
 - **Train:** every usable 512 window, each with **3 text renderings** (`variants_per_window: 3`; ids `<window>v0..v2`, `variant` in `meta.json` and `manifest.csv`). Quotas, `made_windows` and the shortfall count windows; `made` counts samples. With one variant (test, val), the generator writes neither key, so the test split regenerates byte for byte. As generated (seed 0): train 2,493 windows → 7,404 samples (about 37 min on a laptop CPU, 4.0 GB); val 352 samples.
 - **Val:** built exactly like the test split. It's for training curves and tuning only, never reported.
 - **Training masks** (`src/experiments/inpainting/lama_train/masks.py`): C4 trains on the text's pixel mask dilated by a random 0–8 px. C3 trains on LaMa-style random strokes or boxes grown to the same area (within ±10%, paired per sample and epoch), placed anywhere on the crop, or inside the bubble interior eroded by 2 px for white-bubble samples. Every mask is seeded by (seed, epoch, sample), so C3 and C4 see the same crops in the same order and a resumed run sees the same masks. `mask_stats` checks the area match per background type (`results/inpainting/stage2_masks/summary.json`: every uncapped C3 mask within ±10% on the train split) and writes a contact sheet to the gitignored `results/debug/stage2_masks/`.
+
+#### Fine-tuning C3 and C4 (stage 2)
+
+`src/experiments/inpainting/lama_train/train.py` fine-tunes big-lama from the `big-lama-with-discr` release (`download_models.py --train`) as C3 or C4. `configs/inpainting/train_c3.yaml` and `train_c4.yaml` differ only in `condition` and `run_name`; tuning runs change settings with CLI overrides (`--help`), never by editing them. Batch, learning rates, precision, the discriminator's BatchNorm mode and the step count are placeholders until the step 3 measurements; the effective batch (8) is fixed.
+
+```bash
+python -m src.experiments.inpainting.lama_train.train --debug        # tiny G/D on the *_debug splits, CPU, ~20 s
+python -m src.experiments.inpainting.lama_train.bench --debug        # the throughput bench, tiny, CPU
+# on Explorer (after copying data/synth/{train,val} to $TIP_HOME/data/synth/):
+bash scripts/hpc/gpu_wait.sh                                         # queue + estimated start per candidate GPU (read-only)
+bash scripts/hpc/submit.sh --short --gpu v100-sxm2 scripts/hpc/bench.sbatch
+bash scripts/hpc/submit.sh --gpu v100-sxm2 --array 1-2%1 scripts/hpc/train.sbatch --config configs/inpainting/train_c3.yaml
+```
+
+- **One run = one folder pair:** results in `results/inpainting/stage2/<run>/` (`config.yaml`, `metrics.csv`, `val.csv`, `val/step_NNNNNNN/`, `run_log.jsonl`, `export.json`), checkpoints in `checkpoints/stage2/<run>/` (last 2 + `final.pt`, `DONE`, `export/<run>.pt`).
+- **Resume:** a job starts or resumes the run from its newest checkpoint, stops itself 15 min before its time limit (or on Slurm's USR1) after saving, and exits 0, so a serial array (`--array 1-N%1`) continues it. Resume is exact up to GPU nondeterminism (data order, masks, optimizer and RNG states are restored) and refuses a checkpoint whose training settings differ; operational settings (`max_steps`, `val_every`, ...) may change, and raising `max_steps` continues a finished run.
+- **Validation** scores the val split exactly like `run_eval` on the test split (step 0 = C1, checked to the last digit), so `compare.py` can bootstrap any two checks: `python -m src.experiments.inpainting.compare --runs <run>/val/step_0000000 <run>/val/step_0002000 --out ...`.
+- **Export:** the run that reaches `max_steps` writes a TorchScript file with big-lama.pt's `forward(img, mask)`, so `LamaInpainter` evaluates it like C1 (step 5 uses each run's fixed-budget `final`, never the best checkpoint on val).
 
 #### Background count of real text
 
