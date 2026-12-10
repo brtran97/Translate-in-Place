@@ -193,7 +193,7 @@ def main(argv: list[str] | None = None) -> None:
     epochs, limit = args.epochs, args.limit
     out = Path(args.out or DEFAULT_OUT)
     if args.debug:
-        epochs, limit = 1, limit or 40
+        epochs, limit = 1, (40 if limit is None else limit)
         if not args.out:
             out = Path(DEFAULT_OUT + "_debug")
     _check_counts(epochs, limit)

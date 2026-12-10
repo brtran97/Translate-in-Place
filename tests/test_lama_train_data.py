@@ -390,3 +390,10 @@ def test_variants_per_window_must_be_positive():
     assert variants_per_window({}) == 1 and variants_per_window({"variants_per_window": 3}) == 3
     with pytest.raises(ValueError):
         variants_per_window({"variants_per_window": 0})
+
+
+def test_mask_stats_debug_keeps_explicit_zero_limit(tmp_path):
+    from src.experiments.inpainting.lama_train.mask_stats import main
+    root = _make_split(tmp_path / "split", n=2)
+    with pytest.raises(ValueError, match="limit"):
+        main(["--root", str(root), "--debug", "--limit", "0", "--no-sheet", "--out", str(tmp_path / "o")])
