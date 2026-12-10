@@ -60,7 +60,7 @@ METRIC_NAMES = {"mae": "MAE", "mse": "MSE", "psnr": "PSNR", "ssim": "SSIM", "lpi
 METRIC_DIGITS = {"mae": 2, "mse": 1, "psnr": 2, "ssim": 3, "lpips": 3}
 DEFAULT_RUNS = tuple(f"results/inpainting/{n}" for n in ("white_fill", "telea", "big_lama", "community_lama"))
 RUN_LABELS = {"white_fill": "white fill", "telea": "C0 Telea", "big_lama": "C1 big-lama",
-              "community_lama": "C2 community LaMa"}
+              "community_lama": "C2 community LaMa", "c3": "C3 LaMa, random masks", "c4": "C4 LaMa, text masks"}
 DEFAULT_OUT_DIR = Path("results/debug/qual_grid")
 DEFAULT_RANDOM = 8
 DEBUG_SAMPLES = 3

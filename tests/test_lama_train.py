@@ -201,6 +201,24 @@ def test_rel_paths():
     assert up.rel("/somewhere/else.pt") == "/somewhere/else.pt"
 
 
+def test_rel_keeps_paths_through_repo_symlinks_relative(tmp_path, monkeypatch):
+    """On Explorer checkpoints/ and data/ are symlinks into the course folder (and in a worktree, into the main
+    checkout): records must say checkpoints/..., not the absolute target with the user's folder in it."""
+    repo = (tmp_path / "repo").resolve()  # resolved: macOS's /var is a link to /private/var
+    target = (tmp_path / "course" / "checkpoints").resolve()
+    target.mkdir(parents=True)
+    repo.mkdir()
+    (repo / "checkpoints").symlink_to(target, target_is_directory=True)
+    monkeypatch.setattr(up, "REPO", repo)
+    assert up.rel(repo / "checkpoints" / "stage2" / "x.pt") == "checkpoints/stage2/x.pt"
+    monkeypatch.chdir(repo)
+    assert up.rel("checkpoints/x.pt") == "checkpoints/x.pt"
+    assert up.rel(target / "x.pt") == str(target / "x.pt")  # outside the repo: absolute, as before
+    (repo / "inside").mkdir()
+    (tmp_path / "link_in").symlink_to(repo / "inside", target_is_directory=True)
+    assert up.rel(tmp_path / "link_in" / "y.pt") == "inside/y.pt"  # a link from outside into the repo still counts
+
+
 # ------------------------------------------------------------------ tier 2: needs the clone
 
 TINY_G = dict(up.BIG_LAMA_GENERATOR, ngf=8, n_blocks=1, n_downsampling=2)

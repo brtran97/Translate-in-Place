@@ -499,11 +499,17 @@ def test_relative_paths_resolve_against_repo_not_cwd(tmp_path, splits, monkeypat
     sh.copytree(splits[0], fake_repo / "data" / "train")
     sh.copytree(splits[1], fake_repo / "data" / "val")
     monkeypatch.setattr(T, "REPO", fake_repo)
+    monkeypatch.setattr(up, "REPO", fake_repo)  # rel(): records hold repo-relative paths
     monkeypatch.chdir(tmp_path)  # not the (fake) repo
     cfg = _cfg(tmp_path, splits, max_steps=1, data={"train_root": "data/train", "val_root": "data/val"},
                out_root="res", ckpt_root="ckpt")
     r = T.run(cfg)
     assert r["status"] == "done" and Path(r["out_dir"]).is_relative_to(fake_repo)
+    out = Path(r["out_dir"])
+    # tracked records (PR B commits them): no absolute path, which on Explorer would name the user's folder
+    assert json.loads((out / "val" / "step_0000000" / "summary.json").read_text())["out_dir"] == "res/t/val/step_0000000"
+    assert yaml.safe_load((out / "val" / "step_0000000" / "config.yaml").read_text())["data"]["root"] == "data/val"
+    assert json.loads((out / "export.json").read_text())["weights"] == "ckpt/t/export/t.pt"
 
 
 def test_resnet_pl_fp32_override():
