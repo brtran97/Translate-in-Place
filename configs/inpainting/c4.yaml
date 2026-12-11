@@ -11,9 +11,9 @@ data:
 inpainter:
   name: lama
   weights: checkpoints/stage2/train_c4/export/train_c4.pt   # written by train.py when the run reaches max_steps
-  # Fill from results/inpainting/stage2/train_c4/export.json -> "sha256", in quotes (YAML may read bare hex as a number).
-  # The placeholder is refused at load, so an unfilled config can't run.
-  sha256: "PENDING_export_json"
+  # The 9,000-step export (E1-38): "sha256" from results/inpainting/stage2/train_c4/export.json, in quotes
+  # (YAML may read bare hex as a number). Checked at load and against export.json in tests/test_stage2_eval.py.
+  sha256: "1d3a9a699321f517738112ecef851ce8b0bd7cb2ec21f9d572de3de20a41b1e8"
 inference_masks: [pixel, pixel_dil5, box]   # H4 ablation
 metrics:
   eval_dilate_px: 5           # E = mask_box | dilate(mask_pixel, 5), fixed per sample (decided 2026-12-03)
