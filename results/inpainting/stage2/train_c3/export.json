@@ -1,0 +1,55 @@
+{
+  "weights": "checkpoints/stage2/train_c3/export/train_c3.pt",
+  "sha256": "e665af0c91e861013edbd98621d58bd443859f31cd7c0edf82be6959d5682dff",
+  "source": {
+    "kind": "run",
+    "run": "train_c3",
+    "condition": "c3",
+    "step": 9000,
+    "start_checkpoint_sha256": "0806dc98a99c09561f5e45542ded1126a7ea9eeb91858a468d92c63a0054a550",
+    "settings_hash": "7e8b0d5c974d2acc2d45238d5811adfff7a422472e03e85ba5809b371810ee6c"
+  },
+  "git_sha": "e05c6097ba8a26ffdf74883fe9166f72eb54c661",
+  "torch": "2.7.1+cu118",
+  "generator_kwargs": {
+    "input_nc": 4,
+    "output_nc": 3,
+    "ngf": 64,
+    "n_downsampling": 3,
+    "n_blocks": 18,
+    "add_out_act": "sigmoid",
+    "init_conv_kwargs": {
+      "ratio_gin": 0,
+      "ratio_gout": 0,
+      "enable_lfu": false
+    },
+    "downsample_conv_kwargs": {
+      "ratio_gin": 0,
+      "ratio_gout": 0,
+      "enable_lfu": false
+    },
+    "resnet_conv_kwargs": {
+      "ratio_gin": 0.75,
+      "ratio_gout": 0.75,
+      "enable_lfu": false
+    }
+  },
+  "trace_size": [
+    512,
+    512
+  ],
+  "trace_checks": {
+    "512x512": {
+      "max_abs_diff": 0.0,
+      "outside_hole_max_change": 0.0
+    },
+    "248x320": {
+      "max_abs_diff": 0.0,
+      "outside_hole_max_change": 0.0
+    },
+    "1176x832": {
+      "max_abs_diff": 0.0,
+      "outside_hole_max_change": 0.0
+    }
+  }
+}

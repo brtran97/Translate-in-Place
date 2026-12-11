@@ -1,0 +1,113 @@
+modes:
+- fp32
+micros:
+- 1
+- 2
+- 4
+- 8
+- 16
+warmup: 10
+steps: 30
+val_limit: 20
+base_config:
+  run_name: train_c3
+  condition: c3
+  seed: 0
+  data:
+    train_root: data/synth/train
+    val_root: data/synth/val
+    train_limit: null
+    val_limit: null
+  model:
+    release: checkpoints/big-lama-with-discr/models/best.ckpt
+    release_sha256: 0806dc98a99c09561f5e45542ded1126a7ea9eeb91858a468d92c63a0054a550
+    resnet_pl_weights_root: checkpoints/lama_pl
+    generator: null
+    discriminator: null
+  optim:
+    effective_batch: 8
+    micro_batch: 4
+    grad_accum: 2
+    lr_g: 0.0001
+    lr_d: 1.0e-05
+    betas:
+    - 0.9
+    - 0.999
+    grad_clip: 1.0
+  precision: fp32
+  bn_g: frozen
+  bn_d: train
+  losses:
+    l1_weight_known: 10.0
+    l1_weight_missing: 0.0
+    adversarial_weight: 10.0
+    gp_coef: 0.001
+    mask_as_fake_target: true
+    allow_scale_mask: true
+    feature_matching_weight: 100.0
+    resnet_pl_weight: 30.0
+    resnet_pl_fp32: false
+  masks:
+    dilate_px:
+    - 0
+    - 8
+    area_tol: 0.1
+    edge_margin_px: 8
+    bubble_erode_px: 2
+    region_cap: 0.9
+    stroke_p: 0.5
+    strokes:
+    - 1
+    - 5
+    segments:
+    - 1
+    - 5
+    max_angle: 4
+    width_frac:
+    - 0.12
+    - 0.45
+    boxes:
+    - 1
+    - 3
+    box_aspect_max: 4.0
+    min_px: 3
+    shrink: 0.6
+    redraw_tries: 8
+    max_primitives: 64
+  max_steps: 1000
+  val_every: 500
+  val_masks:
+  - pixel
+  - pixel_dil5
+  - box
+  log_every: 10
+  num_workers: 6
+  ckpt_every_min: 30
+  stop_margin_min: 15
+  keep_checkpoints: 2
+  device: auto
+  out_root: results/inpainting/stage2
+  ckpt_root: checkpoints/stage2
+  skip_guard:
+    warmup_steps: 100
+    max_share: 0.01
+  metrics:
+    eval_dilate_px: 5
+    outside_tol: 0
+    pred_outside_tol: 2
+    lpips_net: alex
+    lpips_pad_px: 16
+    lpips_min_px: 64
+    lpips_pretrained: true
+    ssim_ring_px: 5
+  export:
+    trace_size:
+    - 512
+    - 512
+    check_sizes:
+    - - 512
+      - 512
+    - - 248
+      - 320
+    - - 1176
+      - 832

@@ -1,0 +1,55 @@
+{
+  "weights": "checkpoints/stage2_tune/c3_pilot_lr1e-4/export/c3_pilot_lr1e-4.pt",
+  "sha256": "812498bd3e223a753eb74a8d7662422becbd8be5780abb18ad06e6ffb0258b83",
+  "source": {
+    "kind": "run",
+    "run": "c3_pilot_lr1e-4",
+    "condition": "c3",
+    "step": 2000,
+    "start_checkpoint_sha256": "0806dc98a99c09561f5e45542ded1126a7ea9eeb91858a468d92c63a0054a550",
+    "settings_hash": "b56c7f472e52a76bea628821cb4376bc7989c77333130f96d922a62aaeb8619b"
+  },
+  "git_sha": "42dc3a0f2c486108fa751b5ea52da81a4befd3e3",
+  "torch": "2.7.1+cu118",
+  "generator_kwargs": {
+    "input_nc": 4,
+    "output_nc": 3,
+    "ngf": 64,
+    "n_downsampling": 3,
+    "n_blocks": 18,
+    "add_out_act": "sigmoid",
+    "init_conv_kwargs": {
+      "ratio_gin": 0,
+      "ratio_gout": 0,
+      "enable_lfu": false
+    },
+    "downsample_conv_kwargs": {
+      "ratio_gin": 0,
+      "ratio_gout": 0,
+      "enable_lfu": false
+    },
+    "resnet_conv_kwargs": {
+      "ratio_gin": 0.75,
+      "ratio_gout": 0.75,
+      "enable_lfu": false
+    }
+  },
+  "trace_size": [
+    512,
+    512
+  ],
+  "trace_checks": {
+    "512x512": {
+      "max_abs_diff": 0.0,
+      "outside_hole_max_change": 0.0
+    },
+    "248x320": {
+      "max_abs_diff": 0.0,
+      "outside_hole_max_change": 0.0
+    },
+    "1176x832": {
+      "max_abs_diff": 0.0,
+      "outside_hole_max_change": 0.0
+    }
+  }
+}

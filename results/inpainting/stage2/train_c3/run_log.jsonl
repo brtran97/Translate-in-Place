@@ -1,0 +1,26 @@
+{"event": "start", "time": "2026-12-10T09:57:30", "host": "c2193", "slurm_job_id": "12565075", "slurm_array_task": "1", "step": 0, "cursor": [0, 0], "gpu": "Tesla P100-PCIE-12GB", "git_sha": "e05c6097ba8a26ffdf74883fe9166f72eb54c661", "torch": "2.7.1+cu118", "checkpoint": null, "max_steps": 6000}
+{"event": "checkpoint", "time": "2026-12-10T10:31:13", "host": "c2193", "slurm_job_id": "12565075", "slurm_array_task": "1", "step": 494, "file": "ckpt_00000494.pt"}
+{"event": "checkpoint", "time": "2026-12-10T11:01:18", "host": "c2193", "slurm_job_id": "12565075", "slurm_array_task": "1", "step": 999, "file": "ckpt_00000999.pt"}
+{"event": "checkpoint", "time": "2026-12-10T11:31:21", "host": "c2193", "slurm_job_id": "12565075", "slurm_array_task": "1", "step": 1445, "file": "ckpt_00001445.pt"}
+{"event": "checkpoint", "time": "2026-12-10T12:01:26", "host": "c2193", "slurm_job_id": "12565075", "slurm_array_task": "1", "step": 1950, "file": "ckpt_00001950.pt"}
+{"event": "checkpoint", "time": "2026-12-10T12:31:30", "host": "c2193", "slurm_job_id": "12565075", "slurm_array_task": "1", "step": 2396, "file": "ckpt_00002396.pt"}
+{"event": "checkpoint", "time": "2026-12-10T13:01:35", "host": "c2193", "slurm_job_id": "12565075", "slurm_array_task": "1", "step": 2901, "file": "ckpt_00002901.pt"}
+{"event": "checkpoint", "time": "2026-12-10T13:31:38", "host": "c2193", "slurm_job_id": "12565075", "slurm_array_task": "1", "step": 3347, "file": "ckpt_00003347.pt"}
+{"event": "checkpoint", "time": "2026-12-10T14:01:42", "host": "c2193", "slurm_job_id": "12565075", "slurm_array_task": "1", "step": 3852, "file": "ckpt_00003852.pt"}
+{"event": "checkpoint", "time": "2026-12-10T14:05:50", "host": "c2193", "slurm_job_id": "12565075", "slurm_array_task": "1", "step": 3921, "file": "ckpt_00003921.pt"}
+{"event": "stop", "time": "2026-12-10T14:05:50", "host": "c2193", "slurm_job_id": "12565075", "slurm_array_task": "1", "step": 3921, "reason": "SIGUSR1"}
+{"event": "resume", "time": "2026-12-10T14:07:05", "host": "c2195", "slurm_job_id": "12572018", "slurm_array_task": "1", "step": 3921, "cursor": [4, 1752], "gpu": "Tesla P100-PCIE-12GB", "git_sha": "e05c6097ba8a26ffdf74883fe9166f72eb54c661", "torch": "2.7.1+cu118", "checkpoint": "checkpoints/stage2/train_c3/ckpt_00003921.pt", "max_steps": 4000}
+{"event": "checkpoint", "time": "2026-12-10T14:16:51", "host": "c2195", "slurm_job_id": "12572018", "slurm_array_task": "1", "step": 4000, "file": "final_00004000.pt"}
+{"event": "done", "time": "2026-12-10T14:17:12", "host": "c2195", "slurm_job_id": "12572018", "slurm_array_task": "1", "step": 4000, "export_sha256": "379be95e1b82d3eeeff510716c31f5393f5b3ce75315a3af7c2e0773fab66674"}
+{"event": "resume", "time": "2026-12-10T14:34:15", "host": "c2193", "slurm_job_id": "12572890", "slurm_array_task": "1", "step": 4000, "cursor": [4, 2384], "gpu": "Tesla P100-PCIE-12GB", "git_sha": "e05c6097ba8a26ffdf74883fe9166f72eb54c661", "torch": "2.7.1+cu118", "checkpoint": "checkpoints/stage2/train_c3/final_00004000.pt", "max_steps": 9000}
+{"event": "checkpoint", "time": "2026-12-10T15:04:18", "host": "c2193", "slurm_job_id": "12572890", "slurm_array_task": "1", "step": 4496, "file": "ckpt_00004496.pt"}
+{"event": "checkpoint", "time": "2026-12-10T15:38:10", "host": "c2193", "slurm_job_id": "12572890", "slurm_array_task": "1", "step": 5000, "file": "ckpt_00005000.pt"}
+{"event": "checkpoint", "time": "2026-12-10T16:08:13", "host": "c2193", "slurm_job_id": "12572890", "slurm_array_task": "1", "step": 5506, "file": "ckpt_00005506.pt"}
+{"event": "checkpoint", "time": "2026-12-10T16:41:05", "host": "c2193", "slurm_job_id": "12572890", "slurm_array_task": "1", "step": 6000, "file": "ckpt_00006000.pt"}
+{"event": "checkpoint", "time": "2026-12-10T17:11:09", "host": "c2193", "slurm_job_id": "12572890", "slurm_array_task": "1", "step": 6506, "file": "ckpt_00006506.pt"}
+{"event": "checkpoint", "time": "2026-12-10T17:44:03", "host": "c2193", "slurm_job_id": "12572890", "slurm_array_task": "1", "step": 7000, "file": "ckpt_00007000.pt"}
+{"event": "checkpoint", "time": "2026-12-10T18:14:06", "host": "c2193", "slurm_job_id": "12572890", "slurm_array_task": "1", "step": 7506, "file": "ckpt_00007506.pt"}
+{"event": "checkpoint", "time": "2026-12-10T18:46:59", "host": "c2193", "slurm_job_id": "12572890", "slurm_array_task": "1", "step": 8000, "file": "ckpt_00008000.pt"}
+{"event": "checkpoint", "time": "2026-12-10T19:17:02", "host": "c2193", "slurm_job_id": "12572890", "slurm_array_task": "1", "step": 8506, "file": "ckpt_00008506.pt"}
+{"event": "checkpoint", "time": "2026-12-10T19:49:55", "host": "c2193", "slurm_job_id": "12572890", "slurm_array_task": "1", "step": 9000, "file": "final_00009000.pt"}
+{"event": "done", "time": "2026-12-10T19:50:14", "host": "c2193", "slurm_job_id": "12572890", "slurm_array_task": "1", "step": 9000, "export_sha256": "e665af0c91e861013edbd98621d58bd443859f31cd7c0edf82be6959d5682dff"}

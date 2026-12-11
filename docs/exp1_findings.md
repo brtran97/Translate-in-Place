@@ -8,6 +8,59 @@ Observations from building and running the text-removal evaluation that may be u
 - **Confidence intervals for PSNR** resample the per-sample errors (MSE), recompute the mean MSE, and convert it to PSNR afterwards. Don't resample per-sample PSNR values.
 - **All image metrics are scored inside the fixed per-sample region E** = box mask ∪ pixel mask dilated 5 px, the same for every method and inference mask (see CLAUDE.md, Core experiment 1).
 
+## 2026-12-11: stage 2, fine-tuned C3 / C4 on the synthetic test split and real pages (9,000 steps; 4,000 intermediate)
+
+**Status:** measured. Two models: C3 (big-lama fine-tuned with area-matched random masks) and C4 (with text masks). Each was trained 9,000 steps on our synthetic train split with identical settings (E1-38 to E1-46; settings tuned on C3 only, E1-40), and the fixed-budget final export was evaluated, never a best-val checkpoint. All runs on a Tesla P100-PCIE-12GB, commit 058d0e9 (Explorer jobs 12598553 synthetic, 12598554 real pages). C1 = stage 1's zero-shot big-lama runs, same GPU type and data. The H1/H2 headline (LPIPS, dilated pixel mask, `all`) and H3's test (residual score on the pixel and box masks, E1-37) were fixed before any stage 2 test numbers.
+- **Results:** synthetic `results/inpainting/stage2_synth/`, real pages `stage2_real/` (paired page bootstrap, 10,000 replicates). The 4,000-step intermediate exports (E1-39) are in `stage2_{synth,real}_step4000/`, and 4k vs. 9k is in `stage2_{synth,real}_4k_vs_9k/`.
+
+**Synthetic test split, LPIPS inside E** (C1 / C3 / C4; 95% paired intervals for the differences):
+
+| Mask | C1 | C3 | C4 | C3 − C1 (H1) | C4 − C3 (H2) |
+|---|---|---|---|---|---|
+| pixel dilated 5 px (headline) | 0.1001 | 0.0950 | 0.0953 | −0.0052 [−0.0071, −0.0033] | +0.0003 [−0.0009, +0.0016] |
+| pixel (tight) | 0.2244 | 0.2047 | 0.1772 | −0.0198 [−0.0219, −0.0175] | −0.0275 [−0.0319, −0.0233] |
+| box | 0.1466 | 0.1450 | 0.1452 | −0.0015 [−0.0040, +0.0009] | +0.0001 [−0.0018, +0.0018] |
+
+- **H1 holds on the headline.** C3 − C1 is significant on screentone (−0.0103), line art (−0.0054) and dark fill (−0.0081). On white bubbles it's −0.0001 n.s.: C1 is already at 0.0025 there. C4 − C1 is −0.0048 [−0.0068, −0.0030], significant on white bubbles too (−0.0007).
+- **H2 doesn't hold on the headline mask.** C3 and C4 tie overall and on every background. Closest: dark fill +0.0048 [−0.0002, +0.0111], white bubble −0.0006 [−0.0015, +0.0001].
+- **With the tight pixel mask, text masks win clearly, on every background:** dark fill −0.0902, white −0.0317, line art −0.0121, screentone −0.0088, all significant.
+  - In the figures, C1 and C3 redraw grey "ghost text" from the halo left outside the hole (the stage 1 failure, see the 2026-12-08 entry). C4 mostly leaves only a faint outline. All six of C4's largest wins are dark-fill crops (e.g. `HisokaReturns_002_01`: MAE 75.0 C1 / 65.7 C3 / 5.8 C4).
+  - Fine-tuning with random masks (C3) only partly fixes this (C3 − C1 −0.0198).
+- **Box mask on white bubbles:** C3 leaves faint grey specks in a few empty bubbles: 0.0037 vs. C1 0.0012 (+0.0025 [−0.0003, +0.0064], n.s.), with the worst crop at 0.142. C4 is cleaner than both: 0.0001, C4 − C3 −0.0036 [−0.0078, −0.0006], C4 − C1 −0.0011 [−0.0019, −0.0005]. It's a milder version of C2's stray marks.
+- **4,000 → 9,000 steps:** small changes.
+  - Headline: C3 −0.0009 n.s., C4 −0.0014 [−0.0023, −0.0006].
+  - Tight mask: C3 −0.0020 (significant), C4 −0.0007 n.s. C4's white-bubble tight-mask score rose by +0.0024 [+0.0015, +0.0033].
+  - Box line art: +0.004 for both (worse).
+  - Every H1/H2 conclusion already held at 4,000. That's consistent with the flat val curve from ~1,000 steps on (pixel_dil5 val: C3 .1055, C4 .1054 at 7,000).
+
+**Real pages, residual ratio** (% of input letters still found as text; OpenMantra 214 pages / Manga109 test 110 pages):
+
+| Dataset | Mask | C1 | C3 | C4 | C4 − C3 (H3) |
+|---|---|---|---|---|---|
+| OpenMantra | pixel | 2.56 | 2.17 | 0.72 | −1.45 [−2.12, −0.88] |
+| | box | 1.99 | 2.21 | 0.58 | −1.63 [−2.38, −1.00] |
+| | pixel dilated 5 px | 0.27 | 0.22 | 0.24 | +0.02 [+0.00, +0.07] (not tested) |
+| Manga109 test | pixel | 5.73 | 4.83 | 1.87 | −2.96 [−3.86, −2.13] |
+| | box | 6.06 | 4.10 | 2.24 | −1.85 [−2.47, −1.27] |
+| | pixel dilated 5 px | 0.98 | 0.65 | 0.59 | −0.06 [−0.19, +0.05] (not tested) |
+
+- **H3 holds on all four pre-set tests** (pixel and box, both datasets). With the tight and the box masks, C4 leaves between a quarter and a half of C3's text-like residue (OpenMantra box 0.58 vs. 2.21%, Manga109 box 2.24 vs. 4.10%).
+- **C3 − C1 is mixed:** significant on Manga109 (pixel −0.90, box −1.97, pixel_dil5 −0.33), not on OpenMantra (pixel −0.39 [−0.97, +0.19], box +0.22 [−0.43, +0.90]).
+- With the dilated mask everything is already under 1%, as planned in E1-37.
+- 4,000 → 9,000 on real pages: no significant change on any H3 test. The largest are Manga109 C4 pixel −0.23 [−0.45, −0.00] and C3 pixel_dil5 −0.24 [−0.41, −0.09].
+
+**How to read it for the report.**
+- **Training on text-shaped masks teaches the model to ignore the halo.** It's the only thing C4 does better than C3 on synthetic data, and the gain shows up exactly where a tight mask leaves stroke edges next to the hole. On real pages, the detector's pixel mask is tight and misses edges (architecture §8), so that is where C4 removes far more residue.
+- **With a generous mask (dilated 5 px, the pipeline default) both fine-tuned models are equally good,** and both beat zero-shot big-lama on art backgrounds. So "text masks beat random masks" (H2 as worded) holds only when the mask doesn't already cover the halo. State it that way.
+- **Practical upshot:** C4 is robust to the mask choice (tight-mask LPIPS 0.177 vs. C1 0.224), so it needs less hand-tuned dilation.
+- **Caveats:**
+  - The residual score measures text removal, not fill quality (E1-28). Box-mask results need the figures, and no human artifact rating was done (E1-37).
+  - Settings were tuned on C3 (E1-40).
+  - The synthetic `all` is 69% art backgrounds, while ~97% of real text sits on white.
+  - GPU training isn't bit-exact (I-4).
+
+**Reproduce:** README, "Evaluating C3 and C4 (stage 2, step 5)". Figures (gitignored, Manga109 crops): `results/debug/qual_grid/s2_9k_*.png` and `s2_4k_*.png`; each JSON sidecar lists the command and the titles to credit.
+
 ## 2026-12-09: stage 1 on real pages (residual-text score, C0–C2) and its blind hand-check
 
 **Status:** measured on the frozen real-page set: all 214 OpenMantra pages plus 110 Manga109 test pages (`configs/data/real_pages.csv`, SHA-256 `2e04ac74…`), 3 inference masks.

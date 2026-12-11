@@ -200,15 +200,20 @@ python -m src.experiments.inpainting.lama_train.mask_stats --root data/synth/tra
 
 #### Fine-tuning C3 and C4 (stage 2)
 
-`src/experiments/inpainting/lama_train/train.py` fine-tunes big-lama from the `big-lama-with-discr` release (`download_models.py --train`) as C3 or C4. `configs/inpainting/train_c3.yaml` and `train_c4.yaml` differ only in `condition` and `run_name`; tuning runs change settings with CLI overrides (`--help`), never by editing them. Batch, learning rates, precision, the discriminator's BatchNorm mode and the step count are placeholders until the step 3 measurements; the effective batch (8) is fixed.
+`src/experiments/inpainting/lama_train/train.py` fine-tunes big-lama from the `big-lama-with-discr` release (`download_models.py --train`) as C3 or C4. `configs/inpainting/train_c3.yaml` and `train_c4.yaml` differ only in `condition` and `run_name`; tuning runs change settings with CLI overrides (`--help`), never by editing them. The committed values are the final ones (PR #26, option C; decision log E1-40 to E1-46): fp32, micro-batch 2 × 4 (effective batch 8), G BatchNorm frozen, D BatchNorm in train mode, learning rates 3e-5 / 3e-6 (G / D), `gp_coef` 0.001 and 9,000 steps (~9.7 epochs), all on a P100. The settings were chosen on two 2,000-step C3 pilots and reused for C4.
 
 ```bash
 python -m src.experiments.inpainting.lama_train.train --debug        # tiny G/D on the *_debug splits, CPU, ~20 s
 python -m src.experiments.inpainting.lama_train.bench --debug        # the throughput bench, tiny, CPU
 # on Explorer (after copying data/synth/{train,val} to $TIP_HOME/data/synth/):
 bash scripts/hpc/gpu_wait.sh                                         # queue + estimated start per candidate GPU (read-only)
-bash scripts/hpc/submit.sh --short --gpu v100-sxm2 scripts/hpc/bench.sbatch
-bash scripts/hpc/submit.sh --gpu v100-sxm2 --array 1-2%1 scripts/hpc/train.sbatch --config configs/inpainting/train_c3.yaml
+bash scripts/hpc/submit.sh --short --gpu p100 --time 01:30:00 scripts/hpc/bench.sbatch --modes fp32
+# a C3 pilot at one learning rate (results/inpainting/stage2_tune/), as run for the LR choice
+bash scripts/hpc/submit.sh --gpu p100 --time 03:30:00 --array 1-2%1 scripts/hpc/train.sbatch --config configs/inpainting/train_c3.yaml \
+    --run-name c3_pilot_lr3e-5 --lr-g 3e-5 --lr-d 3e-6 --max-steps 2000 --val-every 500 \
+    --out-root results/inpainting/stage2_tune --ckpt-root checkpoints/stage2_tune
+# the final runs (same for train_c4.yaml); ~10 h per run on a P100, so --time covers it with margin
+bash scripts/hpc/submit.sh --gpu p100 --time 12:00:00 --array 1-2%1 scripts/hpc/train.sbatch --config configs/inpainting/train_c3.yaml
 ```
 
 - **One run = one folder pair:** results in `results/inpainting/stage2/<run>/` (`config.yaml`, `metrics.csv`, `val.csv`, `val/step_NNNNNNN/`, `run_log.jsonl`, `export.json`), checkpoints in `checkpoints/stage2/<run>/` (last 2 + `final_<step>.pt`, `DONE`, `export/<run>.pt`).
@@ -322,7 +327,7 @@ python -m src.experiments.inpainting.qual_grid --help    # all selection options
 
 C3 and C4 are scored exactly like C1: `configs/inpainting/c3.yaml` and `c4.yaml` equal `big_lama.yaml` except for `run_name`, the weights (each training run's final TorchScript export, `checkpoints/stage2/train_c{3,4}/export/train_c{3,4}.pt`) and the SHA-256 pin (`tests/test_stage2_eval.py` checks this). Both run on a P100 and are compared with stage 1's C1 runs (`big_lama`, `big_lama_real`), which aren't rerun.
 
-Before the first run, copy each export's SHA-256 from `results/inpainting/stage2/train_c{3,4}/export.json` into the config, in quotes. The placeholder `"PENDING_export_json"` is refused at load, and the test checks the pin against `export.json`.
+The pins hold each final (9,000-step) export's SHA-256 from `results/inpainting/stage2/train_c{3,4}/export.json` (PR #27); `tests/test_stage2_eval.py` checks them against `export.json`, and the loader refuses a file that doesn't match. A new training run needs new pins (a placeholder such as `"PENDING_export_json"` is refused at load). The 4,000-step intermediate exports (E1-39) are evaluated the same way with `configs/inpainting/c{3,4}_step4000.yaml` (run names `c{3,4}_step4000`, compare outputs `stage2_{synth,real}_step4000`).
 
 ```bash
 # the pins (laptop, after the training results are pulled)
@@ -429,6 +434,54 @@ Residual-text score: % of the input page's letters still found as text after inp
 - **The community model paints text-like marks into the hole,** most with the box mask, as on the synthetic white bubbles.
 - **The dilated pixel mask is best for Telea and big-lama.**
 - The tight pixel mask, every metric and all paired differences: `results/inpainting/stage1_real/`. Interpretation and caveats: `docs/exp1_findings.md`.
+
+### Experiment 1, stage 2: fine-tuned LaMa on the synthetic test split
+
+C3 (big-lama fine-tuned on our synthetic train crops with random masks) and C4 (with text masks) after the fixed 9,000-step budget, scored like stage 1 on the same 296 crops on one NVIDIA P100. C1 is stage 1's zero-shot big-lama. LPIPS (lower is better) with 95% paired page-bootstrap intervals for the differences.
+
+Dilated pixel mask (the H1/H2 headline, fixed before any results):
+
+| Background (n) | C1 | C3 | C4 | C3 − C1 (H1) | C4 − C3 (H2) |
+|---|---|---|---|---|---|
+| white_bubble (92) | 0.0025 | 0.0024 | 0.0018 | −0.0001 [−0.0008, +0.0008] | −0.0006 [−0.0015, +0.0001] |
+| screentone (64) | 0.1263 | 0.1160 | 0.1167 | −0.0103 [−0.0162, −0.0053] | +0.0007 [−0.0014, +0.0028] |
+| line_art (102) | 0.1694 | 0.1641 | 0.1633 | −0.0054 [−0.0089, −0.0019] | −0.0007 [−0.0032, +0.0015] |
+| dark_fill (38) | 0.1063 | 0.0983 | 0.1031 | −0.0081 [−0.0143, −0.0024] | +0.0048 [−0.0002, +0.0111] |
+| all (296) | 0.1001 | 0.0950 | 0.0953 | −0.0052 [−0.0071, −0.0033] | +0.0003 [−0.0009, +0.0016] |
+
+Tight (undilated) pixel mask, where leftover stroke edges sit next to the hole:
+
+| Background (n) | C1 | C3 | C4 | C3 − C1 | C4 − C3 |
+|---|---|---|---|---|---|
+| white_bubble (92) | 0.4350 | 0.3888 | 0.3570 | −0.0463 [−0.0511, −0.0414] | −0.0317 [−0.0406, −0.0232] |
+| screentone (64) | 0.0786 | 0.0691 | 0.0603 | −0.0095 [−0.0133, −0.0061] | −0.0088 [−0.0143, −0.0044] |
+| line_art (102) | 0.0951 | 0.0888 | 0.0768 | −0.0063 [−0.0093, −0.0035] | −0.0121 [−0.0168, −0.0079] |
+| dark_fill (38) | 0.3073 | 0.2982 | 0.2080 | −0.0091 [−0.0156, −0.0024] | −0.0902 [−0.1117, −0.0699] |
+| all (296) | 0.2244 | 0.2047 | 0.1772 | −0.0198 [−0.0219, −0.0175] | −0.0275 [−0.0319, −0.0233] |
+
+- **H1 holds:** fine-tuning on manga crops beats zero-shot big-lama on the headline mask, on every art background. White bubbles are already near zero for C1.
+- **H2 doesn't hold on the headline mask:** with the text covered plus 5 px, C3 and C4 tie (no background differs significantly).
+- **Text masks win with a tight mask:** C4 beats C3 on every background. C1 and C3 redraw grey "ghost text" in the hole; C4 mostly doesn't.
+- **Box mask on white bubbles:** C3 leaves faint marks in a few empty bubbles (0.0037 vs. C1 0.0012, n.s.); C4 is cleaner than both (0.0001; C4 − C3 −0.0036 [−0.0078, −0.0006]).
+- **4,000 vs. 9,000 steps** (E1-39): the headline changed by at most 0.0014 LPIPS, and every conclusion above already held at 4,000.
+- Settings were tuned on C3 and reused for C4 (E1-40). All metrics, masks and intervals: `results/inpainting/stage2_synth/` (9,000), `stage2_synth_step4000/` (4,000), `stage2_synth_4k_vs_9k/`. Interpretation: `docs/exp1_findings.md`.
+
+### Experiment 1, stage 2: fine-tuned LaMa on real pages
+
+Residual-text score (% of the input page's letters still found as text; lower is better), 95% paired page-bootstrap intervals, one NVIDIA P100. H3 was tested on the pixel and box masks, fixed in advance (decision log E1-37).
+
+| Dataset | Mask | C1 | C3 | C4 | C4 − C3 (H3) |
+|---|---|---|---|---|---|
+| OpenMantra (214 pages) | pixel | 2.56 | 2.17 | 0.72 | −1.45 [−2.12, −0.88] |
+| | box | 1.99 | 2.21 | 0.58 | −1.63 [−2.38, −1.00] |
+| | pixel dilated 5 px | 0.27 | 0.22 | 0.24 | +0.02 [+0.00, +0.07] |
+| Manga109 test (110 pages) | pixel | 5.73 | 4.83 | 1.87 | −2.96 [−3.86, −2.13] |
+| | box | 6.06 | 4.10 | 2.24 | −1.85 [−2.47, −1.27] |
+| | pixel dilated 5 px | 0.98 | 0.65 | 0.59 | −0.06 [−0.19, +0.05] |
+
+- **H3 holds:** with the tight and the box masks, C4 leaves far less text-like residue than C3 on both datasets. With the dilated mask every model is already under 1%.
+- The score measures whether text is gone, not fill quality (see stage 1). Box-mask numbers are read together with the figures.
+- All masks, art types and C3 − C1 / C4 − C1: `results/inpainting/stage2_real/` (4,000 steps: `stage2_real_step4000/`). Interpretation: `docs/exp1_findings.md`.
 
 ## Local baseline experiments
 

@@ -1,0 +1,26 @@
+run_name: train_c4_step_0007000
+step: 7000
+data:
+  root: data/synth/val
+  limit: null
+inference_masks:
+- pixel
+- pixel_dil5
+- box
+metrics:
+  eval_dilate_px: 5
+  outside_tol: 0
+  pred_outside_tol: 2
+  lpips_net: alex
+  lpips_pad_px: 16
+  lpips_min_px: 64
+  lpips_pretrained: true
+  ssim_ring_px: 5
+inpainter:
+  name: lama_train
+  role: stage 2 validation
+  run: train_c4
+  condition: c4
+  start_checkpoint_sha256: 0806dc98a99c09561f5e45542ded1126a7ea9eeb91858a468d92c63a0054a550
+  settings_hash: 44b2d3333a8b515d95d7a37dac825fcd5445d2fb2181b22ceeb6425b140aee7e
+  step: 7000

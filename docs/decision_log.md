@@ -42,8 +42,9 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | E1-25 | Real-page hand-check: one labeler, not paired across methods. Readable leftover text was rare (1 of 223 tiles), so the score's recall on readable text can't be estimated; `m` mixes text fragments and fill artifacts, and the score flags 24% of `m`/`t` tiles. |
 | E1-26 | Qualitative figures show cases selected by score (rule stated in each caption), not typical outputs. |
 | E1-28 | No fill-quality measure on real pages: the residual score can't see smooth wrong fills (Telea), so Telea's low score isn't read as cleaner than big-lama. H3's real-page test: E1-37. |
-| E1-38, E1-39 | If the 9,000-step final can't be evaluated by the deadline, the 4,000-step results are the main result (fixed before any test numbers; E1-39 moved this from 6,000). 9,000 steps is ~9.7 epochs, just below the planned 10–15. |
+| E1-38, E1-39 | 9,000 steps is ~9.7 epochs, just below the planned 10–15. The 9,000-step final was evaluated (2026-12-11), so the pre-registered 4,000-step fallback wasn't used; 4,000 is reported as an intermediate budget. |
 | E1-37 | H3 on real pages uses the residual score on the pixel and box masks; a low box score only rules out text-like marks (Telea scores low with smears). Without the optional human rating, real-page fill quality is shown only qualitatively. |
+| E1-40 | Stage 2 settings weren't swept: upstream-derived defaults (fp32, D BatchNorm in train mode), learning rate chosen between two values on 2k-step C3 pilots (val only), fixed step budget with the final export evaluated; tuned on C3, reused for C4. |
 | I-4 | Stage 2 GPU training isn't bit-exact (cuDNN nondeterminism); the data order and masks are seeded and identical for C3 and C4. |
 
 ---
@@ -716,6 +717,106 @@ The target is the untouched scan, so the input equals the target outside the eva
 
 ---
 
+### E1-40: Stage 2 settings by minimal tuning (option C): fixed defaults, two short C3 pilots, a fixed step budget
+**Date:** 2026-12-10 · **Decided by:** brtran97 · **Source:** plan `2026-12-10-stage2-partB-option-c.md` (local), PR #26
+**Decision:**
+- The full tuning sweep planned for the debug fine-tune (AMP check, D BatchNorm measured, three learning rates × 3k steps, a plateau-based budget) is replaced by **option C**:
+  - upstream-derived defaults for everything except the learning rate (E1-41, E1-42, E1-44, E1-46);
+  - two 2,000-step **C3** pilots at two learning rates, run in parallel, with a pass gate (E1-43);
+  - one fixed integer step budget shared by C3 and C4 (E1-45; the value is E1-38).
+- **Settings are tuned on C3 only and reused unchanged for C4.** C4 never ran a pilot. `train_c3.yaml` and `train_c4.yaml` differ only in `condition` and `run_name` (a test checks this).
+
+**Why:** no deadline was recorded and results were wanted as soon as possible. The full sweep needed ~1.5–2 days of wall clock before C3/C4 could start; option C needed about half a day. Tuning on C3 favours, if anything, the random-mask baseline. That makes a C4 > C3 result conservative.
+**Alternatives:** A, the full sweep (approved earlier); B, compressed (3 LRs × 2k steps, plateau budget, 24 h cap); B′, two LRs in one wave, then a fixed epoch budget. All of them came later or cost more GPU time for the same final runs.
+**Report:** Methods (training settings) + Caveat: "settings at upstream-derived defaults (fp32, D BatchNorm in train mode); learning rate 0.03× big-lama's from-scratch rates, chosen over 0.1× on a 2k-step C3 pilot; fixed step budget, final export evaluated; tuned on C3, reused for C4".
+
+### E1-41: fp32 training; the E1-33 AMP check wasn't run
+**Date:** 2026-12-10 · **Decided by:** brtran97 · **Source:** option C plan; bench `results/inpainting/stage2_bench/`
+**Decision:** C3 and C4 train in fp32. Only fp32 was benchmarked, so E1-33's AMP rule (≥1.3× faster and loss curves within noise) was never tested.
+**Why:** the P100 has no tensor cores, so AMP mostly saves memory. Effective batch 8 already fits in fp32 through accumulation (E1-42), and skipping the check saved a bench and a loss-curve comparison.
+**Report:** Methods (one line: "trained in fp32").
+
+### E1-42: Effective batch 8 as micro-batch 2 × 4 accumulation steps; G BatchNorm frozen, D BatchNorm in train mode
+**Date:** 2026-12-10 · **Decided by:** brtran97 · **Source:** bench (P100 job 12562041), PR #26
+**Decision:**
+- Effective batch 8, held fixed whatever the GPU. On the 12 GB P100: micro-batch 2 × 4 accumulation steps.
+- `bn_g` frozen: the prior from PR #21, where train-mode BN at batch 2 raised known-pixel error from 0.017 to 0.325.
+- `bn_d` in train mode, upstream's default. The rule set in advance: train if the largest fp32 micro-batch is ≥ 2, frozen if it is 1.
+
+**Why:** fp32 bench on P100: micro 1 × 8 3.90 s/step (5.2 GB), **micro 2 × 4 3.57 s/step (9.2 GB)**, micro 4 out of memory. Data wait ≤ 0.06%. Peak memory at the first Adam step was 11.7 GB, and both runs got past it.
+**Report:** Methods (batch 8 by gradient accumulation; BatchNorm modes).
+
+### E1-43: Learning rate 3e-5 / 3e-6 (G / D), chosen by a pre-set pilot gate; 1e-4 / 1e-5 failed the white-bubble guard
+**Date:** 2026-12-10 · **Decided by:** brtran97 · **Source:** pilots 12562613 / 12562614 (P100), `results/inpainting/stage2_tune/compare_pilots_step2000/`
+**Decision:**
+- Two C3 pilots, 2,000 steps each, val every 500 steps:
+  - 1e-4 / 1e-5 (0.1× big-lama's from-scratch 1e-3 / 1e-4);
+  - 3e-5 / 3e-6 (0.03×).
+- **The gate, fixed before the pilots ran,** on the validation split (352 crops × pixel, pixel_dil5 and box). Every point must hold:
+  1. Stable: finite losses, `gen_l1` not rising over steps 1k–2k.
+  2. D healthy over the last 500 steps: real/fake gap ≥ 0.1, else E1-44's rule.
+  3. **White-bubble guard:** the paired page-bootstrap interval of white_bubble LPIPS(2k) − LPIPS(0) doesn't lie above 0, on both pixel_dil5 and box. Fine-tuning must not make the easy, dominant case (~97% of real text, E1-20) worse.
+  4. Gain over C1: val LPIPS pixel_dil5 at 2k is below step 0.
+- Choice rule, also fixed in advance: keep 1e-4 unless it fails the gate, or unless 3e-5 is better at 2k with a paired interval excluding 0.
+
+**Why:**
+- **1e-4 fails point 3** on pixel_dil5: +0.0016 [+0.0003, +0.0031] (box +0.0039 [−0.0002, +0.0093]). It passes points 1, 2 and 4.
+- **3e-5 passes all four:**
+  - white guard pixel_dil5 −0.0003 [−0.0010, +0.0005], box −0.0003 [−0.0019, +0.0013];
+  - gain on all crops pixel_dil5 −0.0041 [−0.0059, −0.0024];
+  - D gap 0.38, R1 46% of D's loss;
+  - `gen_l1` .0842 → .0791 → .0765.
+- Head-to-head at 2k (3e-5 − 1e-4): pixel_dil5 −0.0016 [−0.0028, −0.0005], box −0.0049 [−0.0069, −0.0030].
+- The white-bubble rise was driven by 4–5 crops. It also showed in the 3e-5 pilot (0.0019 at step 500 → 0.0028 at 2k, pixel_dil5), so the guard was re-run on val at 4,000 steps before leg 2. Both runs passed (C3 −0.0004 [−0.0011, +0.0004], C4 −0.0008 [−0.0016, −0.0002], pixel_dil5).
+
+**Alternatives:** a third LR (1e-5), or longer pilots (option A/B).
+**Report:** Methods (LR and how it was chosen, on val only) + the E1-40 caveat.
+
+### E1-44: R1 weight `gp_coef` 0.001 (upstream); the pre-set fallback to 0.00025 wasn't triggered
+**Date:** 2026-12-10 · **Decided by:** brtran97 · **Source:** option C plan, decision 6; pilot `metrics.csv`
+**Decision:** keep big-lama's `gp_coef` 0.001, the value it used at 256 px. The fallback, fixed in advance: if D's real/fake gap fell below 0.1 while R1 made up more than 80% of D's loss (over-regularised at 512 px), switch both conditions to 0.00025 after a 1,000-step check.
+**Why:** in the chosen pilot over steps 1.5k–2k, the gap was 0.38 and R1 made up 46% of D's loss, so D was neither collapsed nor over-regularised. The 1e-4 pilot showed a gap of 0.56 and R1 at 23%. The 512 vs. 256 R1 factor was therefore never measured.
+**Report:** Methods (one line).
+
+### E1-45: A fixed step budget replaces the plateau rule; the final export is evaluated, never the best val checkpoint
+**Date:** 2026-12-10 · **Decided by:** brtran97 · **Source:** option C plan (point 4), PR #26; value in E1-38
+**Decision:**
+- C3 and C4 train to the same integer `max_steps`.
+- `train.py` exports, and writes `final_<step>.pt` plus `DONE`, only at `step == max_steps`. A self-stop or a crash exports nothing.
+- Step 5 evaluates that export. Val (every 1,000 steps) is used for curves and the white-bubble guard only, never to pick a checkpoint.
+
+**Why:**
+- A wall-clock stop would leave C3 and C4 at different steps, because C3's mask sampler is costlier.
+- Choosing the best checkpoint on val would add a selection step that differs between conditions.
+- Val pixel_dil5 LPIPS was flat from ~1k steps on (C3 .1055, C4 .1054 at 7k), so the exact stopping step matters little on that mask.
+
+**Alternatives:** plateau × 1.5 with a cap (options A/B), or best-val checkpoint.
+**Report:** Methods.
+
+### E1-46: Training GPU P100 (same type as evaluation); no augmentation, 512 crops
+**Date:** 2026-12-10 · **Decided by:** brtran97 · **Source:** B2 decision (bench + `gpu_wait.sh`, 07:03)
+**Decision:**
+- C3 and C4 (and the pilots) train on P100 (`--gpu p100`). E1-14 is unchanged: the training GPU could have differed from evaluation's P100, and here it doesn't.
+- No data augmentation. Crops are used at their native 512 × 512, as generated (S-12), with a fresh mask per (sample, epoch) (E1-35/E1-36).
+
+**Why:**
+- **GPU:** V100 is 1.98× faster per step (micro 4 × 2, 1.80 s/step), but at 07:03 no V100 was free (one pending; earliest single V100 ~09:33, and the pilots and C3‖C4 need two). P100s were mostly idle and finish about as early.
+- **No augmentation:** flips or rescaling would change screentone frequencies, and downscaling destroys screentone (CLAUDE.md). Variety comes from 7,404 samples (2,493 clean windows × variants) and per-epoch masks. 9,000 steps is ~9.7 passes, so ~3 views per window per epoch.
+
+**Report:** Methods (hardware line; data).
+
+### E1-47: Step 5 evaluation setup, fixed before any stage 2 test numbers
+**Date:** 2026-12-10 · **Decided by:** brtran97 · **Source:** PR #25 (step 5 prep), PR #27 (pins), `tests/test_stage2_eval.py`
+**Decision:**
+- **Configs:** `c3.yaml` / `c4.yaml` equal C1's `big_lama.yaml` except for `run_name`, the weights (the run's final export) and the SHA-256 pin. The 4,000-step configs (`c{3,4}_step4000.yaml`) differ from those only in run name, weights and pin. Tests check both.
+- **Baseline:** stage 1's C1 runs (`big_lama`, `big_lama_real`; same P100 type, same test data) are reused, not rerun. The step-0 val sanity check matched `run_eval` on big-lama within float tolerance (max per-sample LPIPS difference 1.8e-5).
+- **Comparisons:** one paired page bootstrap over {C1, C3, C4} per stage and budget (synthetic: `compare.py`; real pages: `real_pages compare`).
+- **Headline for H1/H2, fixed 2026-12-10 before any results:** LPIPS on pixel_dil5, `background = all`, then per background. H3 is E1-37.
+- **Pins:** the 4,000-step pins lived in course-folder config copies during the run and are committed with the results. The 9,000-step pins were committed (PR #27) before the 9,000-step evaluation ran.
+
+**Why:** C1 → C3/C4 then differs only in the weights, and fixing the headline before any results keeps the choice of metric out of the outcome.
+**Report:** Methods (evaluation protocol).
+
 ## E2: Experiment 2, translation (ButterJZ)
 
 *Owner: ButterJZ. The entries below are the original plan as recorded in CLAUDE.md; the owner updates or supersedes them.*
@@ -806,3 +907,22 @@ The target is the untouched scan, so the input equals the target outside the eva
 
 **Why:** courses-gpu jobs end at 24 h, and IdleBot or a node failure can end one early. With these choices a lost job costs at most ~30 min, and resume is exact up to cuDNN nondeterminism.
 **Report:** Reproducibility statement + Caveat (GPU runs aren't bit-exact because of cuDNN nondeterminism; the data order and masks are).
+
+### I-5: Stage 2 runs: log layout, a chain test before training, a serial-array safety net, legs by signal
+**Date:** 2026-12-10 · **Decided by:** brtran97 · **Source:** PR #24 (loop), option C plan, Part B log (local)
+**Decision:**
+- **Log layout per run** (`results/inpainting/stage2*/<run>/`):
+  - `config.yaml` (resolved);
+  - `metrics.csv` (every 10 steps);
+  - `val.csv` and `val/step_*/{config.yaml,summary.json}`. Each check's `per_sample.csv` is gitignored but kept locally for `compare.py`;
+  - `run_log.jsonl` (start, checkpoint, stop, resume events);
+  - `export.json`, with the export's SHA-256, step, git SHA and settings hash.
+  - Checkpoints and exports stay in the course folder, never in git.
+- **Chain test before any training** (job 12561763): a 2-task serial array with a 20-min limit. Task 1 self-stopped at step 57 and saved. Task 2 resumed at step 57 with data cursor (0, 456) = 57 × 8, and `metrics.csv` stayed continuous with no duplicates.
+- **Safety net:** every training run is submitted as `--array=1-2%1` even when one job fits the budget. Task 2 resumes after a node failure, or exits at once if task 1 wrote `DONE`.
+- **Legs by signal:** to move a run's target mid-run, cancel the pending array task, send `scancel --signal=USR1 --batch` to the running one (save at the next step, exit 0), and resubmit with a new `--max-steps`. Used at 3,921 / 3,907 → 4,000 (E1-39). Exports and `export.json` are copied aside before resuming past a final, because the next final overwrites them.
+- **Paths in records are repo-relative.** `upstream.rel()` keeps symlinked paths relative (PR #25). Records written on Explorer before that fix (the C3 pilots in `stage2_tune/`, and the 4,000-step real-page configs that point at the course-folder config copies) were rewritten to repo-relative paths before committing. Only path strings changed: `/courses/.../tip/{data,checkpoints}` became `data/` and `checkpoints/`, and the course-folder configs became `configs/inpainting/`.
+- **The Explorer clone stays on one commit while a run trains** (e05c609 for all of step 4), so every checkpoint and export records the commit that trained it.
+
+**Why:** a lost job then costs at most ~30 min, resume is exact (verified), and every reported number traces back to a config, a commit and a SHA-256.
+**Report:** Reproducibility statement.

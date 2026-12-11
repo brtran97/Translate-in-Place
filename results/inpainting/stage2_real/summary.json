@@ -1,0 +1,106 @@
+{
+ "runs": [
+  {
+   "name": "big_lama_real",
+   "inpainter": {
+    "name": "lama",
+    "weights": "checkpoints/big-lama.pt",
+    "sha256": "344c77bbcb158f17dd143070d1e789f38a66c04202311ae3a258ef66667a9ea9",
+    "forward_args": [
+     "img",
+     "mask"
+    ]
+   },
+   "device": "cuda",
+   "gpu": "Tesla P100-PCIE-12GB",
+   "commit": "1d1912391e3a9446902452f5c11e91a850bed850",
+   "max_pred_outside_maxdiff": 0
+  },
+  {
+   "name": "c3_real",
+   "inpainter": {
+    "name": "lama",
+    "weights": "checkpoints/stage2/train_c3/export/train_c3.pt",
+    "sha256": "e665af0c91e861013edbd98621d58bd443859f31cd7c0edf82be6959d5682dff",
+    "forward_args": [
+     "img",
+     "mask"
+    ]
+   },
+   "device": "cuda",
+   "gpu": "Tesla P100-PCIE-12GB",
+   "commit": "058d0e92b26040abdf63a499ca70e7029c34a595",
+   "max_pred_outside_maxdiff": 0
+  },
+  {
+   "name": "c4_real",
+   "inpainter": {
+    "name": "lama",
+    "weights": "checkpoints/stage2/train_c4/export/train_c4.pt",
+    "sha256": "1d3a9a699321f517738112ecef851ce8b0bd7cb2ec21f9d572de3de20a41b1e8",
+    "forward_args": [
+     "img",
+     "mask"
+    ]
+   },
+   "device": "cuda",
+   "gpu": "Tesla P100-PCIE-12GB",
+   "commit": "058d0e92b26040abdf63a499ca70e7029c34a595",
+   "max_pred_outside_maxdiff": 0
+  }
+ ],
+ "page_list_sha256": "2e04ac741e74dfa0cb83c2d176ea9cf67219786d69f092dbfac48f852441c91f",
+ "n_boot": 10000,
+ "seed": 0,
+ "groups": {
+  "manga109/all": {
+   "n_pages": 110,
+   "n_regions": 1771
+  },
+  "manga109/dark_fill": {
+   "n_pages": 9,
+   "n_regions": 20
+  },
+  "manga109/line_art": {
+   "n_pages": 82,
+   "n_regions": 217
+  },
+  "manga109/screentone": {
+   "n_pages": 10,
+   "n_regions": 15
+  },
+  "manga109/too_small": {
+   "n_pages": 72,
+   "n_regions": 150
+  },
+  "manga109/white": {
+   "n_pages": 110,
+   "n_regions": 1369
+  },
+  "openmantra/all": {
+   "n_pages": 214,
+   "n_regions": 1599
+  },
+  "openmantra/dark_fill": {
+   "n_pages": 2,
+   "n_regions": 3
+  },
+  "openmantra/line_art": {
+   "n_pages": 46,
+   "n_regions": 59
+  },
+  "openmantra/screentone": {
+   "n_pages": 16,
+   "n_regions": 22
+  },
+  "openmantra/too_small": {
+   "n_pages": 115,
+   "n_regions": 223
+  },
+  "openmantra/white": {
+   "n_pages": 201,
+   "n_regions": 1292
+  }
+ },
+ "method": "paired bootstrap over pages, one stratum per dataset (OpenMantra and Manga109 separately); ratios of sums recomputed per replicate; no interval where fewer than 2 pages hold the group or a replicate has a zero denominator; diff = b - a, lower is better for every metric"
+}

@@ -1,0 +1,72 @@
+{
+  "gpu": "Tesla P100-PCIE-12GB",
+  "device": "cuda",
+  "torch": "2.7.1+cu118",
+  "cuda_capability": [
+    6,
+    0
+  ],
+  "start_checkpoint_sha256": "0806dc98a99c09561f5e45542ded1126a7ea9eeb91858a468d92c63a0054a550",
+  "warmup_steps": 10,
+  "timed_steps": 30,
+  "target_effective_batch": 8,
+  "num_workers": 6,
+  "cells": [
+    {
+      "mode": "fp32",
+      "precision": "fp32",
+      "resnet_pl_fp32": false,
+      "micro_batch": 1,
+      "grad_accum": 8,
+      "effective_batch": 8,
+      "status": "ok",
+      "s_per_step": 3.902405938335384,
+      "img_per_s": 2.050017380665552,
+      "data_wait_share": 0.0005814589275617511,
+      "skips": 0,
+      "peak_mem_gb": 5.182851584
+    },
+    {
+      "mode": "fp32",
+      "precision": "fp32",
+      "resnet_pl_fp32": false,
+      "micro_batch": 2,
+      "grad_accum": 4,
+      "effective_batch": 8,
+      "status": "ok",
+      "s_per_step": 3.568953338599143,
+      "img_per_s": 2.2415535427370132,
+      "data_wait_share": 0.0002682508339331959,
+      "skips": 0,
+      "peak_mem_gb": 9.180566528
+    },
+    {
+      "mode": "fp32",
+      "precision": "fp32",
+      "resnet_pl_fp32": false,
+      "micro_batch": 4,
+      "grad_accum": 2,
+      "effective_batch": 8,
+      "status": "oom"
+    }
+  ],
+  "best_at_target_effective": {
+    "fp32": {
+      "micro_batch": 2,
+      "grad_accum": 4,
+      "img_per_s": 2.2415535427370132,
+      "peak_mem_gb": 9.180566528,
+      "largest_micro_that_fits": 2
+    }
+  },
+  "speedup_vs_fp32": {},
+  "amp_speed_rule": "E1-33: AMP passes the speed half if >= 1.3x fp32 img/s, or it is the only way micro-batch 8 fits",
+  "val_cost": {
+    "crops_timed": 20,
+    "seconds": 12.11704746214673,
+    "seconds_per_crop": 0.6058523731073364,
+    "val_crops": 352,
+    "seconds_per_full_check": 213.2600353337824
+  },
+  "git_sha": "42dc3a0f2c486108fa751b5ea52da81a4befd3e3"
+}

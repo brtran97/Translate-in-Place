@@ -92,6 +92,30 @@ def test_c3_c4_pin_matches_export(cond):
     assert inp["weights"] == weights
 
 
+@pytest.mark.parametrize("cond", CONDITIONS)
+def test_step4000_configs_match_final_configs(cond):
+    """The 4,000-step intermediate configs (E1-39) differ from c3/c4.yaml only in run_name, weights and pin.
+
+    Their weights are the export copied aside before leg 2 (export_step004000/), pinned to the copied sidecar.
+    """
+    final, mid = _yaml(cond), _yaml(f"{cond}_step4000")
+    assert mid["run_name"] == f"{cond}_step4000"
+    assert mid["inpainter"]["weights"] == final["inpainter"]["weights"].replace("/export/", "/export_step004000/")
+    for cfg in (final, mid):
+        del cfg["run_name"]
+    pins = (final["inpainter"].pop("sha256"), mid["inpainter"].pop("sha256"))
+    for cfg in (final, mid):
+        del cfg["inpainter"]["weights"]
+    assert mid == final
+    assert pins[0] != pins[1]
+    sidecar = _export_json(cond).with_name("export_step004000.json")
+    if not sidecar.is_file():
+        pytest.skip(f"{sidecar.relative_to(REPO)} is tracked from PR B on")
+    side = json.loads(sidecar.read_text())
+    assert side["source"]["step"] == 4000
+    assert pins[1] == side["sha256"]
+
+
 # ---------------------------------------------------------------- real pages with an exported model
 
 TINY_G = dict(up.BIG_LAMA_GENERATOR, ngf=8, n_blocks=1, n_downsampling=2)

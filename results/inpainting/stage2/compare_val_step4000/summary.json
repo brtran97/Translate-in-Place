@@ -1,0 +1,161 @@
+{
+  "runs": [
+    {
+      "path": "results/inpainting/stage2/train_c3/val/step_0000000",
+      "run_name": "train_c3_step_0000000",
+      "inpainter": "lama_train",
+      "role": "stage 2 validation",
+      "sha256": null,
+      "caveat": null,
+      "n_samples": 352,
+      "device": "cuda",
+      "gpu": "Tesla P100-PCIE-12GB",
+      "git_commit": "e05c6097ba8a26ffdf74883fe9166f72eb54c661",
+      "max_pred_outside_maxdiff": 0
+    },
+    {
+      "path": "results/inpainting/stage2/train_c3/val/step_0004000",
+      "run_name": "train_c3_step_0004000",
+      "inpainter": "lama_train",
+      "role": "stage 2 validation",
+      "sha256": null,
+      "caveat": null,
+      "n_samples": 352,
+      "device": "cuda",
+      "gpu": "Tesla P100-PCIE-12GB",
+      "git_commit": "e05c6097ba8a26ffdf74883fe9166f72eb54c661",
+      "max_pred_outside_maxdiff": 0
+    },
+    {
+      "path": "results/inpainting/stage2/train_c4/val/step_0004000",
+      "run_name": "train_c4_step_0004000",
+      "inpainter": "lama_train",
+      "role": "stage 2 validation",
+      "sha256": null,
+      "caveat": null,
+      "n_samples": 352,
+      "device": "cuda",
+      "gpu": "Tesla P100-PCIE-12GB",
+      "git_commit": "e05c6097ba8a26ffdf74883fe9166f72eb54c661",
+      "max_pred_outside_maxdiff": 0
+    }
+  ],
+  "n_boot": 10000,
+  "seed": 0,
+  "unit": "Manga109 page (book, page), resampled within each background type",
+  "groups": {
+    "dark_fill": {
+      "n": 47,
+      "n_pages": 46
+    },
+    "line_art": {
+      "n": 109,
+      "n_pages": 108
+    },
+    "screentone": {
+      "n": 88,
+      "n_pages": 85
+    },
+    "white_bubble": {
+      "n": 108,
+      "n_pages": 105
+    },
+    "all": {
+      "n": 352,
+      "n_pages": 312
+    }
+  },
+  "median_ci_width": {
+    "dark_fill": {
+      "mae": {
+        "estimate": 8.493196132882922,
+        "diff": 0.9274515998882575
+      },
+      "psnr": {
+        "estimate": 3.1519338611980814,
+        "diff": 0.4921027317995884
+      },
+      "ssim": {
+        "estimate": 0.09446713749569635,
+        "diff": 0.01336804750521918
+      },
+      "lpips": {
+        "estimate": 0.07709468040233927,
+        "diff": 0.015256798761924154
+      }
+    },
+    "line_art": {
+      "mae": {
+        "estimate": 5.241315192147528,
+        "diff": 0.686625941061578
+      },
+      "psnr": {
+        "estimate": 1.1447870179132895,
+        "diff": 0.16041674906505088
+      },
+      "ssim": {
+        "estimate": 0.05226899200435364,
+        "diff": 0.004985326226652444
+      },
+      "lpips": {
+        "estimate": 0.03224661103045409,
+        "diff": 0.006465070425535308
+      }
+    },
+    "screentone": {
+      "mae": {
+        "estimate": 3.4825046215328292,
+        "diff": 0.4918124366627372
+      },
+      "psnr": {
+        "estimate": 1.226236990243283,
+        "diff": 0.2602664876983546
+      },
+      "ssim": {
+        "estimate": 0.050940293739307196,
+        "diff": 0.004471521415652468
+      },
+      "lpips": {
+        "estimate": 0.032534197232342243,
+        "diff": 0.009207810719942242
+      }
+    },
+    "white_bubble": {
+      "mae": {
+        "estimate": 0.06906719393849947,
+        "diff": 0.09891052143105727
+      },
+      "psnr": {
+        "estimate": 1.730645909698893,
+        "diff": 3.22790391553034
+      },
+      "ssim": {
+        "estimate": 0.0006823524918788682,
+        "diff": 0.0008463459426607228
+      },
+      "lpips": {
+        "estimate": 0.0028659625843825377,
+        "diff": 0.0027233084289571626
+      }
+    },
+    "all": {
+      "mae": {
+        "estimate": 2.129641210712773,
+        "diff": 0.39858521934236957
+      },
+      "psnr": {
+        "estimate": 0.8852815398193563,
+        "diff": 0.14421220413786373
+      },
+      "ssim": {
+        "estimate": 0.027408948355413187,
+        "diff": 0.002800084799215539
+      },
+      "lpips": {
+        "estimate": 0.021716300473062555,
+        "diff": 0.004318976664486761
+      }
+    }
+  },
+  "median_ci_width_note": "per background and metric: median width of the 95% intervals over run x mask ('estimate') and over the between-run differences ('diff')"
+}
