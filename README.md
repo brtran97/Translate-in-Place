@@ -463,7 +463,7 @@ Tight (undilated) pixel mask, where leftover stroke edges sit next to the hole:
 - **H2 doesn't hold on the headline mask:** with the text covered plus 5 px, C3 and C4 tie (no background differs significantly).
 - **Text masks win with a tight mask:** C4 beats C3 on every background. C1 and C3 redraw grey "ghost text" in the hole; C4 mostly doesn't.
 - **Box mask on white bubbles:** C3 leaves faint marks in a few empty bubbles (0.0037 vs. C1 0.0012, n.s.); C4 is cleaner than both (0.0001; C4 − C3 −0.0036 [−0.0078, −0.0006]).
-- **4,000 vs. 9,000 steps** (E1-39): the headline changed by at most 0.0014 LPIPS, and every conclusion above already held at 4,000.
+- **4,000 vs. 9,000 steps** (E1-39): the headline changed by at most 0.0014 LPIPS. H1 and H2 on `all`, the tight-mask result and the white-bubble box result already held at 4,000. H1 on screentone did not (C3 − C1 −0.0046 [−0.0112, +0.0016] at 4,000): it reached significance through a screentone gain from 4,000 to 9,000 (C3 −0.0057 [−0.0088, −0.0029]).
 - Settings were tuned on C3 and reused for C4 (E1-40). All metrics, masks and intervals: `results/inpainting/stage2_synth/` (9,000), `stage2_synth_step4000/` (4,000), `stage2_synth_4k_vs_9k/`. Interpretation: `docs/exp1_findings.md`.
 
 ### Experiment 1, stage 2: fine-tuned LaMa on real pages

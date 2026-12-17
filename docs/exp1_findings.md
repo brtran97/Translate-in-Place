@@ -10,7 +10,7 @@ Observations from building and running the text-removal evaluation that may be u
 
 ## 2026-12-11: stage 2, fine-tuned C3 / C4 on the synthetic test split and real pages (9,000 steps; 4,000 intermediate)
 
-**Status:** measured. Two models: C3 (big-lama fine-tuned with area-matched random masks) and C4 (with text masks). Each was trained 9,000 steps on our synthetic train split with identical settings (E1-38 to E1-46; settings tuned on C3 only, E1-40), and the fixed-budget final export was evaluated, never a best-val checkpoint. All runs on a Tesla P100-PCIE-12GB, commit 058d0e9 (Explorer jobs 12598553 synthetic, 12598554 real pages). C1 = stage 1's zero-shot big-lama runs, same GPU type and data. The H1/H2 headline (LPIPS, dilated pixel mask, `all`) and H3's test (residual score on the pixel and box masks, E1-37) were fixed before any stage 2 test numbers.
+**Status:** measured. Two models: C3 (big-lama fine-tuned with area-matched random masks) and C4 (with text masks). Each was trained 9,000 steps on our synthetic train split with identical settings (E1-38 to E1-46; settings tuned on C3 only, E1-40), and the fixed-budget final export was evaluated, never a best-val checkpoint. Every evaluation ran on a Tesla P100-PCIE-12GB: the 9,000-step runs at commit 058d0e9 (Explorer jobs 12598553 synthetic, 12598554 real pages), the 4,000-step runs at e05c609 (jobs 12572543, 12572544). C1 = stage 1's zero-shot big-lama runs, same GPU type and data. The H1/H2 headline (LPIPS, dilated pixel mask, `all`) and H3's test (residual score on the pixel and box masks, E1-37) were fixed before any stage 2 test numbers.
 - **Results:** synthetic `results/inpainting/stage2_synth/`, real pages `stage2_real/` (paired page bootstrap, 10,000 replicates). The 4,000-step intermediate exports (E1-39) are in `stage2_{synth,real}_step4000/`, and 4k vs. 9k is in `stage2_{synth,real}_4k_vs_9k/`.
 
 **Synthetic test split, LPIPS inside E** (C1 / C3 / C4; 95% paired intervals for the differences):
@@ -21,7 +21,7 @@ Observations from building and running the text-removal evaluation that may be u
 | pixel (tight) | 0.2244 | 0.2047 | 0.1772 | −0.0198 [−0.0219, −0.0175] | −0.0275 [−0.0319, −0.0233] |
 | box | 0.1466 | 0.1450 | 0.1452 | −0.0015 [−0.0040, +0.0009] | +0.0001 [−0.0018, +0.0018] |
 
-- **H1 holds on the headline.** C3 − C1 is significant on screentone (−0.0103), line art (−0.0054) and dark fill (−0.0081). On white bubbles it's −0.0001 n.s.: C1 is already at 0.0025 there. C4 − C1 is −0.0048 [−0.0068, −0.0030], significant on white bubbles too (−0.0007).
+- **H1 holds on the headline.** C3 − C1 is significant on screentone (−0.0103), line art (−0.0054) and dark fill (−0.0081). On white bubbles it's −0.0001 n.s.: C1 is already at 0.0025 there. C4 − C1 is −0.0048 [−0.0068, −0.0030]: significant on white bubbles (−0.0007), screentone (−0.0096) and line art (−0.0061), but **not on dark fill** (−0.0032 [−0.0087, +0.0022]). So per background, only C3 beats C1 on every art type.
 - **H2 doesn't hold on the headline mask.** C3 and C4 tie overall and on every background. Closest: dark fill +0.0048 [−0.0002, +0.0111], white bubble −0.0006 [−0.0015, +0.0001].
 - **With the tight pixel mask, text masks win clearly, on every background:** dark fill −0.0902, white −0.0317, line art −0.0121, screentone −0.0088, all significant.
   - In the figures, C1 and C3 redraw grey "ghost text" from the halo left outside the hole (the stage 1 failure, see the 2026-12-08 entry). C4 mostly leaves only a faint outline. All six of C4's largest wins are dark-fill crops (e.g. `HisokaReturns_002_01`: MAE 75.0 C1 / 65.7 C3 / 5.8 C4).
@@ -30,8 +30,10 @@ Observations from building and running the text-removal evaluation that may be u
 - **4,000 → 9,000 steps:** small changes.
   - Headline: C3 −0.0009 n.s., C4 −0.0014 [−0.0023, −0.0006].
   - Tight mask: C3 −0.0020 (significant), C4 −0.0007 n.s. C4's white-bubble tight-mask score rose by +0.0024 [+0.0015, +0.0033].
+  - Screentone, headline mask: C3 −0.0057 [−0.0088, −0.0029], C4 −0.0045 [−0.0074, −0.0021], both significant.
   - Box line art: +0.004 for both (worse).
-  - Every H1/H2 conclusion already held at 4,000. That's consistent with the flat val curve from ~1,000 steps on (pixel_dil5 val: C3 .1055, C4 .1054 at 7,000).
+  - **What already held at 4,000:** H1 and H2 on `all`, H1 on line art and dark fill (C3), the tight-mask C4 > C3 on every background, and C4's clean white bubbles with the box mask (C4 − C3 −0.0042 [−0.0096, −0.0006]). **What didn't:** H1 on screentone was not significant at 4,000 (C3 − C1 −0.0046 [−0.0112, +0.0016], C4 − C1 −0.0051 [−0.0111, +0.0007]). The 4k → 9k screentone gain made H1 significant on all three art backgrounds at 9,000.
+  - The val curve on the headline mask was nearly flat from ~1,000 steps on (all 352 val crops, pixel_dil5, steps 1k–9k: C3 0.1048–0.1060, C4 0.1046–0.1074; at 9,000: C3 0.1051, C4 0.1046).
 
 **Real pages, residual ratio** (% of input letters still found as text; OpenMantra 214 pages / Manga109 test 110 pages):
 
@@ -47,7 +49,7 @@ Observations from building and running the text-removal evaluation that may be u
 - **H3 holds on all four pre-set tests** (pixel and box, both datasets). With the tight and the box masks, C4 leaves between a quarter and a half of C3's text-like residue (OpenMantra box 0.58 vs. 2.21%, Manga109 box 2.24 vs. 4.10%).
 - **C3 − C1 is mixed:** significant on Manga109 (pixel −0.90, box −1.97, pixel_dil5 −0.33), not on OpenMantra (pixel −0.39 [−0.97, +0.19], box +0.22 [−0.43, +0.90]).
 - With the dilated mask everything is already under 1%, as planned in E1-37.
-- 4,000 → 9,000 on real pages: no significant change on any H3 test. The largest are Manga109 C4 pixel −0.23 [−0.45, −0.00] and C3 pixel_dil5 −0.24 [−0.41, −0.09].
+- 4,000 → 9,000 on real pages: all four H3 conclusions (C4 − C3 on pixel and box, both datasets) already held at 4,000. Per model, on the H3 masks only one change is significant, and barely: Manga109 C4 pixel −0.23 [−0.45, −0.005] points (an improvement). The others are n.s. Outside H3, Manga109 C3 pixel_dil5 improved −0.24 [−0.41, −0.09]. `stage2_real_4k_vs_9k/` compares each model with itself; it doesn't test the change in C4 − C3.
 
 **How to read it for the report.**
 - **Training on text-shaped masks teaches the model to ignore the halo.** It's the only thing C4 does better than C3 on synthetic data, and the gain shows up exactly where a tight mask leaves stroke edges next to the hole. On real pages, the detector's pixel mask is tight and misses edges (architecture §8), so that is where C4 removes far more residue.

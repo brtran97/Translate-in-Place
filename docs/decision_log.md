@@ -789,7 +789,7 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Why:**
 - A wall-clock stop would leave C3 and C4 at different steps, because C3's mask sampler is costlier.
 - Choosing the best checkpoint on val would add a selection step that differs between conditions.
-- Val pixel_dil5 LPIPS was flat from ~1k steps on (C3 .1055, C4 .1054 at 7k), so the exact stopping step matters little on that mask.
+- Val pixel_dil5 LPIPS was nearly flat from ~1k steps on (steps 1k–9k: C3 0.1048–0.1060, C4 0.1046–0.1074; 9k: C3 0.1051, C4 0.1046). On that mask the exact stopping step matters little, though the test set still moved slightly on screentone between 4k and 9k (`docs/exp1_findings.md`).
 
 **Alternatives:** plateau × 1.5 with a cap (options A/B), or best-val checkpoint.
 **Report:** Methods.
