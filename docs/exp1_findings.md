@@ -54,7 +54,7 @@ Observations from building and running the text-removal evaluation that may be u
 - **With a generous mask (dilated 5 px, the pipeline default) both fine-tuned models are equally good,** and both beat zero-shot big-lama on art backgrounds. So "text masks beat random masks" (H2 as worded) holds only when the mask doesn't already cover the halo. State it that way.
 - **Practical upshot:** C4 is robust to the mask choice (tight-mask LPIPS 0.177 vs. C1 0.224), so it needs less hand-tuned dilation.
 - **Caveats:**
-  - The residual score measures text removal, not fill quality (E1-28). Box-mask results need the figures, and no human artifact rating was done (E1-37).
+  - The residual score measures text removal, not fill quality (E1-28). Box-mask results need the figures, and no human artifact rating was done (E1-37, E1-49).
   - Settings were tuned on C3 (E1-40).
   - The synthetic `all` is 69% art backgrounds, while ~97% of real text sits on white.
   - GPU training isn't bit-exact (I-4).
@@ -310,7 +310,7 @@ Worst box-mask case by MAE: `OhWareraRettouSeitokai_032_00`, C2 MAE 16.2 / LPIPS
 **Why it matters for the report.**
 - It's a failure mode no published metric for this model shows, and a good qualitative figure (input / C1 / C2 side by side).
 - It's why C2 doesn't beat C1 on LPIPS over all types with the dilated and box masks (+0.004 [−0.003, +0.012] and +0.003, not significant), despite winning on screentone and line art. On MAE, PSNR and SSIM, C2 is still better overall.
-- For stage 2, it's a reason to check the white-bubble group for C5 (fine-tuned from C2).
+- For stage 2, it was a reason to check the white-bubble group for C5 (fine-tuned from C2); C5 wasn't run (E1-48).
 
 **Reproduce:** the per-sample rows are in `results/inpainting/community_lama/per_sample.csv` (filter `background == white_bubble`, sort by `lpips`). The output images are under `results/inpainting/<run>/outputs/<mask>/` (gitignored; rerun `run_eval` to regenerate them). Don't commit the crops: they are derived from Manga109.
 

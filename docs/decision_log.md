@@ -43,7 +43,8 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | E1-26 | Qualitative figures show cases selected by score (rule stated in each caption), not typical outputs. |
 | E1-28 | No fill-quality measure on real pages: the residual score can't see smooth wrong fills (Telea), so Telea's low score isn't read as cleaner than big-lama. H3's real-page test: E1-37. |
 | E1-38, E1-39 | 9,000 steps is ~9.7 epochs, just below the planned 10–15. The 9,000-step final was evaluated (2026-12-11), so the pre-registered 4,000-step fallback wasn't used; 4,000 is reported as an intermediate budget. |
-| E1-37 | H3 on real pages uses the residual score on the pixel and box masks; a low box score only rules out text-like marks (Telea scores low with smears). Without the optional human rating, real-page fill quality is shown only qualitatively. |
+| E1-37, E1-49 | H3 on real pages uses the residual score on the pixel and box masks; a low box score only rules out text-like marks (Telea scores low with smears). The optional human rating wasn't done (E1-49), so real-page fill quality is shown only qualitatively. |
+| E1-48 | C5 (text-mask fine-tuning of the community model) wasn't run: whether it helps a model already adapted to manga is untested. |
 | E1-40 | Stage 2 settings weren't swept: upstream-derived defaults (fp32, D BatchNorm in train mode), learning rate chosen between two values on 2k-step C3 pilots (val only), fixed step budget with the final export evaluated; tuned on C3, reused for C4. |
 | I-4 | Stage 2 GPU training isn't bit-exact (cuDNN nondeterminism); the data order and masks are seeded and identical for C3 and C4. |
 
@@ -816,6 +817,23 @@ The target is the untouched scan, so the input equals the target outside the eva
 
 **Why:** C1 → C3/C4 then differs only in the weights, and fixing the headline before any results keeps the choice of metric out of the outcome.
 **Report:** Methods (evaluation protocol).
+
+### E1-48: C5 (the community model fine-tuned with text masks) is not run
+**Date:** 2026-12-17 · **Decided by:** brtran97 · **Source:** conversation 2026-12-17 (after step 5)
+**Decision:** The optional C5 is dropped. Exp. 1 reports C0–C4.
+**Why:**
+- H1–H3 are answered by C1, C3 and C4.
+- The community checkpoint holds only the generator. C5 would therefore train against a freshly initialized discriminator, so it isn't a controlled match for C4, which starts from the release discriminator (E1-30).
+- It would cost about a day (~10 h training on a P100, ~1 h evaluation, plus a code change), better spent on the write-up and integration.
+
+**Alternatives:** run C5 with the same 9,000-step budget and settings as C4.
+**Report:** Limitation / future work (one sentence: whether text-mask fine-tuning also helps a model already adapted to manga, C2, is untested).
+
+### E1-49: No human artifact rating on real pages; E1-37's limitation stands
+**Date:** 2026-12-17 · **Decided by:** brtran97 · **Source:** conversation 2026-12-17 (after step 5); closes E1-37's optional item
+**Decision:** The optional blind paired artifact rating of C1/C3/C4 on real regions (E1-37) isn't done. H3 rests on the residual-text score (pixel and box masks), and real-page fill quality is shown only in qualitative figures.
+**Why:** labeling time goes to the write-up. The H3 result on the score is already clear on all four pre-set tests (C4 − C3 between −1.45 and −2.96 points, all significant).
+**Report:** Limitation: the real-page result shows that C4 leaves less text-like residue, not that its fills look better. Fill quality is measured on the synthetic set only (E1-28).
 
 ## E2: Experiment 2, translation (ButterJZ)
 
