@@ -1,0 +1,89 @@
+inpainting_config: configs/inpainting/c4_step4000.yaml
+inpainter:
+  name: lama
+  weights: checkpoints/stage2/train_c4/export_step004000/train_c4.pt
+  sha256: bc0123dfc497af5b6e2e4629436e36a11e493c6a46f58be4e01536ac16ad02c5
+inference_masks:
+- pixel
+- pixel_dil5
+- box
+pred_outside_tol: 2
+seed: 0
+warmup_runs: 2
+real_pages:
+  manga109_config: configs/data/manga109.yaml
+  openmantra_root: data/openmantra
+  page_list: configs/data/real_pages.csv
+  selection:
+    seed: 0
+    manga109:
+      split: test
+      per_title: 10
+      min_text_boxes: 1
+    openmantra: all
+  out_suffix: _real
+  cache_dir: data/cache/real_pages
+  sfx_cover: 0.5
+  detector:
+    weights: checkpoints/comictextdetector.pt
+    repo_dir: third_party/comic-text-detector
+    input_size: 1024
+    conf_thresh: 0.4
+    mask_level: 127
+  ocr:
+    model: kha-white/manga-ocr-base
+    pad: 4
+  gate:
+    overlap: 0.5
+    raw_level: 127
+    min_raw_px: 20
+    min_raw_frac: null
+  background:
+    text_dilate_px: 3
+    colour_frac_max: 0.01
+    classifier: {}
+  debug:
+    seed: 0
+    manga109_split: train
+    manga109_pages: 3
+    openmantra_pages: 2
+  tune:
+    seed: 1
+    manga109_split: train
+    manga109_pages: 20
+page_source: configs/data/real_pages.csv
+page_list_sha256: 2e04ac741e74dfa0cb83c2d176ea9cf67219786d69f092dbfac48f852441c91f
+n_pages: 324
+inpainter_record:
+  name: lama
+  weights: checkpoints/stage2/train_c4/export_step004000/train_c4.pt
+  sha256: bc0123dfc497af5b6e2e4629436e36a11e493c6a46f58be4e01536ac16ad02c5
+  forward_args:
+  - img
+  - mask
+detector_sha256: 1f90fa60aeeb1eb82e2ac1167a66bf139a8a61b8780acd351ead55268540cccb
+detector_cache_tag: ctd_1f90fa60aeeb_1024_0.4_m127_cuda
+ocr_tag: ctd_1f90fa60aeeb_1024_0.4_m127_cuda_sfx0.5_kha-white_manga-ocr-base_p4_cuda
+resolved_device: cuda
+git_commit: e05c6097ba8a26ffdf74883fe9166f72eb54c661
+complete: true
+detector_devices:
+  input:
+    cuda: 324
+  output:
+    cuda: 957
+detector_cache:
+  hits: 324
+  misses: 0
+peak_gpu_mb: 9174.4
+seconds: 1396.9
+environment:
+  device: cuda
+  platform: Linux-5.14.0-362.13.1.el9_3.x86_64-x86_64-with-glibc2.34
+  python: 3.11.18
+  opencv: 5.0.0
+  numpy: 2.4.6
+  torch: 2.7.1+cu118
+  git_commit: e05c6097ba8a26ffdf74883fe9166f72eb54c661
+  lpips: 0.1.4
+  gpu: Tesla P100-PCIE-12GB

@@ -1,0 +1,26 @@
+run_name: c3_pilot_lr3e-5_step_0000500
+step: 500
+data:
+  root: data/synth/val
+  limit: null
+inference_masks:
+- pixel
+- pixel_dil5
+- box
+metrics:
+  eval_dilate_px: 5
+  outside_tol: 0
+  pred_outside_tol: 2
+  lpips_net: alex
+  lpips_pad_px: 16
+  lpips_min_px: 64
+  lpips_pretrained: true
+  ssim_ring_px: 5
+inpainter:
+  name: lama_train
+  role: stage 2 validation
+  run: c3_pilot_lr3e-5
+  condition: c3
+  start_checkpoint_sha256: 0806dc98a99c09561f5e45542ded1126a7ea9eeb91858a468d92c63a0054a550
+  settings_hash: 7e8b0d5c974d2acc2d45238d5811adfff7a422472e03e85ba5809b371810ee6c
+  step: 500

@@ -2,7 +2,8 @@
 
 - configs/inpainting/c3.yaml / c4.yaml equal big_lama.yaml apart from run_name, weights and the SHA-256 pin, and
   point at the file train.py exports for train_c3 / train_c4;
-- their pins are the placeholder or a valid pin, and equal export.json's once that file is tracked (PR B);
+- their pins are valid SHA-256 strings equal to the tracked export.json's (the 9,000-step final, PR #27/#28), and the
+  4,000-step configs (c3/c4_step4000.yaml) differ only in run name, weights and pin, pinned to export_step004000.json;
 - the real-page runner loads an exported model like C1: pin checked before anything is written, original pixels
   unchanged outside the hole, and its runs pair with others in `real_pages compare`.
 (run_eval on an export is covered by test_lama_train_loop.py::test_val_equals_run_eval_and_compare_accepts_checks.)
@@ -49,7 +50,8 @@ def _export_json(cond: str) -> Path:
 def test_c3_c4_eval_configs_match_c1():
     c1 = _yaml("big_lama")
     cfgs = {c: _yaml(c) for c in CONDITIONS}
-    # A caveat may be added to both in PR B (option C's "tuned on C3, reused for C4"); C1 has none.
+    # An inpainter caveat, if ever added, must be the same in both (none was: option C's "tuned on C3, reused for C4"
+    # is a report caveat, E1-40); C1 has none.
     assert "caveat" not in c1["inpainter"]
     assert cfgs["c3"]["inpainter"].get("caveat") == cfgs["c4"]["inpainter"].get("caveat")
 
@@ -81,8 +83,7 @@ def test_c3_c4_pin_format():
 @pytest.mark.parametrize("cond", CONDITIONS)
 def test_c3_c4_pin_matches_export(cond):
     path = _export_json(cond)
-    if not path.is_file():
-        pytest.skip(f"{path.relative_to(REPO)} is tracked only after step 4 (PR B)")
+    assert path.is_file(), f"{path.relative_to(REPO)} is tracked (PR #28) and must exist"
     sidecar = json.loads(path.read_text())
     inp = _yaml(cond)["inpainter"]
     assert inp["sha256"] == sidecar["sha256"], f"{cond}.yaml: pin the SHA-256 from {path.relative_to(REPO)}"
@@ -90,6 +91,36 @@ def test_c3_c4_pin_matches_export(cond):
     assert not Path(weights).is_absolute(), (
         f"{path.relative_to(REPO)} records an absolute path ({weights}); make it relative before committing")
     assert inp["weights"] == weights
+
+
+@pytest.mark.parametrize("cond", CONDITIONS)
+def test_step4000_configs_match_final_configs(cond):
+    """The 4,000-step intermediate configs (E1-39) differ from c3/c4.yaml only in run_name, weights and pin.
+
+    Their weights are the export copied aside before leg 2 (export_step004000/), pinned to the copied sidecar.
+    """
+    final, mid = _yaml(cond), _yaml(f"{cond}_step4000")
+    assert mid["run_name"] == f"{cond}_step4000"
+    assert mid["inpainter"]["weights"] == final["inpainter"]["weights"].replace("/export/", "/export_step004000/")
+    for cfg in (final, mid):
+        del cfg["run_name"]
+    pins = (final["inpainter"].pop("sha256"), mid["inpainter"].pop("sha256"))
+    final_weights = final["inpainter"]["weights"]
+    for cfg in (final, mid):
+        del cfg["inpainter"]["weights"]
+    assert mid == final
+    assert pins[0] != pins[1]
+    assert isinstance(pins[1], str), f"{cond}_step4000.yaml: quote the SHA-256 (YAML may read bare hex as a number)"
+    assert check_sha256_pin(pins[1]) == pins[1], f"{cond}_step4000.yaml: the pin must be 64 lower-case hex characters"
+    sidecar = _export_json(cond).with_name("export_step004000.json")
+    assert sidecar.is_file(), f"{sidecar.relative_to(REPO)} is tracked (PR #28) and must exist"
+    side = json.loads(sidecar.read_text())
+    assert side["source"]["step"] == 4000
+    assert pins[1] == side["sha256"]
+    # A verbatim copy of the step-4,000 export.json, so it names export/ (where the file was written), not export_step004000/.
+    assert not Path(side["weights"]).is_absolute(), (
+        f"{sidecar.relative_to(REPO)} records an absolute path ({side['weights']}); make it relative before committing")
+    assert side["weights"] == final_weights
 
 
 # ---------------------------------------------------------------- real pages with an exported model

@@ -1,0 +1,7 @@
+{"event": "start", "time": "2026-12-10T07:10:32", "host": "c2193", "slurm_job_id": "12562616", "slurm_array_task": "1", "step": 0, "cursor": [0, 0], "gpu": "Tesla P100-PCIE-12GB", "git_sha": "42dc3a0f2c486108fa751b5ea52da81a4befd3e3", "torch": "2.7.1+cu118", "checkpoint": null, "max_steps": 2000}
+{"event": "checkpoint", "time": "2026-12-10T07:44:18", "host": "c2193", "slurm_job_id": "12562616", "slurm_array_task": "1", "step": 495, "file": "ckpt_00000495.pt"}
+{"event": "checkpoint", "time": "2026-12-10T08:14:20", "host": "c2193", "slurm_job_id": "12562616", "slurm_array_task": "1", "step": 945, "file": "ckpt_00000945.pt"}
+{"event": "checkpoint", "time": "2026-12-10T08:44:23", "host": "c2193", "slurm_job_id": "12562616", "slurm_array_task": "1", "step": 1395, "file": "ckpt_00001395.pt"}
+{"event": "checkpoint", "time": "2026-12-10T09:14:27", "host": "c2193", "slurm_job_id": "12562616", "slurm_array_task": "1", "step": 1846, "file": "ckpt_00001846.pt"}
+{"event": "checkpoint", "time": "2026-12-10T09:26:53", "host": "c2193", "slurm_job_id": "12562616", "slurm_array_task": "1", "step": 2000, "file": "final_00002000.pt"}
+{"event": "done", "time": "2026-12-10T09:27:12", "host": "c2193", "slurm_job_id": "12562616", "slurm_array_task": "1", "step": 2000, "export_sha256": "812498bd3e223a753eb74a8d7662422becbd8be5780abb18ad06e6ffb0258b83"}

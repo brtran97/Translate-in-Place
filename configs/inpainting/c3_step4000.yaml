@@ -1,0 +1,30 @@
+# Exp. 1, condition C3: big-lama fine-tuned on our synthetic train crops with LaMa-style random masks
+# (strokes/boxes at the paired C4 area, E1-36).
+# The 4,000-step intermediate export of the stage 2 run train_c3 (E1-39; the final 9,000-step export is c3.yaml),
+# evaluated exactly like C1 (big_lama.yaml): only run_name, weights and sha256 differ (tests/test_stage2_eval.py).
+# Ran from a course-folder copy of this file ($TIP_HOME/configs/stage2/); committed here unchanged apart from comments.
+# python -m src.experiments.inpainting.run_eval --config configs/inpainting/c3_step4000.yaml [--debug]
+# Step 5 commands: README, "Evaluating C3 and C4 (stage 2, step 5)".
+run_name: c3_step4000
+data:
+  root: data/synth/test       # written by the generator (Task #5), format in src/data/synth/io.py
+  limit: null
+inpainter:
+  name: lama
+  weights: checkpoints/stage2/train_c3/export_step004000/train_c3.pt   # 4,000-step export copied aside before leg 2 (E1-39)
+  # "sha256" from results/inpainting/stage2/train_c3/export_step004000.json, in quotes (YAML may read bare hex as a number).
+  sha256: "379be95e1b82d3eeeff510716c31f5393f5b3ce75315a3af7c2e0773fab66674"
+inference_masks: [pixel, pixel_dil5, box]   # H4 ablation
+metrics:
+  eval_dilate_px: 5           # E = mask_box | dilate(mask_pixel, 5), fixed per sample (decided 2026-12-03)
+  outside_tol: 0              # max |input - target| allowed outside E; raise once degradations are added
+  pred_outside_tol: 2         # max change the raw prediction may make outside the hole; measured 0 on CPU and MPS (2026-12-03)
+  ssim_ring_px: 5             # SSIM averaged over E grown by the window radius
+  lpips_net: alex
+  lpips_pad_px: 16
+  lpips_min_px: 64
+  lpips_pretrained: true      # false = random backbone, for tests only
+device: auto                  # LaMa and LPIPS; run every condition on the same hardware for reported numbers
+seed: 0
+warmup_runs: 2                # TorchScript re-optimizes per input size; the first runs are 5-8 s slower
+save_outputs: true            # PNGs under results/inpainting/<run>/outputs/ (gitignored)

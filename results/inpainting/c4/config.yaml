@@ -1,0 +1,33 @@
+run_name: c4
+data:
+  root: data/synth/test
+  limit: null
+inpainter:
+  name: lama
+  weights: checkpoints/stage2/train_c4/export/train_c4.pt
+  sha256: 1d3a9a699321f517738112ecef851ce8b0bd7cb2ec21f9d572de3de20a41b1e8
+inference_masks:
+- pixel
+- pixel_dil5
+- box
+metrics:
+  eval_dilate_px: 5
+  outside_tol: 0
+  pred_outside_tol: 2
+  ssim_ring_px: 5
+  lpips_net: alex
+  lpips_pad_px: 16
+  lpips_min_px: 64
+  lpips_pretrained: true
+device: cuda
+seed: 0
+warmup_runs: 2
+save_outputs: true
+resolved_device: cuda
+inpainter_record:
+  name: lama
+  weights: checkpoints/stage2/train_c4/export/train_c4.pt
+  sha256: 1d3a9a699321f517738112ecef851ce8b0bd7cb2ec21f9d572de3de20a41b1e8
+  forward_args:
+  - img
+  - mask

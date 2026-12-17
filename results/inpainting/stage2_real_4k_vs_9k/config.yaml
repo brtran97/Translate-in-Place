@@ -1,0 +1,7 @@
+runs:
+- results/inpainting/c3_step4000_real
+- results/inpainting/c4_step4000_real
+- results/inpainting/c3_real
+- results/inpainting/c4_real
+n_boot: 10000
+seed: 0
