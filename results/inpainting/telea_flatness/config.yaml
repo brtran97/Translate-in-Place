@@ -7,5 +7,5 @@ inference_mask: pixel
 metric: lpips
 flat_std: 4.0
 limit: null
-git_commit: d21b53c403ac8f4c3cde9b007efc9749a328289d
+git_commit: aaea592d70f584b768a08b0bbadbda993262de48-dirty
 command: python -m src.experiments.inpainting.flatness --overwrite
