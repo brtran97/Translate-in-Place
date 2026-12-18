@@ -1,0 +1,11 @@
+runs:
+- results/inpainting/telea
+- results/inpainting/big_lama
+data_root: data/synth/test
+background: dark_fill
+inference_mask: pixel
+metric: lpips
+flat_std: 4.0
+limit: null
+git_commit: d21b53c403ac8f4c3cde9b007efc9749a328289d
+command: python -m src.experiments.inpainting.flatness --overwrite

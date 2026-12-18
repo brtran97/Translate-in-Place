@@ -1,0 +1,42 @@
+{
+  "a": "telea",
+  "b": "big_lama",
+  "background": "dark_fill",
+  "inference_mask": "pixel",
+  "metric": "lpips",
+  "post_hoc": true,
+  "all": {
+    "n": 38,
+    "a_wins": 23,
+    "b_wins": 15,
+    "mean_a": 0.26106867814240486,
+    "mean_b": 0.3073012446494479
+  },
+  "flattest_half": {
+    "n": 19,
+    "a_wins": 17,
+    "b_wins": 2,
+    "mean_a": 0.3070313513376995,
+    "mean_b": 0.42742560196079704
+  },
+  "other_half": {
+    "n": 19,
+    "a_wins": 6,
+    "b_wins": 13,
+    "mean_a": 0.2151060049471102,
+    "mean_b": 0.18717688733809873
+  },
+  "median_split_std": 37.466767528116975,
+  "near_uniform": {
+    "flat_std_below": 4.0,
+    "n": 11,
+    "a_wins": 11,
+    "b_wins": 0,
+    "mean_a": 0.3452755467627536,
+    "mean_b": 0.4865854402834719
+  },
+  "spearman_flatness_vs_gap": {
+    "rho": -0.6426586404087237,
+    "p": 1.3587357723194039e-05
+  }
+}
