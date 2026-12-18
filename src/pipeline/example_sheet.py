@@ -247,7 +247,7 @@ def main(argv=None) -> None:
         "region": {"order": region.order, "bbox": list(region.bbox), "crop": list(cb), "rule": rule},
         "translations": translations, "device": device, "git_commit": git_commit(), "credit": credit,
     }
-    (out_dir / "sheet.json").write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out_dir / "sheet.json").write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     if args.jpg:
         small = sheet.resize((args.jpg_width, round(sheet.height * args.jpg_width / sheet.width)), Image.LANCZOS)
         Path(args.jpg).parent.mkdir(parents=True, exist_ok=True)

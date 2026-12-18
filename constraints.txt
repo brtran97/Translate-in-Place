@@ -3,6 +3,8 @@
 #     pip install -r requirements.txt -c constraints.txt
 # Constraints only pin versions; pip still picks the right wheel for your platform (e.g. a CUDA build of torch on
 # Linux). Explorer uses its own torch pin (scripts/hpc/setup_env.sh: torch 2.7.1 cu118), not this file.
+# Two pins are pre-releases on purpose: cwevals (required by wandb, which comic-text-detector's imports need) and
+# opentelemetry-semantic-conventions (only published as betas). pip accepts them because they are pinned exactly.
 accelerate==1.16.0
 annotated-doc==0.0.7
 annotated-types==0.8.0

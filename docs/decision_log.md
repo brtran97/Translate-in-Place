@@ -1231,7 +1231,7 @@ The target is the untouched scan, so the input equals the target outside the eva
 - The clean install resolved torch 2.16, which removed `torch.jit.load`, `script` and `trace`. Every LaMa checkpoint here is TorchScript, so the pipeline couldn't load big-lama.
 - Unpinned installs had already needed shims (numpy 2, transformers 5).
 - numpy 2.5 has no Python 3.11 wheels.
-- Every pin has a wheel or source package for macOS (3.12–3.14) and Linux x86-64 (3.12–3.14). Explorer's env (3.11, torch 2.7.1 cu118) is set up separately by `setup_env.sh`.
+- Every pin has a wheel or source package for macOS, Linux x86-64 and Windows amd64 on Python 3.12–3.14; the pipeline itself has run on macOS and Linux only. Explorer's env (3.11, torch 2.7.1 cu118) is set up separately by `setup_env.sh`.
 
 **Alternatives:** exact pins in `requirements.txt` (too strict across platforms); no pins (breaks as packages move).
 **Report:** Not reported.
