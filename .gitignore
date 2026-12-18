@@ -252,3 +252,7 @@ scripts/hpc/config.local.sh
 # Locally reproduced experiments, licensed pages, and downloaded weights
 /outputs/
 /models/
+
+# Translation research: candidates, judging packets and grades contain OpenMantra text (CC BY-NC); only aggregate tables are committed
+/results/translation/research/*
+!/results/translation/research/tables/

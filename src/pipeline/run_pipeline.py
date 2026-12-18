@@ -10,6 +10,8 @@ Usage:
     python -m src.pipeline.run_pipeline --config configs/pipeline/baseline.yaml --run-name demo
     python -m src.pipeline.run_pipeline --debug                      # 1 page, quick check
     python -m src.pipeline.run_pipeline --images page1.jpg page2.png # your own pages
+    python -m src.pipeline.run_pipeline --config configs/pipeline/final.yaml --quality fast   # distilled Sugoi
+    python -m src.pipeline.run_pipeline --config configs/pipeline/final.yaml --quality best   # Hy-MT3 + context
 """
 
 from __future__ import annotations
@@ -233,17 +235,13 @@ def build_pipeline(cfg: dict, device: str) -> Pipeline:
     from src.pipeline.detect import ComicTextDetector
     from src.pipeline.inpaint import build_inpainter
     from src.pipeline.ocr import MangaOCR
-    from src.pipeline.translate import NLLBTranslator
+    from src.pipeline.translate import build_translator
 
     d, o, tr, inp = cfg["detector"], cfg["ocr"], cfg["translator"], cfg["inpainter"]
     detector = ComicTextDetector(d["weights"], repo_dir=d["repo_dir"], device=device,
                                  input_size=d.get("input_size", 1024), conf_thresh=d.get("conf_thresh", 0.4))
     ocr = MangaOCR(o["model"], device=device)
-    translator = NLLBTranslator(tr["model"], tr["src_lang"], tr["tgt_lang"], device=device,
-                                num_beams=tr.get("num_beams", 4), max_new_tokens=tr.get("max_new_tokens", 128),
-                                batch_size=tr.get("batch_size", 8),
-                                no_repeat_ngram_size=tr.get("no_repeat_ngram_size", 3),
-                                max_len_ratio=tr.get("max_len_ratio", 3.0))
+    translator = build_translator(tr, device)
     inpainter, cfg["inpainter_record"] = build_inpainter(inp, device)  # holds LaMa's SHA-256
     return Pipeline(detector, ocr, translator, inpainter, cfg["mask"], cfg["typeset"])
 
@@ -257,6 +255,8 @@ def main() -> None:
     ap.add_argument("--device", default=None, help="auto | cpu | mps | cuda (overrides the config)")
     ap.add_argument("--seed", type=int, default=None, help="page-selection seed (overrides the config)")
     ap.add_argument("--debug", action="store_true", help="1 page from the first dataset, for a quick check")
+    ap.add_argument("--quality", default=None,
+                    help="translation preset from the config, e.g. fast | best | nllb (configs/pipeline/final.yaml)")
     args = ap.parse_args()
 
     # Show only warnings and errors from libraries. Configuring the root handler first also
@@ -273,6 +273,10 @@ def main() -> None:
         cfg["device"] = args.device
     if args.seed is not None:
         cfg["seed"] = args.seed
+    if args.quality:
+        if "quality" not in cfg["translator"]:
+            raise SystemExit(f"{args.config} has no translation presets; use configs/pipeline/final.yaml")
+        cfg["translator"]["quality"] = args.quality
     seed = cfg.get("seed", 0)
     random.seed(seed)
     np.random.seed(seed)

@@ -1,0 +1,38 @@
+{
+ "plan": "docs/translation_research/page_eval_plan.md",
+ "rows": [
+  {
+   "comparison": "hymt3_page_vis vs hymt3_page",
+   "pages": 124,
+   "judged": 117,
+   "auto_ties": 7,
+   "wins_first": 44,
+   "losses_first": 50,
+   "ties": 30,
+   "clear_wins_first": 7,
+   "clear_losses_first": 15,
+   "p_sign": 0.6063,
+   "wave_agreement": 0.761,
+   "cross_bubble_share_of_decisive": 0.298
+  },
+  {
+   "comparison": "hymt3_page_vis vs hymt3_page_vis_shuf",
+   "pages": 124,
+   "judged": 118,
+   "auto_ties": 6,
+   "wins_first": 41,
+   "losses_first": 48,
+   "ties": 35,
+   "clear_wins_first": 14,
+   "clear_losses_first": 16,
+   "p_sign": 0.525,
+   "wave_agreement": 0.822,
+   "cross_bubble_share_of_decisive": 0.281
+  }
+ ],
+ "label_counts": {
+  "B": 183,
+  "tie": 126,
+  "A": 161
+ }
+}
