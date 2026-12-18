@@ -241,6 +241,8 @@ wandb/
 # Stage 2 training: per-check val CSVs (~30 per run; val.csv + summaries are tracked) and debug runs
 /results/inpainting/stage2*/**/val/*/per_sample.csv
 /results/inpainting/stage2*_debug/
+# --debug runs of any Exp. 1 script (local checks only)
+/results/inpainting/*_debug/
 # External code cloned by scripts/download_models.py (e.g. comic-text-detector, GPL-3.0)
 /third_party/
 # OS / editor

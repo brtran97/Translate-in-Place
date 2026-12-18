@@ -145,8 +145,8 @@ If a collaborator uses Codex, copy this file to `AGENTS.md` so both tools share 
 1. **Foundation (Week 1):** repo, environment, dataset access, rough end-to-end pipeline with pretrained models, baseline numbers.
 2. **Data and setup (Week 2):** synthetic dataset generator, context-aware translation inputs, evaluation scripts.
 3. **Experiments (Week 3):** run both core experiments and the mask ablation; stretch typesetting comparison.
-4. **Analysis and integration (Week 4):** per-category breakdowns, failure cases, stage-by-stage error attribution, Gradio demo.
-5. **Communication (Week 5):** report (6–8 pages, IEEE/NeurIPS), 20-minute presentation, repo cleanup.
+4. **Analysis and integration (Week 4):** per-category breakdowns, failure cases. Stage-by-stage error attribution was dropped: each experiment isolates its own stage (decision log P5). The Gradio demo is future work, not part of the submission (P5).
+5. **Communication (Week 5):** report (NeurIPS single column, no page limit; P4), 20-minute presentation (given), repo cleanup.
 
 If time runs short, protect the two core experiments. Cut in this order: typesetting stretch, LoRA fine-tuning, FID, human evaluation.
 
@@ -157,7 +157,7 @@ If time runs short, protect the two core experiments. Cut in this order: typeset
 - Sound effects drawn into the art: out of scope; don't send them to inpainting.
 - OpenMantra is small: evaluation only; report significance.
 - English is longer than Japanese: fit text to the bubble, not the original text box.
-- Errors compound across stages: report per-stage metrics.
+- Errors compound across stages: each experiment isolates its stage and reports its own metrics (P5); the end-to-end effect isn't measured.
 - Limited GPU: mixed precision, gradient accumulation, frequent checkpoints so training resumes across 8 h Explorer jobs (serial job array).
 - Failure modes seen in the first pipeline run (furigana missed by the detector mask, overlapping English in narrow columns, NLLB loops and dropped subjects, ...): `docs/architecture.md` §8.
 

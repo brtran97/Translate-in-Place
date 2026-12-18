@@ -398,6 +398,10 @@ done
 # paired page bootstraps (CPU, seconds); run order C1, C3, C4 gives C3-C1, C4-C1 and C4-C3
 python -m src.experiments.inpainting.compare --runs results/inpainting/{big_lama,c3,c4} --out results/inpainting/stage2_synth
 python -m src.experiments.inpainting.real_pages compare --runs results/inpainting/{big_lama,c3,c4}_real --out results/inpainting/stage2_real
+
+# secondary, added after the main results (decision log E1-53): C3 and C4 against the community model C2
+python -m src.experiments.inpainting.compare --runs results/inpainting/{community_lama,c3,c4} --out results/inpainting/stage2_synth_vs_c2
+python -m src.experiments.inpainting.real_pages compare --runs results/inpainting/{community_lama,c3,c4}_real --out results/inpainting/stage2_real_vs_c2
 ```
 
 Where each hypothesis is read (rows with `kind=run`):
@@ -451,6 +455,8 @@ The scripts are in `scripts/translation/`. Candidates, judging packets and grade
 \* C2's training data is undocumented and may include Manga109. Background types other than white_bubble come from our rule-based classifier (89% agreement with hand labels).
 
 All metrics, inference masks and 95% paired-bootstrap intervals: `results/inpainting/stage1_synth/table.csv` and `comparisons.csv`. Findings and their interpretation: `docs/exp1_findings.md`. Reproduce with the `run_eval.sbatch` and `compare` commands above.
+
+**Telea on dark fill with the tight mask** (post hoc, decision log E1-54): Telea's average lead over big-lama there (LPIPS 0.261 vs. 0.307) sits on flat black. It is better on all 11 near-uniform crops and on 17 of the 19 flattest, but on only 6 of the other 19. Reproduce with `python -m src.experiments.inpainting.flatness` (CPU, seconds) → `results/inpainting/telea_flatness/`.
 
 ### Experiment 1, stage 1: background of real text
 

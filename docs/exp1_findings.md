@@ -8,6 +8,26 @@ Observations from building and running the text-removal evaluation that may be u
 - **Confidence intervals for PSNR** resample the per-sample errors (MSE), recompute the mean MSE, and convert it to PSNR afterwards. Don't resample per-sample PSNR values.
 - **All image metrics are scored inside the fixed per-sample region E** = box mask ∪ pixel mask dilated 5 px, the same for every method and inference mask (see CLAUDE.md, Core experiment 1).
 
+## 2026-12-18: Telea beats big-lama on dark fill (tight mask) only where the art is flat (post hoc)
+
+**Status:** measured on the synthetic test split (stage 1 runs), after the outputs had been seen (decision log E1-54). `python -m src.experiments.inpainting.flatness` → `results/inpainting/telea_flatness/` (Mac CPU, seconds).
+
+**What we saw.** With the tight pixel mask on dark fill, Telea's mean LPIPS (0.261) is lower than big-lama's (0.307), but it wins on only 23 of the 38 crops. In the figures, Telea looked poor wherever the dark area had edges, shading or line art, and only matched or beat LaMa on flat black, where it just spreads the surrounding black into the hole while LaMa continues the glyph outline into bright ghost text.
+
+**Measured** (flatness = standard deviation of the clean target's grey levels inside the hole):
+
+| Dark-fill crops, tight mask | Telea better (LPIPS) | Mean LPIPS Telea / C1 |
+|---|---|---|
+| near-uniform, std < 4 (11) | 11 of 11 | — |
+| flattest half (19) | 17 of 19 | 0.307 / 0.427 |
+| other half (19) | 6 of 19 | 0.215 / 0.187 |
+
+Spearman's rho between flatness and the C1 − Telea gap: −0.64 (p 1.4×10⁻⁵).
+
+**Why it matters for the report.** "Telea is better on dark fill with the tight mask" is true on average but misdescribes typical outputs: both methods do poorly there (median LPIPS 0.24 and 0.28), and Telea's average lead comes from flat black crops where big-lama fails badly. Where the art varies, LaMa is better. Not "always": Telea still wins 6 of the 19 varied crops.
+
+**Caveats:** post hoc split; 38 crops; flatness measured on the clean target, which no method sees at inference.
+
 ## 2026-12-11: stage 2, fine-tuned C3 / C4 on the synthetic test split and real pages (9,000 steps; 4,000 intermediate)
 
 **Status:** measured. Two models: C3 (big-lama fine-tuned with area-matched random masks) and C4 (with text masks). Each was trained 9,000 steps on our synthetic train split with identical settings (E1-38 to E1-46; settings tuned on C3 only, E1-40), and the fixed-budget final export was evaluated, never a best-val checkpoint. Every evaluation ran on a Tesla P100-PCIE-12GB: the 9,000-step runs at commit 058d0e9 (Explorer jobs 12598553 synthetic, 12598554 real pages), the 4,000-step runs at e05c609 (jobs 12572543, 12572544). C1 = stage 1's zero-shot big-lama runs, same GPU type and data. The H1/H2 headline (LPIPS, dilated pixel mask, `all`) and H3's test (residual score on the pixel and box masks, E1-37) were fixed before any stage 2 test numbers.
@@ -49,6 +69,7 @@ Observations from building and running the text-removal evaluation that may be u
 - **H3 holds on all four pre-set tests** (pixel and box, both datasets). With the tight and the box masks, C4 leaves between a quarter and a half of C3's text-like residue (OpenMantra box 0.58 vs. 2.21%, Manga109 box 2.24 vs. 4.10%).
 - **C3 − C1 is mixed:** significant on Manga109 (pixel −0.90, box −1.97, pixel_dil5 −0.33), not on OpenMantra (pixel −0.39 [−0.97, +0.19], box +0.22 [−0.43, +0.90]).
 - With the dilated mask everything is already under 1%, as planned in E1-37.
+- **Detector boxes can clip text** (seen in the real-page figure F3, OpenMantra `balloon_dream` p5 region 6, box mask): the box cuts through the right-hand column, half of each character stays outside the hole, and every model continues it into the fill. C4's count of 0 letters there is a grey smudge, not a clean fill. The synthetic box is built around the whole text, so the synthetic test never shows this.
 - 4,000 → 9,000 on real pages: all four H3 conclusions (C4 − C3 on pixel and box, both datasets) already held at 4,000. Per model, on the H3 masks only one change is significant, and barely: Manga109 C4 pixel −0.23 [−0.45, −0.005] points (an improvement). The others are n.s. Outside H3, Manga109 C3 pixel_dil5 improved −0.24 [−0.41, −0.09]. `stage2_real_4k_vs_9k/` compares each model with itself; it doesn't test the change in C4 − C3.
 
 **How to read it for the report.**
@@ -276,10 +297,14 @@ LPIPS inside E (lower is better). Masks: pixel / pixel dilated 5 px / box.
 Background types other than white_bubble come from our classifier (see the label caveat in CLAUDE.md). C2's training data is undocumented and may include Manga109: state that caveat next to every C2 number.
 
 **Headlines** (intervals and every metric in `stage1_synth/table.csv` and `comparisons.csv`):
-- **LaMa ≫ Telea ≫ white fill on textured backgrounds** (screentone, line art, dark fill), with a dilated or box mask. LaMa (C1 and C2) beats Telea in all 48 of these comparisons (3 types × 2 masks × 4 metrics). Telea beats white fill in 23 of 24; the exception is box-mask line-art SSIM, where they tie (−0.004 [−0.015, +0.007]).
+- **LaMa ≫ Telea ≫ white fill on textured backgrounds** (screentone, line art, dark fill), with a dilated or box mask. LaMa (C1 and C2) beats Telea in all 48 of these comparisons (2 models × 3 types × 2 masks × 4 metrics). With the tight pixel mask it doesn't: on dark fill Telea is better on all four metrics against C1 and three of four against C2, where LaMa redraws the text (see the 2026-12-18 entry on flatness). Telea beats white fill in 23 of 24; the exception is box-mask line-art SSIM, where they tie (−0.004 [−0.015, +0.007]).
 - **C2 vs. C1:** C2 is better on screentone and line art on every metric and mask (e.g. screentone, dilated mask: LPIPS −0.019 [−0.030, −0.009], MAE −3.4 [−5.5, −1.7]). On dark fill, with the dilated and box masks, they are about equal on LPIPS and MAE (dilated: LPIPS −0.004 [−0.013, +0.005], MAE −0.02 [−0.53, +0.41]), but **SSIM and PSNR disagree**: SSIM favours C1 (−0.027 [−0.038, −0.016] dilated, −0.041 [−0.059, −0.022] box), PSNR favours C2 (+0.47 [+0.10, +0.81] dB dilated, +0.76 [+0.14, +1.48] dB box). With the tight pixel mask, C2 is better on MAE, PSNR and SSIM. On white bubbles C2 is worse; see the next entry.
 - **The metrics can rank two models in opposite directions:** on dark fill, SSIM prefers C1 and PSNR prefers C2, both significantly. Another concrete reason to report several metrics and not rank on one.
 - **Inference mask (H4):** for LaMa, the dilated pixel mask is best overall (all types: LPIPS 0.100 for C1, 0.105 for C2, vs. 0.147 / 0.150 with a box and 0.224 / 0.216 with the tight pixel mask). Telea, which only spreads neighbouring colours, does best with the tightest mask on textures. See the entry on tight masks below.
+- **Per background, the best mask depends on the background more than on the model** (added 2026-12-17 from `stage{1,2}_synth/comparisons.csv`, kind `mask`):
+  - **Screentone and line art:** every method, LaMa included, scores better with the tight mask than with the dilated mask or the box (C1 by 0.048 and 0.074 LPIPS against dilated), presumably because a tight hole keeps more of the original texture inside E.
+  - **White bubbles:** every method is far worse with the tight mask (C1 0.435 vs. 0.0025 dilated). The box is marginally better than the dilated mask there (significant for C0, C1 and C4; C1 −0.0013 [−0.0027, −0.0001]), because the synthetic box lies inside a uniform bubble. Real detector boxes don't: they reach outlines and art and can clip text. On real pages C1 leaves 6–7 times more text with the box than with dilation.
+  - **Dark fill:** C1–C3 gain about 0.20 LPIPS from dilation, C4 0.10; Telea shows no significant change.
 
 ## 2026-12-08: a tight pixel mask makes LaMa redraw the text
 
