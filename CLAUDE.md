@@ -18,6 +18,7 @@ Most stages use pretrained models. The research value comes from two controlled 
 | `docs/architecture.md` | Reference detail: repo structure, datasets and their quirks, the synthetic generator (recipe, notes, split counts), Exp. 1 metric definitions, Explorer HPC and environment, models/checkpoints/training code and gotchas, git details, failure modes, build history | git |
 | `docs/decision_log.md` | Every decision, why, and how it shows up in the report; caveat index at the top | git |
 | `docs/exp1_findings.md` | Exp. 1 observations and results | git |
+| `docs/translation_research/` | Exp. 2 plans and findings (ButterJZ) | git |
 | `README.md` | Setup and the commands to reproduce every experiment | git |
 | `plans/status.md` | **Live status:** done, in progress, blocked, next | local only |
 | `plans/YYYY-MM-DD-short-name.md` | One plan per task: Goal, Steps, Decisions, Status | local only |
@@ -31,7 +32,7 @@ Most stages use pretrained models. The research value comes from two controlled 
 ## Ownership (decided 2026-12-03)
 
 - **Text removal (Core experiment 1) and the synthetic dataset generator:** brtran97.
-- **Translation (Core experiment 2):** ButterJZ. The design choices for Exp. 2 are theirs, and the Exp. 2 section below stays as originally planned until they update it.
+- **Translation (Core experiment 2):** ButterJZ. The design choices for Exp. 2 are theirs; the Exp. 2 section below points to their docs, which are the source for its design, metrics and results.
 - Scope is driven by results, not by a fixed cut-off. We decide how far each experiment goes as the numbers come in.
 
 ## Pipeline
@@ -44,7 +45,7 @@ Detection -> OCR -> Translation -> Text removal (inpainting) -> Typesetting
 |---|---|---|
 | Detection | comic-text-detector (pretrained) | Use as-is |
 | OCR | manga-ocr (pretrained) | Use as-is |
-| Translation | NLLB / mBART, with and without context; LLM comparison | **Core experiment 2** |
+| Translation | Quality modes in `configs/pipeline/final.yaml` (`fast`, `best`, `nllb` baseline); see Core experiment 2 | **Core experiment 2** |
 | Text removal | OpenCV Telea, big-lama, community manga LaMa, LaMa fine-tuned | **Core experiment 1** |
 | Typesetting | Rule-based box fit; shape-aware fit as stretch goal | Baseline, stretch |
 
@@ -68,13 +69,11 @@ Question: does fine-tuning LaMa on synthetic manga data improve text removal on 
 
 ## Core experiment 2: Context-aware translation
 
-Question: how much does including previous bubbles (in reading order) improve Japanese-to-English translation, and on which phenomena?
+ButterJZ's experiment. Their docs are the source for its design, metrics and results, and they replace the original plan that used to be here (NLLB/mBART with k = 0/2/4 previous bubbles, scored by BLEU/chrF/COMET; decision log P3):
 
-- Approaches: (1) sentence-level, each bubble alone; (2) previous k bubbles prepended, k = 0, 2, 4; (3) LLM prompted with full-page context
-- Data: OpenMantra (evaluation only; it is small)
-- Optional: LoRA fine-tuning on a larger conversational ja-en corpus (e.g., OpenSubtitles) that preserves line order
-- Metrics: BLEU, chrF (sacrebleu), COMET; bootstrap confidence intervals or paired significance tests
-- Qualitative: categorize where context helps or hurts (pronouns, dropped subjects, tone)
+- `docs/decision_log.md`: entries E2-* and PL-0, plus the E2 rows of the caveat index.
+- `docs/translation_research/`: `preregistration.md`, `findings.md` and the other plans and findings.
+- README, "Translation quality modes": running `--quality fast | best | nllb`.
 
 ## Synthetic text-removal dataset (our contribution)
 

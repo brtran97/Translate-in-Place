@@ -2,6 +2,8 @@
 
 How the project is built and the facts behind it: code layout, datasets, the synthetic generator, evaluation details, models and checkpoints, the environment and Explorer HPC, and the build history. Moved here from CLAUDE.md on 2026-12-09 to keep CLAUDE.md short; the text is unchanged.
 
+**Scope:** Experiment 1 (text removal), the synthetic dataset and the shared pipeline. Experiment 2 (translation, ButterJZ) is documented in `docs/translation_research/` and the decision log's E2 and PL-0 entries, not here (decision log P3).
+
 - **CLAUDE.md**: the rules and orientation every session needs (read it first).
 - **This file**: reference detail. Update it when the code, data or setup it describes changes.
 - **`docs/decision_log.md`**: every decision, why, and how it shows up in the report.
@@ -48,7 +50,7 @@ translate-in-place/
 │   │   └── synth/             # synthetic dataset generator
 │   ├── experiments/
 │   │   ├── inpainting/        # baselines, LaMa fine-tuning, mask ablation
-│   │   └── translation/       # context-aware inputs, model runs, LLM comparison
+│   │   └── translation/       # Exp. 2 (ButterJZ): see docs/translation_research/
 │   └── eval/                  # metrics: image metrics, residual-text score, MT metrics
 ├── notebooks/                 # Open OnDemand (Explorer) notebooks that call into src/
 ├── results/                   # metric tables (CSV/JSON) and figures; small files only

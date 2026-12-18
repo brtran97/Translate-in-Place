@@ -47,6 +47,10 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | E1-48 | C5 (text-mask fine-tuning of the community model) wasn't run: whether it helps a model already adapted to manga is untested. |
 | E1-40 | Stage 2 settings weren't swept: upstream-derived defaults (fp32, D BatchNorm in train mode), learning rate chosen between two values on 2k-step C3 pilots (val only), fixed step budget with the final export evaluated; tuned on C3, reused for C4. |
 | I-4 | Stage 2 GPU training isn't bit-exact (cuDNN nondeterminism); the data order and masks are seeded and identical for C3 and C4. |
+| E2-3, E2-9 | Translation quality is judged by an LLM (blind, both A/B orders), not by people. |
+| E2-8 | Context-need subsets are post hoc on an already graded held-out set (exploratory). |
+| E2-10 | Whole-page translation was chosen on dev and confirmed once on 84 held-out pages from 2 works. |
+| E2-11, E2-12 | Image context was tested with one local 8B vision model only; a stronger model is untested. |
 
 ---
 
@@ -62,6 +66,12 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 **Date:** 2026-12-03 · **Decided by:** both · **Source:** CLAUDE.md (8d80bfe)
 **Decision:** brtran97 owns text removal (Exp. 1) and the synthetic dataset generator. ButterJZ owns translation (Exp. 2) and its design choices. How far each experiment goes is decided as results come in, not by a fixed cut-off.
 **Report:** Not reported (contribution statement, if the course asks for one).
+
+### P3: Exp. 2 is documented in ButterJZ's docs; CLAUDE.md and architecture.md point there
+**Date:** 2026-12-17 · **Decided by:** brtran97 · **Source:** PR #31 merge, plan `2026-12-17-partner-translation-pr.md` (local)
+**Decision:** after PR #31, CLAUDE.md's "Core experiment 2" section no longer restates the design. It points to the E2 and PL-0 entries here, to `docs/translation_research/` and to the README's "Translation quality modes". The original plan (NLLB/mBART with k = 0/2/4 previous bubbles, scored by BLEU/chrF/COMET) is out of date: ButterJZ's blind pooled LLM grading (E2-3) and later entries are the current design. `docs/architecture.md` stays scoped to Exp. 1, the synthetic dataset and the shared pipeline, and points to his docs for Exp. 2.
+**Why:** Exp. 2's design is ButterJZ's (P2), and two copies of it would drift apart. architecture.md was written for the text-removal side.
+**Report:** Not reported.
 
 ---
 
@@ -1047,3 +1057,10 @@ The target is the untouched scan, so the input equals the target outside the eva
 
 **Why:** a lost job then costs at most ~30 min, resume is exact (verified), and every reported number traces back to a config, a commit and a SHA-256.
 **Report:** Reproducibility statement.
+
+### I-6: `ctranslate2` deliberately not in `requirements.txt`
+**Date:** 2026-12-17 · **Decided by:** brtran97 · **Source:** PR #31 review, plan `2026-12-17-partner-translation-pr.md` (local)
+**Decision:** `ctranslate2` stays out of `requirements.txt`. A comment there and the README's "Translation quality modes" say why and what `--quality fast` / `best` need instead.
+**Why:** installing it alone doesn't make `fast` run: it also needs MIT's manga-image-translator code (`third_party/`, run from its own `.venv`) and the local-only distilled Sugoi weights (`models/sugoi_ft/`). Its wheels target CUDA 12, while the Explorer env is torch cu118, so there it would likely fall back to the CPU. NLLB and the tests need nothing extra: the distilled Sugoi test skips without the model.
+**Alternatives:** add it under Translation (rejected: it would suggest `fast` runs from the main env).
+**Report:** Not reported.
