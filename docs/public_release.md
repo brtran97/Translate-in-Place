@@ -51,12 +51,14 @@ NLLB is the default only because it is the one mode a fresh clone can run. **Goa
 |---|---|---|
 | `configs/pipeline/final.yaml` | `translator.quality`: `fast` → `nllb` | Set it back to `fast`. |
 | `configs/pipeline/final.yaml` | `translator.best.fallback`: `fast` → `nllb` | Set it back to `fast`. |
-| `tests/test_translate.py` | `test_final_config_presets` now expects `nllb` for both | Change the asserts back. |
+| `configs/pipeline/final.yaml`, `src/pipeline/translate.py` | New `translator.best.fallback_device: cpu`: `build_translator` loads a preset's fallback on that device (default: the pipeline's device, as before) | Delete the line. With `fallback: fast`, the CPU is fine too (under 1 s per page). |
+| `tests/test_translate.py` | `test_final_config_presets` now expects `nllb` for both and `fallback_device: cpu`; new `test_fallback_device` | Change the asserts back. |
 | `README.md`, "Translation quality modes" | Says `nllb` is the default and `best` falls back to `nllb`; your results and timings are unchanged | Edit the text. |
 
-Why the fallback changed too: `best` builds its fallback translator when it loads. With `fallback: fast`, `--quality best` stops with "model.bin not found" on any machine without `models/sugoi_ft/noctx/`, even before a page is read. In your held-out run, 2 of 626 bubbles used the fallback. The reported numbers come from that run, so they don't change.
+Why the fallback changed too: `best` builds its fallback translator when it loads.
+On a GPU that would put NLLB (~2.5 GB) next to the ~9.5 GB llama.cpp server, so the fallback loads on the CPU, where NLLB takes about 380 ms per bubble on the few bubbles it gets. With `fallback: fast`, `--quality best` stops with "model.bin not found" on any machine without `models/sugoi_ft/noctx/`, even before a page is read. In your held-out run, 2 of 626 bubbles used the fallback. The reported numbers come from that run, so they don't change.
 
-Nothing else in your code, scripts, results or docs was edited.
+Nothing else in your code, scripts, results or docs was edited (in `translate.py`, only the one-line `fallback_device` lookup in `build_translator` and its docstring).
 
 **Open for you:** see "High priority for ButterJZ" at the top (your translator in the public pipeline and the demo), then the example sheet's `best` column below.
 

@@ -32,6 +32,7 @@ translator:             # translation presets (Experiment 2); --quality picks on
     # Replies that fail validation twice. Exp. 2's runs used fast (2 of 626 held-out bubbles fell back);
     # the public default is nllb, because the fallback is loaded with best and fast is local only.
     fallback: nllb
+    fallback_device: cpu  # keeps NLLB (~2.5 GB) off the GPU the llama.cpp server uses; it runs on few bubbles
   nllb:                 # the proposal's baseline
     name: nllb
     model: facebook/nllb-200-distilled-600M

@@ -260,7 +260,9 @@ def build_translator(cfg: dict, device: str = "cpu") -> Translator:
 
     Either a single engine ({"name": "nllb" | "sugoi" | "hymt3", ...}) or quality presets:
     {"quality": "fast", "fast": {...}, "best": {...}, "nllb": {...}}. A preset may name another preset as
-    its `fallback` (used by hymt3 for replies that fail validation).
+    its `fallback` (used by hymt3 for replies that fail validation), and `fallback_device` to load it elsewhere
+    (default: `device`). final.yaml loads best's NLLB fallback on the CPU, so it doesn't take ~2.5 GB of GPU
+    memory next to the llama.cpp server.
     """
     if "quality" in cfg:
         presets = {k: v for k, v in cfg.items() if isinstance(v, dict)}
@@ -268,7 +270,7 @@ def build_translator(cfg: dict, device: str = "cpu") -> Translator:
             raise ValueError(f"unknown quality {cfg['quality']!r}; choose from {sorted(presets)}")
         engine = dict(presets[cfg["quality"]])
         if isinstance(engine.get("fallback"), str):
-            engine["fallback"] = build_translator(presets[engine["fallback"]], device)
+            engine["fallback"] = build_translator(presets[engine["fallback"]], engine.get("fallback_device", device))
         cfg = engine
     name = cfg.get("name", "nllb")
     if name == "nllb":

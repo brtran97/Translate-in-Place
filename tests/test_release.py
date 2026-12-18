@@ -111,8 +111,52 @@ def test_fetch_finetuned_final(fake_hub):
         assert Path(dest).exists() and Path(dest[:-3] + ".json").exists()
     assert not any("step004000" in c for c in calls)
     calls.clear()
-    dm.fetch_finetuned("final", repo_id="x/y")  # second run: weights already verified, only sidecars re-read
-    assert all(c.endswith(".json") for c in calls)
+    dm.fetch_finetuned("final", repo_id="x/y")  # second run: everything present and matching, no Hub call at all
+    assert calls == []
+
+
+def test_complete_local_copy_needs_no_hub(fake_hub, monkeypatch):
+    dm, _hub, _calls = fake_hub
+    dm.fetch_finetuned("final", repo_id="x/y")
+    import huggingface_hub
+
+    def offline(repo_id, filename):
+        raise OSError("offline")
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", offline)
+    dm.fetch_finetuned("final", repo_id="x/y")  # no exception: nothing to fetch
+
+
+def test_gated_error_while_fetching_a_sidecar(fake_hub, monkeypatch):
+    dm, hub, _calls = fake_hub
+    dm.fetch_finetuned("final", repo_id="x/y")
+    Path(dm.FINETUNED["final"][0][1][:-3] + ".json").unlink()   # weights present, sidecar missing
+    import httpx
+    import huggingface_hub
+    from huggingface_hub.errors import GatedRepoError
+
+    def refuse(repo_id, filename):
+        raise GatedRepoError("401", response=httpx.Response(401, request=httpx.Request("GET", "https://hf.co")))
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", refuse)
+    with pytest.raises(SystemExit, match="hf auth login"):
+        dm.fetch_finetuned("final", repo_id="x/y")
+
+
+def test_stale_local_file_is_replaced(fake_hub):
+    dm, _hub, _calls = fake_hub
+    dest = Path(dm.FINETUNED["final"][0][1])
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(b"stale")
+    dm.fetch_finetuned("final", repo_id="x/y")
+    assert dest.read_bytes() != b"stale"
+
+
+def test_sidecar_pin_is_case_insensitive(tmp_path):
+    dm = _download_models()
+    p = tmp_path / "s.json"
+    p.write_text(json.dumps({"sha256": "AB" * 32}), encoding="utf-8")
+    assert dm.sidecar_names(p, "ab" * 32) and not dm.sidecar_names(tmp_path / "missing.json", "ab" * 32)
 
 
 def test_fetch_finetuned_all_adds_step4000(fake_hub):
@@ -195,3 +239,17 @@ def test_compose_lays_out_every_panel():
     sheet = compose([("a", page), ("b", page), ("c", page)], [("m1", [crop] * 3), ("m2", [crop] * 3)], crop,
                     ["tight", "dil", "box"], "credit", "title", page_h=100, crop_h=40)
     assert sheet.mode == "RGB" and sheet.width > 3 * 66 and sheet.height > 100 + 2 * 40
+
+
+@pytest.mark.parametrize("path, name, credit_start", [
+    ("data/openmantra/images/rasetugari/ja/003.jpg", "rasetugari_003", "Page: OpenMantra dataset"),
+    ("page.jpg", "page", "Page: page.jpg."),
+    ("scans/ch1/p01.png", "p01", "Page: p01.png."),
+])
+def test_page_identity(path, name, credit_start):
+    from src.pipeline.example_sheet import page_identity
+    n, credit = page_identity(path)
+    assert n == name and credit.startswith(credit_start)
+    assert "rasetugari, page 003, CC BY-NC 4.0" in page_identity("data/openmantra/images/rasetugari/ja/003.jpg")[1]
+    assert page_identity(path, "Courtesy of X")[1] == "Courtesy of X"
+

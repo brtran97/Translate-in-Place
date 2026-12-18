@@ -3,7 +3,7 @@ torch>=2.2
 torchvision>=0.17
 numpy
 opencv-python
-Pillow
+Pillow>=10.1                  # ImageFont.load_default(size=...) in the example sheet
 PyYAML
 python-dotenv
 tqdm

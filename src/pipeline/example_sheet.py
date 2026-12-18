@@ -32,7 +32,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from src.pipeline.masks import build_mask
 from src.pipeline.order import reading_order
-from src.pipeline.run_pipeline import REPO, inpainter_preset, read_rgb
+from src.pipeline.run_pipeline import INPAINTER_PRESETS, REPO, inpainter_preset, read_rgb
 from src.pipeline.typeset import typeset
 
 MASKS = [("tight pixel mask", "pixel", 0), ("pixel mask + 5 px", "pixel", 5), ("box mask", "box", 0)]
@@ -40,8 +40,20 @@ LABELS = {"big-lama": "big-lama (zero-shot)", "c3": "C3 (ours, random masks)", "
           "telea": "Telea (OpenCV)"}
 QUALITY_LABELS = {"nllb": "English: NLLB-600M (--quality nllb)", "best": "English: Hy-MT3-7B (--quality best)",
                   "fast": "English: distilled Sugoi (--quality fast)"}
-CREDIT = ("Page: OpenMantra dataset (Hinami et al., AAAI 2021), {book}, CC BY-NC 4.0. "
+CREDIT = ("Page: OpenMantra dataset (Hinami et al., AAAI 2021), {book}, page {page}, CC BY-NC 4.0. "
           "Japanese text removed and English typeset by Translate-in-Place.")
+CREDIT_OTHER = "Page: {name}. Japanese text removed and English typeset by Translate-in-Place."
+
+
+def page_identity(path: str | Path, credit: str | None = None) -> tuple[str, str]:
+    """(output folder name, credit line) for a page. OpenMantra pages (.../images/<book>/ja/<page>.jpg) get the
+    dataset's credit; any other page gets a neutral line, or --credit (add the source's own credit there)."""
+    p = Path(path)
+    parts = p.parts
+    if len(parts) >= 4 and parts[-2] == "ja" and parts[-4] == "images":
+        book = parts[-3]
+        return f"{book}_{p.stem}", credit or CREDIT.format(book=book, page=p.stem)
+    return p.stem, credit or CREDIT_OTHER.format(name=p.name)
 
 
 def crop_box(bbox, shape, pad_frac: float = 0.35, min_pad: int = 24) -> tuple[int, int, int, int]:
@@ -141,8 +153,9 @@ def main(argv=None) -> None:
     ap.add_argument("--image", required=True, help="the page (an OpenMantra page for anything you publish)")
     ap.add_argument("--config", default="configs/pipeline/final.yaml", help="pipeline config with --quality presets")
     ap.add_argument("--quality", nargs="+", default=["nllb"], help="translation modes, one English page each")
-    ap.add_argument("--inpainters", nargs="+", default=["big-lama", "c4"],
+    ap.add_argument("--inpainters", nargs="+", default=["big-lama", "c4"], choices=sorted(INPAINTER_PRESETS),
                     help="inpainter presets for the close-up rows; the first one also makes the top row")
+    ap.add_argument("--credit", default=None, help="credit line for the page (default: OpenMantra's, by path)")
     ap.add_argument("--region", default="auto", help="'auto' or a reading-order index (see sheet.json)")
     ap.add_argument("--device", default=None, help="auto | cpu | mps | cuda (overrides the config)")
     ap.add_argument("--out", default="results/pipeline/example_sheet", help="output root (gitignored)")
@@ -170,8 +183,7 @@ def main(argv=None) -> None:
     img = read_rgb(args.image)
     shape = img.shape[:2]
     page = Path(args.image)
-    book = page.parts[-3] if len(page.parts) >= 3 else page.parent.name
-    name = f"{book}_{page.stem}"
+    name, credit = page_identity(page, args.credit)
     out_dir = Path(args.out) / name
     out_dir.mkdir(parents=True, exist_ok=True)
     print(f"device={device} -> {out_dir}")
@@ -181,19 +193,23 @@ def main(argv=None) -> None:
                                  input_size=d.get("input_size", 1024), conf_thresh=d.get("conf_thresh", 0.4))
     regions, pixel_mask = detector.detect(img)
     regions = reading_order(regions)
-    MangaOCR(cfg["ocr"]["model"], device=device).read(img, regions)
+    ocr = MangaOCR(cfg["ocr"]["model"], device=device)
+    ocr.read(img, regions)
+    del detector, ocr  # free their memory before LaMa and the translators load
 
     masks = {label: build_mask(regions, shape, mode=mode, pixel_mask=pixel_mask, dilate_px=px,
                                exclude_sfx=cfg["mask"].get("exclude_sfx", True)) for label, mode, px in MASKS}
-    default_mask = build_mask(regions, shape, mode=cfg["mask"].get("mode", "pixel"), pixel_mask=pixel_mask,
-                              dilate_px=cfg["mask"].get("dilate", 5), exclude_sfx=cfg["mask"].get("exclude_sfx", True))
+    default = (cfg["mask"].get("mode", "pixel"), cfg["mask"].get("dilate", 5))
+    same = [label for label, mode, px in MASKS if (mode, px) == default]  # the config's mask is usually "+ 5 px"
+    default_mask = None if same else build_mask(regions, shape, mode=default[0], pixel_mask=pixel_mask,
+                                                dilate_px=default[1], exclude_sfx=cfg["mask"].get("exclude_sfx", True))
     outputs, records = {}, {}
     for n in args.inpainters:
         inp, records[n] = build_inpainter(inpainter_preset(n), device)
         for label, _mode, _px in MASKS:
             outputs[(n, label)] = inp.inpaint(img, masks[label])
         if n == args.inpainters[0]:
-            removed = inp.inpaint(img, default_mask)
+            removed = outputs[(n, same[0])] if same else inp.inpaint(img, default_mask)
         del inp
 
     tcfg = cfg["typeset"]
@@ -208,6 +224,7 @@ def main(argv=None) -> None:
         final = typeset(removed, rs, tcfg.get("font"), box_expand=tcfg.get("box_expand", 0.2),
                         min_size=tcfg.get("min_size", 10), max_size=tcfg.get("max_size", 48))
         finals.append((QUALITY_LABELS.get(q, f"English: --quality {q}"), final))
+        del tr  # one translator in memory at a time
 
     region, rule = pick_region(regions, outputs, args.inpainters, args.region)
     cb = crop_box(region.bbox, shape)
@@ -220,7 +237,6 @@ def main(argv=None) -> None:
            (f"Text removed: {LABELS.get(args.inpainters[0], args.inpainters[0])}", removed)] + finals
     grid = [(LABELS.get(n, n), [outputs[(n, label)][y0:y1, x0:x1] for label, _m, _p in MASKS])
             for n in args.inpainters]
-    credit = CREDIT.format(book=f"{book}, page {page.stem}")
     sheet = compose(top, grid, img[y0:y1, x0:x1], [label for label, _m, _p in MASKS], credit,
                     title="Translate-in-Place: detect, read, translate, remove the text, typeset the English")
     sheet.save(out_dir / "sheet.png")

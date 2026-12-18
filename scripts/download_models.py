@@ -98,46 +98,63 @@ def config_pin(config: str) -> str:
     return str(yaml.safe_load((REPO_ROOT / config).read_text(encoding="utf-8"))["inpainter"]["sha256"]).lower()
 
 
-def fetch_hub(repo_id: str, filename: str, dest: Path, expected: str) -> None:
-    """Download one file of the (gated) Hub repo into the HF cache, check its SHA-256, copy it to dest."""
-    import shutil
-
+def hub_file(repo_id: str, filename: str) -> Path:
+    """One file of the (gated) Hub repo, via the HF cache. A gated or missing repo stops with what to do."""
     from huggingface_hub import hf_hub_download
     from huggingface_hub.errors import GatedRepoError, RepositoryNotFoundError
 
-    if dest.exists() and _check(dest, expected, None) is None:
-        print(f"ok       {dest}")
-        return
-    print(f"download {dest}  <- hf://{repo_id}/{filename}")
     try:
-        cached = Path(hf_hub_download(repo_id, filename))
+        return Path(hf_hub_download(repo_id, filename))
     except (GatedRepoError, RepositoryNotFoundError) as exc:  # gated repos answer 401/403 or "not found"
         raise SystemExit(
             f"cannot download {filename} from {repo_id}: the repo is gated. Accept its terms once at "
             f"https://huggingface.co/{repo_id}, then log in with `hf auth login` and re-run.\n({exc})") from exc
-    if (err := _check(cached, expected, None)) is not None:
-        raise SystemExit(f"checksum mismatch for hf://{repo_id}/{filename}: {err}")
+
+
+def _copy_in(src: Path, dest: Path) -> None:
+    """Copy through a .part file; replace() also overwrites a stale dest on Windows."""
+    import shutil
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
-    shutil.copyfile(cached, tmp)
-    tmp.rename(dest)
+    shutil.copyfile(src, tmp)
+    tmp.replace(dest)
+
+
+def fetch_hub(repo_id: str, filename: str, dest: Path, expected: str) -> None:
+    """Download one file of the Hub repo into the HF cache, check its SHA-256, copy it to dest."""
+    if dest.exists() and _check(dest, expected, None) is None:
+        print(f"ok       {dest}")
+        return
+    print(f"download {dest}  <- hf://{repo_id}/{filename}")
+    cached = hub_file(repo_id, filename)
+    if (err := _check(cached, expected, None)) is not None:
+        raise SystemExit(f"checksum mismatch for hf://{repo_id}/{filename}: {err}")
+    _copy_in(cached, dest)
+
+
+def sidecar_names(path: Path, pin: str) -> bool:
+    """True if the export sidecar JSON at path exists and names this SHA-256."""
+    import json
+    if not path.exists():
+        return False
+    return str(json.loads(path.read_text(encoding="utf-8")).get("sha256", "")).lower() == pin
 
 
 def fetch_finetuned(which: str, repo_id: str = HF_REPO) -> None:
-    """C3/C4 exports (+ sidecar JSONs) from the Hub, each checked against its condition config's pin."""
-    import json
-
-    from huggingface_hub import hf_hub_download
-
+    """C3/C4 exports (+ sidecar JSONs) from the Hub, each checked against its condition config's pin.
+    Files already present and matching need no network (nor a Hub login)."""
     groups = ["final"] + (["step4000"] if which == "all" else [])
     for filename, dest, config in (f for g in groups for f in FINETUNED[g]):
         pin = config_pin(config)
         fetch_hub(repo_id, filename, Path(dest), pin)
         side_name, side_dest = filename[:-3] + ".json", Path(dest[:-3] + ".json")
-        side = Path(hf_hub_download(repo_id, side_name))
-        if json.loads(side.read_text()).get("sha256") != pin:
+        if sidecar_names(side_dest, pin):
+            print(f"ok       {side_dest}")
+            continue
+        side = hub_file(repo_id, side_name)
+        if not sidecar_names(side, pin):
             raise SystemExit(f"hf://{repo_id}/{side_name} names another SHA-256 than {config}")
-        side_dest.write_bytes(side.read_bytes())
+        _copy_in(side, side_dest)
 
 
 def digests(path: Path) -> tuple[str, int]:
@@ -177,7 +194,7 @@ def fetch(url: str, dest: Path, expected: str | None, crc32: int | None = None) 
     if (err := _check(tmp, expected, crc32)) is not None:
         tmp.unlink()
         raise SystemExit(f"checksum mismatch for {dest}: {err}")
-    tmp.rename(dest)
+    tmp.replace(dest)  # replace() also overwrites a stale dest on Windows
 
 
 def clone(repo: str, dest: Path) -> None:
