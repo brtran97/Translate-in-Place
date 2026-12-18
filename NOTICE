@@ -1,0 +1,22 @@
+Translate-in-Place
+Copyright 2026 brtran97 and ButterJZ
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes code adapted from LaMa (https://github.com/advimman/lama, commit 786f5936),
+Copyright 2021 Samsung Research, licensed under the Apache License, Version 2.0:
+- src/experiments/inpainting/lama_train/losses.py: big-lama's loss composition, re-implemented from
+  saicinpainting/training/trainers/default.py.
+- src/experiments/inpainting/lama_train/masks.py: the random stroke and box mask primitives, ported from
+  saicinpainting/training/data/masks.py.
+
+The Apache License covers the code and documentation written for this project. It does not cover:
+- docs/img/: a page from the OpenMantra dataset (Hinami et al., AAAI 2021) after our pipeline removed its
+  Japanese text and typeset English, shared under CC BY-NC 4.0 with credit on the image;
+- short quotations of manga dialogue in the docs and tests (from OpenMantra, CC BY-NC 4.0, and Manga109),
+  which remain their rights holders' and are quoted for research purposes.
+
+Third-party code, models and datasets are not included in this repository. They are downloaded by
+scripts/download_models.py or on first use, under their own licenses (see "Licenses" in README.md).
+Among them, comic-text-detector and manga-image-translator are licensed under GPL-3.0; anyone who
+distributes them together with this code must follow GPL-3.0's terms for the combined work.

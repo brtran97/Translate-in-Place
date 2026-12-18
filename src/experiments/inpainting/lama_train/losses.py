@@ -1,3 +1,6 @@
+# Parts of this file are adapted from LaMa (https://github.com/advimman/lama, commit 786f5936),
+# Copyright 2021 Samsung Research, licensed under the Apache License, Version 2.0; modified for this project
+# as described below. See NOTICE.
 """big-lama's loss composition, ported from upstream `saicinpainting/training/trainers/default.py` (786f5936).
 
 The loss *modules* are upstream's, unchanged (adversarial.NonSaturatingWithR1, feature_matching, ResNetPL).

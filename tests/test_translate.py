@@ -132,10 +132,21 @@ def test_presets_pick_engine_and_resolve_fallback(llama, monkeypatch):
         T.build_translator(dict(cfg, quality="ultra"))
 
 
+def test_fallback_device(llama, monkeypatch):
+    seen = []
+    monkeypatch.setattr(T, "SugoiTranslator", lambda *a, device="cpu", **k: seen.append(device) or Stub())
+    cfg = {"quality": "best", "fast": {"name": "sugoi", "model_dir": "x"},
+           "best": {"name": "hymt3", "port": llama.port, "fallback": "fast"}}
+    T.build_translator(cfg, device="cuda")
+    T.build_translator({**cfg, "best": {**cfg["best"], "fallback_device": "cpu"}}, device="cuda")
+    assert seen == ["cuda", "cpu"]  # default: the pipeline device; fallback_device overrides it
+
+
 def test_final_config_presets():
     import yaml
     cfg = yaml.safe_load(Path("configs/pipeline/final.yaml").read_text(encoding="utf-8"))["translator"]
-    assert cfg["quality"] == "fast"
+    # Public release: nllb is the default and best's fallback, the only engine a fresh clone has (fast is local only)
+    assert cfg["quality"] == "nllb" and cfg["best"]["fallback"] == "nllb" and cfg["best"]["fallback_device"] == "cpu"
     assert cfg["fast"]["name"] == "sugoi" and cfg["best"]["name"] == "hymt3" and cfg["nllb"]["name"] == "nllb"
     assert cfg["best"]["format"] == "page"  # hymt3_page (context_formats_findings.md)
     assert (cfg["best"]["k_prev"], cfg["best"]["k_next"]) == (4, 2)  # as in hymt3_page / hymt3_ctx

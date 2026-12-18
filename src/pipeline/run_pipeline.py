@@ -10,8 +10,10 @@ Usage:
     python -m src.pipeline.run_pipeline --config configs/pipeline/baseline.yaml --run-name demo
     python -m src.pipeline.run_pipeline --debug                      # 1 page, quick check
     python -m src.pipeline.run_pipeline --images page1.jpg page2.png # your own pages
-    python -m src.pipeline.run_pipeline --config configs/pipeline/final.yaml --quality fast   # distilled Sugoi
+    python -m src.pipeline.run_pipeline --images page.png --inpainter c4               # our fine-tuned LaMa (C4)
+    python -m src.pipeline.run_pipeline --images page.png --inpainter c4 --dilate 0    # tight mask, where C4 helps most
     python -m src.pipeline.run_pipeline --config configs/pipeline/final.yaml --quality best   # Hy-MT3 + context
+    python -m src.pipeline.run_pipeline --config configs/pipeline/final.yaml --quality fast   # distilled Sugoi (local only)
 """
 
 from __future__ import annotations
@@ -38,6 +40,24 @@ from src.pipeline.typeset import typeset
 from src.pipeline.types import TextRegion
 
 STAGES = ("detect", "order", "ocr", "translate", "mask", "inpaint", "typeset")
+
+REPO = Path(__file__).resolve().parents[2]
+# --inpainter presets: the inpainter block of each Exp. 1 condition config, so weights and SHA-256 pins have one
+# source. C3/C4 come from the Hugging Face Hub: python scripts/download_models.py --finetuned
+INPAINTER_PRESETS = {
+    "big-lama": "configs/inpainting/big_lama.yaml",   # C1, zero-shot big-lama: the default in the pipeline configs
+    "c3": "configs/inpainting/c3.yaml",               # big-lama fine-tuned on our synthetic crops, random masks
+    "c4": "configs/inpainting/c4.yaml",               # same, text masks: best with tight masks (--dilate 0)
+    "telea": "configs/inpainting/telea.yaml",         # OpenCV Telea, no weights
+}
+
+
+def inpainter_preset(name: str) -> dict:
+    """The `inpainter` block for an --inpainter preset name (weights path and SHA-256 pin included)."""
+    if name not in INPAINTER_PRESETS:
+        raise ValueError(f"unknown inpainter {name!r}; choose from {sorted(INPAINTER_PRESETS)}")
+    block = yaml.safe_load((REPO / INPAINTER_PRESETS[name]).read_text(encoding="utf-8"))["inpainter"]
+    return {**block, "preset": name}
 
 
 @dataclass
@@ -246,7 +266,28 @@ def build_pipeline(cfg: dict, device: str) -> Pipeline:
     return Pipeline(detector, ocr, translator, inpainter, cfg["mask"], cfg["typeset"])
 
 
-def main() -> None:
+def apply_overrides(cfg: dict, args: argparse.Namespace) -> dict:
+    """Apply the command-line overrides (--device, --seed, --quality, --inpainter, --mask, --dilate) to a config."""
+    if args.device:
+        cfg["device"] = args.device
+    if args.seed is not None:
+        cfg["seed"] = args.seed
+    if args.quality:
+        if "quality" not in cfg["translator"]:
+            raise SystemExit(f"{args.config} has no translation presets; use configs/pipeline/final.yaml")
+        cfg["translator"]["quality"] = args.quality
+    if args.inpainter:
+        cfg["inpainter"] = inpainter_preset(args.inpainter)
+    if args.mask:
+        cfg["mask"]["mode"] = args.mask
+    if args.dilate is not None:
+        if args.dilate < 0:
+            raise SystemExit("--dilate must be 0 or more")
+        cfg["mask"]["dilate"] = args.dilate
+    return cfg
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", default="configs/pipeline/baseline.yaml")
     ap.add_argument("--run-name", default=None, help="output folder under results/pipeline/ (default: config name)")
@@ -256,8 +297,19 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=None, help="page-selection seed (overrides the config)")
     ap.add_argument("--debug", action="store_true", help="1 page from the first dataset, for a quick check")
     ap.add_argument("--quality", default=None,
-                    help="translation preset from the config, e.g. fast | best | nllb (configs/pipeline/final.yaml)")
-    args = ap.parse_args()
+                    help="translation preset from the config, e.g. nllb | best | fast (configs/pipeline/final.yaml)")
+    ap.add_argument("--inpainter", default=None, choices=sorted(INPAINTER_PRESETS),
+                    help="text removal model (overrides the config): big-lama (default), c3 or c4 (ours, from the "
+                         "Hugging Face Hub: scripts/download_models.py --finetuned), telea")
+    ap.add_argument("--mask", default=None, choices=["pixel", "box"],
+                    help="inpainting mask (overrides the config): the detector's pixel text mask, or its boxes")
+    ap.add_argument("--dilate", type=int, default=None,
+                    help="grow the mask by this many pixels (overrides the config; default 5, 0 = tight)")
+    return ap.parse_args(argv)
+
+
+def main() -> None:
+    args = parse_args()
 
     # Show only warnings and errors from libraries. Configuring the root handler first also
     # turns comic-text-detector's import-time logging.basicConfig(level=INFO) into a no-op.
@@ -268,15 +320,7 @@ def main() -> None:
     for noisy in ("httpx", "httpx2"):  # Hugging Face's HTTP client logs every request at INFO
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
-    cfg = yaml.safe_load(Path(args.config).read_text())
-    if args.device:
-        cfg["device"] = args.device
-    if args.seed is not None:
-        cfg["seed"] = args.seed
-    if args.quality:
-        if "quality" not in cfg["translator"]:
-            raise SystemExit(f"{args.config} has no translation presets; use configs/pipeline/final.yaml")
-        cfg["translator"]["quality"] = args.quality
+    cfg = apply_overrides(yaml.safe_load(Path(args.config).read_text()), args)
     seed = cfg.get("seed", 0)
     random.seed(seed)
     np.random.seed(seed)

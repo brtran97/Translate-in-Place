@@ -1,3 +1,6 @@
+# Parts of this file are adapted from LaMa (https://github.com/advimman/lama, commit 786f5936),
+# Copyright 2021 Samsung Research, licensed under the Apache License, Version 2.0; modified for this project
+# as described below. See NOTICE.
 """Training masks for Exp. 1 stage 2: C4's text masks and C3's area-matched random masks.
 
 Plan: plans/2026-12-09-stage2-train-split.md (local). Only the mask differs between C3 and C4:

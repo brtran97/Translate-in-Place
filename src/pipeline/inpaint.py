@@ -54,7 +54,8 @@ class LamaInpainter(Inpainter):
     def __init__(self, weights: str | Path, device: str = "cpu"):
         import torch
         if not Path(weights).exists():
-            raise FileNotFoundError(f"LaMa weights not found at {weights}. Run: python scripts/download_models.py")
+            raise FileNotFoundError(f"LaMa weights not found at {weights}. Run: python scripts/download_models.py "
+                                    "(with --finetuned for our C3/C4 models)")
         self.device = device
         model = torch.jit.load(str(weights), map_location="cpu").eval()
         self.forward_args = forward_arg_names(model)
@@ -134,7 +135,8 @@ def build_inpainter(cfg: dict, device: str = "cpu") -> tuple[Inpainter, dict]:
     if name == "lama":
         weights = cfg["weights"]
         if not Path(weights).exists():
-            raise FileNotFoundError(f"LaMa weights not found at {weights}. Run: python scripts/download_models.py")
+            raise FileNotFoundError(f"LaMa weights not found at {weights}. Run: python scripts/download_models.py "
+                                    "(with --finetuned for our C3/C4 models)")
         pinned = check_sha256_pin(cfg["sha256"]) if "sha256" in cfg else None
         digest = sha256_file(weights)  # checked before loading: an unverified file is never loaded
         if pinned is not None and pinned != digest:

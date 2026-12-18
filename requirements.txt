@@ -3,7 +3,7 @@ torch>=2.2
 torchvision>=0.17
 numpy
 opencv-python
-Pillow
+Pillow>=10.1                  # ImageFont.load_default(size=...) in the example sheet
 PyYAML
 python-dotenv
 tqdm
@@ -31,8 +31,9 @@ transformers
 sentencepiece
 peft
 accelerate
-# ctranslate2: deliberately not listed (decision log I-6). Only the pipeline's --quality fast / best need it,
-# together with MIT's manga-image-translator (third_party/); see README "Translation quality modes".
+# ctranslate2: deliberately not listed (decision log I-6). Only the pipeline's --quality fast needs it (and best,
+# if its fallback is set back to fast), together with MIT's manga-image-translator (third_party/);
+# see README "Translation quality modes".
 
 # Inpainting
 # big-lama TorchScript checkpoint: downloaded by scripts/download_models.py
@@ -45,9 +46,6 @@ sacrebleu
 # COMET is in requirements-comet.txt (separate env): it needs transformers<5, numpy<2, torchmetrics<0.11
 lpips
 torchmetrics[image]
-
-# Demo
-gradio
 
 # Dev
 pytest
