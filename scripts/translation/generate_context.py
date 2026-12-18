@@ -8,6 +8,12 @@ Both formats walk each book in reading order, so earlier bubbles already have an
         number falls back to the hymt3_ctx prompt for the missing bubbles.
   mix   control for page: the same numbered-page format, but each pseudo-page holds bubbles drawn at
         random from the whole book, with no background (format without the real content).
+  page_vis       page plus scene notes from the page image (scene_notes.py; image_context_plan.md).
+  page_vis_shuf  control for page_vis: the notes of a random other page of the same book.
+  page_g         page plus the chapter glossary of names and terms (glossary.py).
+  page_g_other   control for page_g: the glossary of another book.
+  page_gv        page_g plus picture hints: what is drawn, and notes on lines the drawing settles
+                 (visual_hints.py).
 Context crosses page boundaries, as in the hymt3_ctx experiment. Books run in parallel; within a book the
 requests are sequential. Rows are written for every translated bubble (scorable or not), merged into the
 candidate file so dev and held-out runs can share one system name.
@@ -18,6 +24,7 @@ candidate file so dev and held-out runs can share one system name.
 from __future__ import annotations
 
 import argparse
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -25,10 +32,14 @@ from pathlib import Path
 from src.data.openmantra import load_openmantra
 from src.experiments.translation.items import DATASET, DEV_BOOKS
 from src.experiments.translation.llm import chat, strip_reply
-from src.experiments.translation.prompts import (CTX, PAGE, PLAIN, background, one_line, page_prompt, pair,
-                                                 parse_numbered)
-from src.experiments.translation.store import write_candidates
+from src.experiments.translation.prompts import (CTX, PAGE, PLAIN, background, glossary_block, hints_block,
+                                                 one_line, page_prompt, pair, parse_numbered)
+from src.experiments.translation.store import RESEARCH, write_candidates
 from src.pipeline.translate import needs_translation
+
+NOTES = RESEARCH / "scene_notes"  # written by scripts/translation/scene_notes.py
+GLOSSARY = RESEARCH / "glossary"  # scripts/translation/glossary.py
+HINTS = RESEARCH / "visual_hints"  # scripts/translation/visual_hints.py
 
 HIST = ("[Background Information]\n{background}\n\nPlease translate the following text into English, taking the "
         "provided background information into consideration. Keep names, pronouns and forms of address "
@@ -99,7 +110,9 @@ class Runner:
             done.append((ja, en))
         return rows
 
-    def page(self, seq, use_background=True):
+    def page(self, seq, use_background=True, notes=None, extra=None):
+        """notes: None, or a function (page_id, todo) -> scene-notes dict for page_prompt.
+        extra: None, or a function (page_id, todo) -> background text blocks (glossary, picture hints)."""
         flat = [(pid, bid, ja) for pid, bubbles in seq for bid, ja in bubbles]
         index = {bid: k for k, (_, bid, _) in enumerate(flat)}
         done, rows = {}, []  # done: bubble_id -> en
@@ -110,7 +123,10 @@ class Runner:
             start = index[bubbles[0][0]]
             prev = ([(ja, done.get(bid, "")) for _, bid, ja in flat[max(0, start - self.k_prev):start]]
                     if use_background else [])
-            raw = self.ask(page_prompt([ja for _, ja in todo], prev), max_tokens=self.max_tokens * len(todo))
+            page_notes = notes(pid, todo) if notes else None
+            prompt = page_prompt([ja for _, ja in todo], prev, page_notes, extra(pid, todo) if extra else "")
+            raw = self.ask(prompt,
+                           max_tokens=self.max_tokens * len(todo))
             got = parse_numbered(raw, len(todo))
             for n, (bid, ja) in enumerate(todo):
                 en, issue = strip_reply(got[n]) if got[n] else ("", "missing_line")
@@ -143,6 +159,76 @@ class Runner:
                 k += n
         return self.page(pseudo, use_background=False)
 
+    def page_vis(self, seq):
+        """`page` plus scene notes from the page image (scripts/translation/scene_notes.py)."""
+        book = book_of(seq)
+        return self.page(seq, notes=lambda pid, todo: real_notes(book, pid, todo))
+
+    def page_vis_shuf(self, seq):
+        """Control for page_vis: the notes of a random other page of the same book (fixed seed), matched
+        to the bubbles by position."""
+        import random
+        book = book_of(seq)
+        pids = [pid for pid, _ in seq if (NOTES / book / f"{pid}.json").exists()]
+
+        def other(pid, todo):
+            rng = random.Random(f"vis_shuf/{book}/{pid}")
+            choices = [p for p in pids if p != pid]
+            if not choices:
+                return None
+            rec = json.loads((NOTES / book / f"{rng.choice(choices)}.json").read_text(encoding="utf-8"))
+            return {"scene": rec.get("scene"), "characters": rec.get("characters"),
+                    "bubbles": list(rec.get("bubbles", {}).values())[:len(todo)]}
+        return self.page(seq, notes=other)
+
+    def page_g(self, seq):
+        """`page` plus the chapter glossary (scripts/translation/glossary.py)."""
+        gloss = glossary_block(load_glossary(book_of(seq)))
+        return self.page(seq, extra=lambda pid, todo: gloss)
+
+    def page_g_other(self, seq):
+        """Control for page_g: the glossary of a different book (the next one, by name, that has one)."""
+        book = book_of(seq)
+        books = sorted(p.stem for p in GLOSSARY.glob("*.json"))
+        others = [b for b in books if b > book] + [b for b in books if b < book]
+        gloss = glossary_block(load_glossary(others[0])) if others else ""
+        return self.page(seq, extra=lambda pid, todo: gloss)
+
+    def page_gv(self, seq):
+        """`page_g` plus picture hints for the page (scripts/translation/visual_hints.py)."""
+        book = book_of(seq)
+        gloss = glossary_block(load_glossary(book))
+        return self.page(seq, extra=lambda pid, todo: gloss + hints_block(page_hints(book, pid, todo), len(todo)))
+
+
+def load_glossary(book: str) -> dict | None:
+    path = GLOSSARY / f"{book}.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def page_hints(book: str, pid: str, todo) -> dict | None:
+    """Picture hints of a page, with fixes renumbered to the page's numbered lines."""
+    path = HINTS / book / f"{pid}.json"
+    if not path.exists():
+        return None
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    pos = {bid: n for n, (bid, _) in enumerate(todo, 1)}
+    return {"scene": rec.get("scene"),
+            "fixes": [{"n": pos[bid], "hint": h} for bid, h in (rec.get("fixes") or {}).items() if bid in pos]}
+
+
+def book_of(seq) -> str:
+    return next(bid for _, bubbles in seq for bid, _ in bubbles).split("/")[0]
+
+
+def real_notes(book: str, pid: str, todo) -> dict | None:
+    path = NOTES / book / f"{pid}.json"
+    if not path.exists():
+        return None
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    return {"scene": rec.get("scene"), "characters": rec.get("characters"),
+            "bubbles": [rec.get("bubbles", {}).get(bid) for bid, _ in todo]}
+
 
 def merge_write(system: str, rows: list[dict], meta: dict) -> None:
     """Write rows into the candidate file, keeping rows of other books from earlier runs."""
@@ -163,7 +249,8 @@ def merge_write(system: str, rows: list[dict], meta: dict) -> None:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--name", default="hymt3")
-    parser.add_argument("--formats", nargs="+", default=["hist", "page"], choices=["hist", "page", "mix"])
+    parser.add_argument("--formats", nargs="+", default=["hist", "page"],
+                        choices=["hist", "page", "mix", "page_vis", "page_vis_shuf", "page_g", "page_g_other", "page_gv"])
     parser.add_argument("--books", nargs="*", default=list(DEV_BOOKS))
     parser.add_argument("--port", type=int, default=8091)
     parser.add_argument("--k-prev", type=int, default=4)

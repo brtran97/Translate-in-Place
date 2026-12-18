@@ -1,4 +1,4 @@
-﻿"""Blind page-level pairwise judging packets (plan: docs/translation_research/page_eval_plan.md).
+"""Blind page-level pairwise judging packets (plan: docs/translation_research/page_eval_plan.md).
 
 Every page of the held-out works; each comparison is a pair of systems shown as A/B in random order.
 Wave 2 is wave 1 with A/B swapped. Each packet holds a page at most once and mixes the comparisons.
@@ -23,7 +23,11 @@ EXTRA = {"b": [("hymt3_shuf", "hymt3_plain")],  # follow-up set: placebo vs. no 
          "dev": [("hymt3_page", "hymt3_ctx"), ("hymt3_hist", "hymt3_ctx")],
          # held-out confirmation of the page format, with a same-format random-content control
          "ho": [("hymt3_page", "hymt3_ctx"), ("hymt3_page", "hymt3_mix"), ("hymt3_mix", "hymt3_ctx")]}
-SET_BOOKS = {"dev": DEV_BOOKS}  # sets judged on other books than the held-out works
+EXTRA["vis"] = [("hymt3_page_vis", "hymt3_page"), ("hymt3_page_vis", "hymt3_page_vis_shuf")]  # image notes, dev
+EXTRA["gv"] = [("hymt3_page_gv", "hymt3_page"), ("hymt3_page_gv", "hymt3_page_g"),  # glossary + picture hints
+               ("hymt3_page_g", "hymt3_page")]
+EXTRA["gho"] = [("hymt3_page_g", "hymt3_page"), ("hymt3_page_g", "hymt3_page_g_other")]  # glossary, held-out
+SET_BOOKS = {"dev": DEV_BOOKS, "vis": DEV_BOOKS, "gv": DEV_BOOKS}  # sets judged on other books than the held-out works
 
 GUIDE = """# Page-level comparison, {name}
 

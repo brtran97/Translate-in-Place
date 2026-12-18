@@ -382,6 +382,25 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Held-out confirmation** (plan frozen before the run): on 84 pages, `hymt3_page` beats `hymt3_ctx` 49 / 19 (p = 0.0004). It also beats a control with the same format but random bubbles (`hymt3_mix`) 50 / 21 (p = 0.0008), while `hymt3_mix` vs `hymt3_ctx` is 26 / 37 (n.s.). So the gain comes from the page content, not the list format. `best` now uses `format: page`. `hymt3_page` is the teacher for re-distilling `fast`.
 **Report:** Experiments (exploratory follow-up).
 
+### E2-11: Page image as context through scene notes: no gain on dev
+**Date:** 2026-12-17 · **Decided by:** ButterJZ (test whether the image helps), run by Claude · **Source:** `docs/translation_research/image_context_plan.md`, `image_context_findings.md` (research only, not in the pipeline)
+**Decision:** `best` stays text-only (`hymt3_page`).
+- A local Qwen3-VL-8B wrote per-page scene notes: speakers, addressees, genders and references, from the numbered page image. The notes were added to the whole-page prompt.
+- On the 124 dev pages, judged blind, `hymt3_page_vis` vs `hymt3_page` is 44 / 50 (p = 0.61). Against the same prompt with another page's notes it is 41 / 48.
+- No held-out run.
+**Why:** the notes fix some pronouns when they are right, but the 8B vision model often misattributes speakers. Hy-MT3 follows wrong notes as readily as right ones.
+**Alternatives:** notes limited to scene, gender and names; confidence-filtered notes; a larger vision model (not run).
+**Report:** Experiments / Limitations (negative result).
+
+### E2-12: Picture hints and chapter glossary: hints no effect, glossary not confirmed on held-out
+**Date:** 2026-12-17 · **Decided by:** ButterJZ (asked for picture disambiguation plus a character table), run by Claude · **Source:** `docs/translation_research/image_context_plan.md` part 2, `image_context_findings.md` part 2 (research only, not in the pipeline)
+**Decision:** `best` stays `hymt3_page`. Neither picture hints nor the glossary is added.
+- Picture hints from Qwen3-VL-8B: 16 flags on 926 dev bubbles, none a real word-sense fix. `page_gv` vs `page_g` is 28 / 34 on dev (p = 0.53).
+- Glossary: `page_g` vs `page` is 52 / 26 on dev (p = 0.004), but 28 / 24 on held-out (p = 0.68). Against another book's glossary it is 36 / 22 (p = 0.087, not significant after Holm). The held-out run followed a plan frozen before it.
+**Why:** the glossary fixes name spellings that vary across pages. The dev drafts had many such names; the held-out drafts had few. The 8B model also misreads rare kanji names and lists the author credit as a character.
+**Alternatives:** a glossary from a stronger model or supplied by the user; a glossary only when drafts disagree (not run).
+**Report:** Experiments / Limitations (negative result).
+
 ---
 
 ## PL: Pipeline

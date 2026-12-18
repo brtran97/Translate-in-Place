@@ -54,9 +54,83 @@ def page_background(prev: list[tuple[str, str]]) -> str:
     return "\n".join(lines) + "\n\n"
 
 
-def page_prompt(texts: list[str], prev: list[tuple[str, str]]) -> str:
+def visual_notes(notes: dict | None, n_bubbles: int) -> str:
+    """Background block from scene notes (scripts/translation/scene_notes.py), for the page_vis format.
+
+    `notes` has "scene", "characters" and "bubbles", a list of n_bubbles entries (None when missing), in
+    the same order as the numbered lines.
+    """
+    if not notes:
+        return ""
+    chars = {}
+    lines = ["[Visual Notes]", "Automatic notes from the page image, written by a vision model. They may be "
+             "wrong; use them only as hints for speakers, pronouns and references."]
+    if notes.get("scene"):
+        lines.append(f"Scene: {one_line(notes['scene'])}")
+    for c in notes.get("characters") or []:
+        if not isinstance(c, dict) or not c.get("id"):
+            continue
+        name = c.get("name") if c.get("name") not in (None, "", "null", "unknown") else None
+        gender = c.get("gender") if c.get("gender") in ("male", "female") else None
+        chars[c["id"]] = name or c["id"]
+        desc = ", ".join(x for x in (name, gender, one_line(c.get("description") or "")) if x)
+        lines.append(f"{c['id']}: {desc}")
+    for n, b in enumerate(notes.get("bubbles") or [], 1):
+        if n > n_bubbles or not isinstance(b, dict):
+            continue
+        parts = []
+        if b.get("speaker") not in (None, "", "unknown"):
+            parts.append(f"speaker {b['speaker']}")
+        if b.get("addressee") not in (None, "", "unknown"):
+            parts.append(f"to {b['addressee']}")
+        if b.get("refers_to") not in (None, "", "null", "unknown"):
+            parts.append(f"refers to {one_line(str(b['refers_to']))}")
+        if parts:
+            lines.append(f"Line {n}: " + "; ".join(parts))
+    return "\n".join(lines) + "\n\n"
+
+
+def glossary_block(gloss: dict | None) -> str:
+    """Background block from a chapter glossary (scripts/translation/glossary.py): fixed English names/terms."""
+    if not gloss:
+        return ""
+    lines = []
+    for e in gloss.get("names") or []:
+        if not isinstance(e, dict) or not e.get("ja") or not e.get("en"):
+            continue
+        info = ", ".join(x for x in (e.get("gender") if e.get("gender") in ("male", "female") else None,
+                                     one_line(e.get("who") or "")) if x)
+        lines.append(f"- {one_line(e['ja'])} = {one_line(e['en'])}" + (f" ({info})" if info else ""))
+    for e in gloss.get("terms") or []:
+        if isinstance(e, dict) and e.get("ja") and e.get("en"):
+            lines.append(f"- {one_line(e['ja'])} = {one_line(e['en'])}")
+    if not lines:
+        return ""
+    return ("[Names and Terms]\nCharacters and terms of this chapter, with the English to use for them every "
+            "time:\n" + "\n".join(lines) + "\n\n")
+
+
+def hints_block(hints: dict | None, n_bubbles: int) -> str:
+    """Background block from picture hints (scripts/translation/visual_hints.py): what the drawing shows, and
+    notes for the lines whose meaning depends on it."""
+    if not hints:
+        return ""
+    lines = []
+    if hints.get("scene"):
+        lines.append(f"What the page shows: {one_line(hints['scene'])}")
+    for f in hints.get("fixes") or []:
+        if isinstance(f, dict) and isinstance(f.get("n"), int) and 1 <= f["n"] <= n_bubbles and f.get("hint"):
+            lines.append(f"Line {f['n']}: {one_line(str(f['hint']))}")
+    if not lines:
+        return ""
+    return "[Picture Notes]\nFrom the drawing on this page:\n" + "\n".join(lines) + "\n\n"
+
+
+def page_prompt(texts: list[str], prev: list[tuple[str, str]], notes: dict | None = None, extra: str = "") -> str:
+    """PAGE for these bubbles. `notes` (scene notes) and `extra` (ready-made background blocks) are optional."""
     lines = "\n".join(f"{n}. {one_line(t)}" for n, t in enumerate(texts, 1))
-    return PAGE.format(background=page_background(prev), n=len(texts), lines=lines)
+    return PAGE.format(background=page_background(prev) + extra + visual_notes(notes, len(texts)), n=len(texts),
+                       lines=lines)
 
 
 def parse_numbered(reply: str, n: int) -> list[str]:
