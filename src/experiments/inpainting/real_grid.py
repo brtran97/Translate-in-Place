@@ -188,17 +188,19 @@ def output_png(run: RealRun, row_key: tuple) -> Path:
     return run.path / "outputs" / mask / f"{page_name(dataset, book, int(page))}.png"
 
 
-def cache_file(run: RealRun, row_key: tuple) -> Path:
-    """The detector cache file the run read for this page (CachedDetector's layout: 4-digit page)."""
+def cache_file(rp: dict, run: RealRun, row_key: tuple) -> Path:
+    """The detector cache file the run read for this page (CachedDetector's layout: 4-digit page). The folder
+    comes from the real-page config in use, like the page images; the run's detector_cache_tag says which
+    cache it read."""
     dataset, book, page, _, _ = row_key
-    return (Path(run.config["real_pages"]["cache_dir"]) / "detector" / run.config["detector_cache_tag"]
+    return (Path(rp["cache_dir"]) / "detector" / run.config["detector_cache_tag"]
             / dataset / book / f"{int(page):04d}.npz")
 
 
-def needed_files(runs: list[RealRun], rows: list[Row]) -> list[str]:
+def needed_files(rp: dict, runs: list[RealRun], rows: list[Row]) -> list[str]:
     files = {_rel(r.path / "outputs" / "regions.jsonl") for r in runs}
     files |= {_rel(output_png(r, row.key)) for r in runs for row in rows}
-    files |= {_rel(cache_file(runs[0], row.key)) for row in rows if row.mask != "box"}  # box holes need no text mask
+    files |= {_rel(cache_file(rp, runs[0], row.key)) for row in rows if row.mask != "box"}  # box holes need no text mask
     return sorted(files)
 
 
@@ -276,7 +278,7 @@ def cmd_select(args: argparse.Namespace, argv: list[str]) -> dict[str, Path]:
     }
     paths["selection"].parent.mkdir(parents=True, exist_ok=True)
     paths["selection"].write_text(json.dumps(selection, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    paths["needed"].write_text("\n".join(needed_files(runs, rows)) + "\n", encoding="utf-8")
+    paths["needed"].write_text("\n".join(needed_files(rp, runs, rows)) + "\n", encoding="utf-8")
     return paths
 
 
@@ -347,10 +349,11 @@ def load_text_mask(path: Path, shape: tuple[int, int]) -> np.ndarray:
     return text.astype(np.uint8) * 255
 
 
-def rebuild_hole(run: RealRun, key: tuple, boxes: dict[str, list[int]], shape: tuple[int, int]) -> np.ndarray:
+def rebuild_hole(rp: dict, run: RealRun, key: tuple, boxes: dict[str, list[int]],
+                 shape: tuple[int, int]) -> np.ndarray:
     """The run's inference hole for this page and mask, checked against its per_page and per_region hole_px."""
     mode = key[4]
-    text = np.zeros((1, 1), np.uint8) if mode == "box" else load_text_mask(cache_file(run, key), shape)
+    text = np.zeros((1, 1), np.uint8) if mode == "box" else load_text_mask(cache_file(rp, run, key), shape)
     hole = page_hole(mode, [TextRegion(bbox=tuple(b)) for b in boxes.values()], text, shape)
     got, want = int(hole.sum()), int(run.pages[key[:3] + (mode,)]["hole_px"])
     if got != want:
@@ -449,7 +452,7 @@ def cmd_build(args: argparse.Namespace, argv: list[str]) -> dict[str, Path]:
     runs = check_selection(sel, rp)
     keys = [_row_key(r) for r in sel["rows"]]
     rows_obj = [Row(r["reason"], k) for r, k in zip(sel["rows"], keys)]
-    needed = needed_files(runs, rows_obj)
+    needed = needed_files(rp, runs, rows_obj)
     listed = paths["needed"].read_text(encoding="utf-8").splitlines() if paths["needed"].is_file() else None
     if listed != needed:
         raise ValueError(f"{paths['needed']} doesn't match the selection; rerun select")
@@ -474,7 +477,7 @@ def cmd_build(args: argparse.Namespace, argv: list[str]) -> dict[str, Path]:
         inp = bc.load_image(refs[row.page].image_path)
         boxes = regs[row.page + (row.mask,)]
         box = boxes[row.key[3]]
-        hole = rebuild_hole(runs[0], row.key, boxes, inp.shape[:2])
+        hole = rebuild_hole(rp, runs[0], row.key, boxes, inp.shape[:2])
         yyxx = crop_for(box, inp.shape[:2], args.pad)
         row_tiles = [_scored_box(outlined(inp, hole, yyxx, args.tile), box, yyxx, args.tile)]
         for r in runs:

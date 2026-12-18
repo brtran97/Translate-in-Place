@@ -254,7 +254,8 @@ def test_hole_matches_hole_px_and_bad_cache_fails(mock):
     regs = rg.page_regions(runs, keys)
     for k in keys:  # rebuild_hole checks per_page and per_region hole_px itself
         ref = rpg.resolve(mock["rp"], [{"dataset": k[0], "book": k[1], "page": int(k[2])}])[0]
-        hole = rg.rebuild_hole(runs[0], k, regs[k[:3] + (k[4],)], bc.load_image(ref.image_path).shape[:2])
+        hole = rg.rebuild_hole(mock["rp"], runs[0], k, regs[k[:3] + (k[4],)],
+                               bc.load_image(ref.image_path).shape[:2])
         assert int(hole.sum()) == int(runs[0].pages[k[:3] + (k[4],)]["hole_px"]) > 0
     assert {k[4] for k in keys} == {"pixel", "pixel_dil2", "box"} and {k[0] for k in keys} == set(rpg.DATASETS)
 
@@ -328,3 +329,21 @@ def test_box_row_shows_red_hole_and_blue_scored_box():
     is_blue = (both == np.array(rg.SCORED_RGB)).all(-1)
     assert is_red(red_only).any() and is_blue.any()
     assert (is_red(both) == is_red(red_only)).all()  # the blue box never covers the red ring
+
+
+def test_cache_folder_comes_from_the_config(mock):
+    """The cache folder follows the real-page config in use (like the page images), not the path the run
+    recorded; the run's detector_cache_tag still picks the cache."""
+    old = Path(mock["rp"]["cache_dir"])
+    new = old.with_name("cache_moved")
+    old.rename(new)
+    try:
+        rp = dict(mock["rp"], cache_dir=str(new))
+        Path(mock["cfg"]).write_text(yaml.safe_dump(rp))
+        paths = _select(mock, "--masks", "pixel", "--top", "1", "--random", "1")
+        npz = [p for p in paths["needed"].read_text().splitlines() if p.endswith(".npz")]
+        assert npz and all(p.startswith(str(new / "detector" / "stub")) for p in npz)
+        _build(mock)
+    finally:
+        new.rename(old)
+        Path(mock["cfg"]).write_text(yaml.safe_dump(mock["rp"]))
