@@ -1,5 +1,5 @@
 # Core
-torch>=2.2
+torch>=2.2,<2.16             # 2.16 removed torch.jit.load; every LaMa checkpoint here is TorchScript
 torchvision>=0.17
 numpy
 opencv-python

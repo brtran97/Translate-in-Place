@@ -43,7 +43,7 @@ NLLB is the default only because it is the one mode a fresh clone can run. **Goa
 | Default translator for newcomers | `nllb` (see below) | It's the only mode that runs from a fresh clone. |
 | README | Rewritten for a newcomer: summary, setup, a one-command quickstart, hardware notes, then the existing reproduction sections | Goal of the release. |
 | README image | One OpenMantra page run through the pipeline (`docs/img/example_sheet.jpg`), credited on the image | OpenMantra is CC BY-NC 4.0, which allows non-commercial sharing and adaptation with credit. This is the one exception to "never commit OpenMantra images". Nothing derived from Manga109 is shown, including our synthetic crops, whose art comes from Manga109. |
-| Dependencies | Version constraints (`constraints.txt`) from a fresh install that was tested end to end; comic-text-detector pinned to one commit; SHA-256 for the Comic Neue font; `gradio` and the empty `demo/` folder removed | Reproducible installs. The Gradio demo is future work (decision log P5). |
+| Dependencies | Version constraints (`constraints.txt`) from a fresh install that was tested end to end (Python 3.12+); torch capped below 2.16; comic-text-detector pinned to one commit; SHA-256 for the Comic Neue font; `gradio` and the empty `demo/` folder removed | Reproducible installs. The clean install pulled torch 2.16, which removed `torch.jit.load`, and every LaMa checkpoint is TorchScript. The Gradio demo is future work (decision log P5). |
 
 ## Changes to the translation part (Exp. 2)
 
