@@ -19,6 +19,7 @@ Most stages use pretrained models. The research value comes from two controlled 
 | `docs/decision_log.md` | Every decision, why, and how it shows up in the report; caveat index at the top | git |
 | `docs/exp1_findings.md` | Exp. 1 observations and results | git |
 | `docs/translation_research/` | Exp. 2 plans and findings (ButterJZ) | git |
+| `docs/public_release.md` | What the public release changed and why; open items for ButterJZ | git |
 | `README.md` | Setup and the commands to reproduce every experiment | git |
 | `plans/status.md` | **Live status:** done, in progress, blocked, next | local only |
 | `plans/YYYY-MM-DD-short-name.md` | One plan per task: Goal, Steps, Decisions, Status | local only |
@@ -82,7 +83,7 @@ Built from Manga109 so every example has exact ground truth: text-free native 51
 Rules:
 - **Split train/val/test by manga title**, never by patch, to prevent leakage.
 - Everything must be reproducible from a config file and a random seed.
-- **Never commit Manga109 or OpenMantra images to git.** Manga109's academic license likely restricts redistribution. We release the generation script, config, and seeds instead.
+- **Never commit Manga109 or OpenMantra images to git.** Manga109's academic license likely restricts redistribution. We release the generation script, config, and seeds instead. The one exception is the README image `docs/img/example_sheet.jpg`: an OpenMantra page (CC BY-NC 4.0, credited) run through the pipeline (decision log P6).
 - **Report caveat:** the art background labels (screentone, line art, dark fill) come from a rule-based classifier (66/74 = 89% agreement with hand labels); white_bubble is exact. See §3 and decision log S-9.
 
 ## Datasets and licenses
@@ -105,7 +106,7 @@ Full details (partitions, limits, torch pin, storage, packages): `docs/architect
 - Claude drives the cluster over `ssh -o BatchMode=yes explorer '<cmd>'` from the user's Mac: submit and monitor batch jobs, read logs, pull results. It can't use interactive shells (`srun --pty`, tmux), and it **asks before submitting jobs** (and before copying data or weights to the cluster).
 - The Explorer clone is for running, not committing: `git checkout -- notebooks/` before `git pull` there.
 - Long training must checkpoint and resume within 24 h (`courses-gpu`) or 8 h (`gpu`) jobs: use a serial job array (`--array=1-N%1`) and write checkpoints to the course folder, not `/scratch`.
-- **Student folders are deleted when the course ends**: copy final checkpoints/results off (HF Hub) before then.
+- **Student folders are deleted when the course ends**: copy final checkpoints/results off (HF Hub) before then. Done 2026-12-18 (E1-57): the exports are in the gated `brtran97/translate-in-place-lama`, the 9,000-step training state and the Slurm logs in the private `brtran97/translate-in-place-train-state`.
 
 ## Repo, git, and secrets
 
@@ -113,7 +114,7 @@ The repo is **private** while we work on it and will be made **public after the 
 
 Never commit:
 - Dataset images or annotations (Manga109, OpenMantra) or generated synthetic data
-- Model weights or checkpoints (GitHub rejects files over 100 MB, and Git LFS quotas are tight). Keep fine-tuned checkpoints in Explorer storage (`$TIP_HOME/checkpoints`); publish final ones to the Hugging Face Hub with a download script.
+- Model weights or checkpoints (GitHub rejects files over 100 MB, and Git LFS quotas are tight). Keep fine-tuned checkpoints in Explorer storage (`$TIP_HOME/checkpoints`); publish final ones to the Hugging Face Hub with a download script. C3/C4: gated Hub repo `brtran97/translate-in-place-lama`, fetched by `scripts/download_models.py --finetuned` (SHA-256 checked; E1-57).
 - API keys or tokens. Keys (e.g., for the LLM translation comparison) live in a `.env` file loaded at runtime.
 
 The required `.gitignore` entries are listed in `docs/architecture.md` §7. Start the root-level folders with `/`: a bare `data/` also matches `src/data/`.
@@ -122,10 +123,12 @@ Notebooks: strip outputs before committing (use `nbstripout`) to keep diffs clea
 
 Workflow: short-lived branches with pull requests so both partners review each other's code; pull before starting work. Phases map to GitHub Milestones with one issue per task.
 
-Before making the repo public:
-1. Search the full history for API keys, tokens, images, and weights; scrub anything found.
-2. Make sure the README has setup and reproduction instructions for every experiment.
-3. Only use our own synthetic examples or license-permitted small excerpts as README/demo images.
+Before making the repo public (**all done 2026-12-18**; decision log I-7, P6; `docs/public_release.md`):
+1. Search the full history for API keys, tokens, images, and weights; scrub anything found. Done: nothing found in any commit, PR ref, issue or comment, so nothing was rewritten (I-7).
+2. Make sure the README has setup and reproduction instructions for every experiment. Done: a newcomer quickstart, verified in a fresh clone, plus the per-experiment sections.
+3. Only use our own synthetic examples or license-permitted small excerpts as README/demo images. Done: one credited OpenMantra page (CC BY-NC 4.0), nothing derived from Manga109.
+
+The code is Apache-2.0 (`LICENSE`, `NOTICE`); `docs/img/` and quoted dialogue are carved out (P6).
 
 If a collaborator uses Codex, copy this file to `AGENTS.md` so both tools share the same context.
 
