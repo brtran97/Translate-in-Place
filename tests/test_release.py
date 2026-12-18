@@ -157,6 +157,19 @@ def test_sidecar_pin_is_case_insensitive(tmp_path):
     p = tmp_path / "s.json"
     p.write_text(json.dumps({"sha256": "AB" * 32}), encoding="utf-8")
     assert dm.sidecar_names(p, "ab" * 32) and not dm.sidecar_names(tmp_path / "missing.json", "ab" * 32)
+    for bad in ('{"sha256": "ab', "[1, 2]", ""):          # truncated, not a dict, empty: treated as missing
+        p.write_text(bad, encoding="utf-8")
+        assert not dm.sidecar_names(p, "ab" * 32)
+
+
+def test_corrupt_local_sidecar_is_fetched_again(fake_hub):
+    dm, _hub, calls = fake_hub
+    dm.fetch_finetuned("final", repo_id="x/y")
+    side = Path(dm.FINETUNED["final"][0][1][:-3] + ".json")
+    side.write_text('{"sha2', encoding="utf-8")
+    calls.clear()
+    dm.fetch_finetuned("final", repo_id="x/y")
+    assert calls == [dm.FINETUNED["final"][0][0][:-3] + ".json"] and dm.sidecar_names(side, dm.config_pin(dm.FINETUNED["final"][0][2]))
 
 
 def test_fetch_finetuned_all_adds_step4000(fake_hub):

@@ -137,7 +137,10 @@ def sidecar_names(path: Path, pin: str) -> bool:
     import json
     if not path.exists():
         return False
-    return str(json.loads(path.read_text(encoding="utf-8")).get("sha256", "")).lower() == pin
+    try:
+        return str(json.loads(path.read_text(encoding="utf-8")).get("sha256", "")).lower() == pin
+    except (ValueError, AttributeError):  # truncated/corrupt JSON (JSONDecodeError, UnicodeDecodeError) or not a dict
+        return False
 
 
 def fetch_finetuned(which: str, repo_id: str = HF_REPO) -> None:

@@ -107,7 +107,7 @@ In `best`, a page line that is missing or not English is translated again on its
 
 The distilled Sugoi weights are not committed. Rebuild them with `scripts/translation/distill_teacher.py` and then `scripts/translation/train_sugoi.py` (see `docs/translation_research/findings.md`).
 
-The `fast` and `best` translators need `ctranslate2` and MIT's manga-image-translator (`third_party/`). Neither is in `requirements.txt`, on purpose (decision log I-6): `pip install ctranslate2` alone doesn't make `fast` run, and `nllb` needs nothing extra. Context only reaches across bubbles on the same page. CTranslate2's wheels need CUDA 12's cuBLAS. If that library is missing (for example, a torch build that ships only CUDA 13), `fast` warns and runs on the CPU, which is fast enough at under 1 s per page.
+The `fast` translator needs `ctranslate2` and MIT's manga-image-translator (`third_party/`). Neither is in `requirements.txt`, on purpose (decision log I-6): `pip install ctranslate2` alone doesn't make `fast` run. `nllb` needs nothing extra, and `best` needs only the running llama.cpp server (its fallback is `nllb`; with `fallback: fast` it would need what `fast` needs). Context only reaches across bubbles on the same page. CTranslate2's wheels need CUDA 12's cuBLAS. If that library is missing (for example, a torch build that ships only CUDA 13), `fast` warns and runs on the CPU, which is fast enough at under 1 s per page.
 
 Tests: `pytest tests` runs the CPU tests in about 1 s. `RUN_SLOW=1 pytest tests` adds a run with the real models.
 
