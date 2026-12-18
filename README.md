@@ -245,6 +245,8 @@ Everything is in `docs/translation_research/`:
 - `findings.md`: per-bubble blind grading of all systems, and the distillation.
 - `context_subsets_findings.md`: which bubbles need context, and whether context helps on them.
 - `page_eval_findings.md`: blind page-level comparison, where real context beats shuffled context.
+- `context_formats_findings.md`: whole-page translation, the format `best` uses (confirmed on held-out).
+- `image_context_findings.md`: the page image as context (scene notes, picture hints, a chapter glossary). Research only: none of it helped reliably, and the pipeline does not use it.
 
 The scripts are in `scripts/translation/`. Candidates, judging packets and grades contain OpenMantra text and stay local; only aggregate tables in `results/translation/research/tables/` are committed.
 
