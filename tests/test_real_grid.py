@@ -41,9 +41,12 @@ def test_gap_ranking_ties_and_integer_ids():
         ("bk", 4, 1, "pixel"): (9, 0, 9, 0),     # largest gap
         ("bk", 5, 1, "pixel"): (9, 0, 0, 0),     # gap 0: never a gap row
         ("bk", 6, 2, "pixel"): (9, 0, 0, 3),     # negative gap
+        ("bk", 7, 10, "pixel"): (5, 0, 3, 0),    # same page, gap and letters_in: region 2 before 10
+        ("bk", 7, 2, "pixel"): (5, 0, 3, 0),
     })
     rows = rg.select_rows(regions, ("b", "c"), "openmantra", ["pixel"], top=10, random_n=0, seed=0)
-    assert [r.key[2] for r in rows] == ["4", "3", "2", "10"]
+    assert [r.key[2] for r in rows] == ["4", "3", "2", "10", "7"]
+    assert rows[-1].key[3] == "2"  # one region per page: region 10 of page 7 is skipped
     assert all(r.reason == "gap" for r in rows)
     # the pair is named, not taken from the run order
     rows_ab = rg.select_rows(regions, ("c", "b"), "openmantra", ["pixel"], top=10, random_n=0, seed=0)
@@ -105,7 +108,7 @@ def _select(m, *extra):
 
 
 def _build(m, *extra):
-    argv = ["build", "--config", m["cfg"], "--out-dir", m["out"], "--name", "t", "--tile", "64", *extra]
+    argv = ["build", "--out-dir", m["out"], "--name", "t", "--tile", "64", *extra]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return rg.cmd_build(rg.build_parser().parse_args(argv), argv)
@@ -191,9 +194,20 @@ def test_frozen_page_list_and_debug(mock):
     _build(mock)
 
 
+def test_masks_must_be_distinct_and_present(mock):
+    for bad in ("pixel,pixel", ","):
+        with pytest.raises(ValueError, match="--masks"):
+            _select(mock, "--masks", bad)
+
+
 def test_tracked_output_path_is_refused(mock):
     argv = ["select", "--config", mock["cfg"], "--runs", *mock["runs"], "--out-dir", str(REPO / "docs"),
             "--name", "never_written"]
     with pytest.raises(PermissionError):
         rg.cmd_select(rg.build_parser().parse_args(argv), argv)
     assert not list((REPO / "docs").glob("never_written*"))
+    tracked = REPO / "docs"  # build checks its output paths before reading anything
+    argv = ["build", "--out-dir", str(tracked), "--name", "t"]
+    with pytest.raises(PermissionError):
+        rg.cmd_build(rg.build_parser().parse_args(argv), argv)
+    assert not list(tracked.glob("t.*"))

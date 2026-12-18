@@ -330,7 +330,7 @@ python -m src.experiments.inpainting.qual_grid --help    # all selection options
 ```bash
 python -m src.experiments.inpainting.real_grid select --name f3_real_pages     # rows + results/debug/real_grid/f3_real_pages.needed.txt
 rsync -a --files-from=results/debug/real_grid/f3_real_pages.needed.txt \
-    xfer:/courses/CS7150.202710/students/<user>/Translate-in-Place/ ./          # read-only copy of ~20 files
+    <user>@xfer.discovery.neu.edu:/courses/CS7150.202710/students/<user>/Translate-in-Place/ ./   # read-only, ~20 files
 python -m src.experiments.inpainting.real_grid build --name f3_real_pages      # results/debug/real_grid/f3_real_pages.png + .json
 python -m src.experiments.inpainting.real_grid select --help                   # --gap, --masks, --top, --random, --debug
 ```

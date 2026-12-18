@@ -223,6 +223,8 @@ def cmd_select(args: argparse.Namespace, argv: list[str]) -> dict[str, Path]:
     if len(gap) != 2 or gap[0] == gap[1]:
         raise ValueError(f"--gap needs two different run names A,B, got {args.gap!r}")
     masks = [m.strip() for m in args.masks.split(",") if m.strip()]
+    if not masks or len(set(masks)) != len(masks):
+        raise ValueError(f"--masks needs one or more different inference masks, got {args.masks!r}")
     bad = [m for m in masks if m not in runs[0].config["inference_masks"]]
     if bad:
         raise ValueError(f"unknown --masks {bad}; the runs have {', '.join(runs[0].config['inference_masks'])}")
@@ -445,12 +447,13 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("select", "build"):
         p = sub.add_parser(name)
-        p.add_argument("--config", default=DEFAULT_CONFIG, help="real-page config (page list, dataset roots)")
         p.add_argument("--name", default=None, help="file stem under --out-dir (default real_grid; debug with --debug)")
         p.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR), help="must be gitignored")
         p.add_argument("--debug", action="store_true",
                        help="select: 1 gap + 1 random row per mask, frozen page list not required; name 'debug'")
     s = sub.choices["select"]
+    s.add_argument("--config", default=DEFAULT_CONFIG,
+                   help="real-page config (page list, dataset roots); build reuses the one recorded here")
     s.add_argument("--runs", nargs="+", default=list(DEFAULT_RUNS), help="real_pages run folders, one column each")
     s.add_argument("--gap", default=",".join(DEFAULT_GAP), help="A,B: rank by letters_out(A) - letters_out(B)")
     s.add_argument("--dataset", default="openmantra", choices=DATASETS)
