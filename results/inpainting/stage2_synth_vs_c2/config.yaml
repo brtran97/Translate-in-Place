@@ -1,0 +1,16 @@
+runs:
+- results/inpainting/community_lama
+- results/inpainting/c3
+- results/inpainting/c4
+out: results/inpainting/stage2_synth_vs_c2
+n_boot: 10000
+seed: 0
+ci_level: 0.95
+unit: Manga109 page (book, page), resampled within each background type
+metrics:
+- mae
+- psnr
+- ssim
+- lpips
+psnr: group PSNR from the group's mean MSE
+multiple_comparisons: none

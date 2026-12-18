@@ -46,6 +46,9 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 | E1-37, E1-49 | H3 on real pages uses the residual score on the pixel and box masks; a low box score only rules out text-like marks (Telea scores low with smears). The optional human rating wasn't done (E1-49), so real-page fill quality is shown only qualitatively. |
 | E1-48 | C5 (text-mask fine-tuning of the community model) wasn't run: whether it helps a model already adapted to manga is untested. |
 | E1-40 | Stage 2 settings weren't swept: upstream-derived defaults (fp32, D BatchNorm in train mode), learning rate chosen between two values on 2k-step C3 pilots (val only), fixed step budget with the final export evaluated; tuned on C3, reused for C4. |
+| E1-53 | The C3/C4 vs. community-model comparison was added after the main results were known (secondary, post hoc). |
+| E1-54 | Telea's dark-fill lead split by flatness: the split was chosen after the outputs were seen (post hoc). |
+| P5 | Each stage was evaluated in isolation; how detection and OCR errors propagate through the full pipeline was not measured. |
 | I-4 | Stage 2 GPU training isn't bit-exact (cuDNN nondeterminism); the data order and masks are seeded and identical for C3 and C4. |
 | E2-3, E2-9 | Translation quality is judged by an LLM (blind, both A/B orders), not by people. |
 | E2-8 | Context-need subsets are post hoc on an already graded held-out set (exploratory). |
@@ -72,6 +75,31 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 **Decision:** after PR #31, CLAUDE.md's "Core experiment 2" section no longer restates the design. It points to the E2 and PL-0 entries here, to `docs/translation_research/` and to the README's "Translation quality modes". The original plan (NLLB/mBART with k = 0/2/4 previous bubbles, scored by BLEU/chrF/COMET) is out of date: ButterJZ's blind pooled LLM grading (E2-3) and later entries are the current design. `docs/architecture.md` stays scoped to Exp. 1, the synthetic dataset and the shared pipeline, and points to his docs for Exp. 2.
 **Why:** Exp. 2's design is ButterJZ's (P2), and two copies of it would drift apart. architecture.md was written for the text-removal side.
 **Report:** Not reported.
+
+### P4: Report format and structure
+**Date:** 2026-12-17 · **Decided by:** brtran97 · **Source:** Exp. 1 write-up plan `2026-12-17-exp1-writeup.md` (local)
+**Decision:**
+- NeurIPS single-column template with no page limit. This replaces the "6–8 pages, IEEE/NeurIPS" first planned (CLAUDE.md, Milestones).
+- Exp. 1's section:
+  - a short related-work paragraph;
+  - Method with a **Metrics** paragraph: each metric's full name, what it measures and which direction is better, without formulas;
+  - Results as run-in paragraphs per hypothesis, each difference with its 95% paired interval;
+  - Limitations framed as what the comparison shows.
+- Appendix sections, not a list: full synthetic tables, the background count, fine-tuning details, the secondary C2 comparison.
+- Each partner writes an "Individual reflections" section. There is no member-contributions section built from the commit history.
+
+**Why:** the course's example report from the same term uses this layout. The example reports explain metrics at this level, and the course sets no page limit.
+**Report:** Not reported (it is the report's layout).
+
+### P5: Scope at submission: stages evaluated in isolation; Gradio demo is future work
+**Date:** 2026-12-18 · **Decided by:** brtran97 · **Source:** discussion during the Exp. 1 write-up
+**Decision:**
+- **No stage-by-stage error attribution across the whole pipeline.** Each experiment isolates its own stage. Exp. 1 compares inpainters on the same masks: exact synthetic masks, or one fixed detector, with the same detector and OCR scoring every method on real pages. Exp. 2 is evaluated apart from detection and inpainting (E2 entries).
+- **The Gradio demo** planned for week 4 is not part of the submission. It is listed as future work.
+- **The 20-minute presentation** has been given.
+
+**Why:** the experiments were split so that errors from detection and OCR don't enter either comparison. An end-to-end attribution would measure a different question, and the time goes to the report.
+**Report:** Limitation: "each stage was evaluated in isolation; how detection and OCR errors propagate through the full pipeline was not measured". Future work: the interactive demo.
 
 ---
 
@@ -856,6 +884,63 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Why:** E1-26's rule (a stated, reproducible selection); the random rows keep the figure from reading as typical. One region per page avoids rows from the same page.
 **Alternatives:** the hand-check tile (box + 24 px pasted into a white square; leaves wide blank strips for tall or wide boxes); Manga109 pages; selection by eye (rejected).
 **Report:** Experiments (F3 caption: the rule, the direction counts, the outline note, OpenMantra credit with "cropped and inpainted").
+**Update (PR #30, 2026-12-17):** the drawing changed, not the rule. The input tile now outlines the true hole in red (rebuilt from the run's detector cache and checked against `hole_px`) and the scored region in blue, and rows are labelled tight mask / box mask.
+
+### E1-51: Figure 1 (tight mask) rows selected by big-lama's failure
+**Date:** 2026-12-17 · **Decided by:** brtran97 · **Source:** Exp. 1 write-up plan (local); figure sidecar `F1_tight_mask.json`
+**Decision:** the report's tight-mask figure shows the two white-bubble and the two dark-fill test crops with the largest C1 MAE inside E under the tight pixel mask (`MeteoSanStrikeDesu_081_00`, `Nekodama_051_00`, `HisokaReturns_002_01`, `MeteoSanStrikeDesu_039_00`). Columns: input, target, C1, C3, C4. It replaces stage 1's tight-mask figure (C1 and C2 only) and the earlier idea of rows from the "C4 best" sheet.
+**Why:** selecting by C1's failure, not by C4's result, keeps the rule from flattering C4. One figure shows both the ghost-text failure and how the fine-tuned models respond to it.
+**Report:** Figure 1 caption states the rule (E1-26).
+
+### E1-52: Figure 2 (C2's stray marks): box mask only, four bubbles from the marks sheet
+**Date:** 2026-12-17 · **Decided by:** brtran97 · **Source:** Exp. 1 write-up plan (local); figure sidecar `F2_c2_stray_marks.json`
+**Decision:**
+- Figure 2 shows rows 1, 3, 4 and 5 of `c2_bubble_marks`: the 12 white bubbles with the largest C2 − C1 box-mask LPIPS gap. Row 2 (`Nekodama_045_00`) is left out as a near-duplicate.
+- Box mask only. The caption adds that the marks also appear with the dilated mask, on partly different bubbles (mean bubble LPIPS 0.054 dilated, 0.061 box).
+- The caption says "four white bubbles with a large C2\* − C1 LPIPS gap" and doesn't give the reason for the omitted row.
+
+**Why:** a single mask keeps the figure small. The sentence on the dilated mask stops it from suggesting that dilation fixes the marks (`docs/exp1_findings.md`, "the marks are erratic across masks").
+**Report:** Figure 2 caption.
+
+### E1-53: Secondary comparison: C3 and C4 against the community model (post hoc)
+**Date:** 2026-12-17 · **Decided by:** brtran97 · **Source:** Exp. 1 write-up plan (local); `results/inpainting/stage2_{synth,real}_vs_c2/`
+**Decision:**
+- Paired page bootstraps of C3 and C4 against C2 on the synthetic split (every metric, mask and background) and on real pages (residual ratio): 10,000 replicates, seed 0, Mac CPU, the same `compare` tools as stage 2.
+- Reported as a secondary result: one paragraph in Results, every cell in the appendix.
+
+**Why:** readers will ask whether fine-tuning beats the off-the-shelf manga model that translation tools already use. The question was added after the main results were known, so it is not a pre-set hypothesis. Showing every cell, including those where C2 wins (screentone, line art), guards against quoting only favourable ones.
+**Report:** Results (secondary paragraph), Appendix (full table), Caveat (post hoc; C2's training data is undocumented, E1-3).
+
+### E1-54: Telea on dark fill, split by how flat the art under the hole is (post hoc)
+**Date:** 2026-12-18 · **Decided by:** brtran97 · **Source:** Exp. 1 write-up (user's observation from the figures); `src/experiments/inpainting/flatness.py`, `results/inpainting/telea_flatness/`
+**Decision:** report that Telea's lead over big-lama on dark fill with the tight mask sits on flat backgrounds.
+- **Flatness:** the standard deviation of the clean target's grey levels inside the hole.
+- **Split:** the 38 crops split at the median flatness, with the near-uniform ones (std < 4) counted separately; Spearman's rho relates flatness to the LPIPS gap.
+- **Result:** Telea is better on all 11 near-uniform crops and on 17 of the 19 flattest, but on only 6 of the other 19. Mean LPIPS Telea / C1 is 0.307 / 0.427 on the flat half and 0.215 / 0.187 on the other. rho −0.64 (p 1.4×10⁻⁵).
+
+**Why:** the average alone ("Telea is better on dark fill": 0.261 vs. 0.307, winning on 23 of 38) misdescribes typical outputs. Where the art has edges or shading, Telea's smears look far worse than LaMa's fills. The split was chosen after the outputs had been seen.
+**Report:** Results (zero-shot paragraph), Caveat (post hoc).
+
+### E1-55: Figure credits
+**Date:** 2026-12-17 · **Decided by:** brtran97 · **Source:** Exp. 1 write-up plan (local); `plans/report/figures/CREDITS.md` (local)
+**Decision:**
+- Manga109 pages in figures credit each title's author ("courtesy of …") with the name as the official Manga109 source lists it, in Japanese, and cite Manga109.
+- OpenMantra pages credit the dataset (Hinami et al., AAAI 2021), CC BY-NC 4.0, noting that the pages are cropped and inpainted.
+
+**Why:** Manga109's license requires the author credit (CLAUDE.md, Datasets and licenses). Giving the names as the source lists them avoids romanization errors.
+**Report:** every figure caption. LaTeX needs CJK support for the names.
+
+### E1-56: H4 is reported against its pre-set wording
+**Date:** 2026-12-17 · **Decided by:** brtran97 · **Source:** Exp. 1 write-up plan (local)
+**Decision:** Methods states H4 as fixed before training ("the best inference mask depends on the model"). Results reports what was found: "the best mask depends on the background more than on the model".
+- The dilated mask is best on average for LaMa.
+- On screentone and line art every method scores better with the tight mask.
+- On white bubbles the tight mask is far worse.
+- The model matters on dark fill, where C4 gains half as much from dilation as C1–C3.
+- The blind real-page hand-check ranks the masks the same way: visible marks on 25% / 59% / 71% of dilated / tight / box tiles.
+
+**Why:** rewording the hypothesis after the fact would hide that the result only partly matches it.
+**Report:** Results (H4 paragraph).
 
 ## E2: Experiment 2, translation (ButterJZ)
 
