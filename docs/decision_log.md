@@ -835,6 +835,18 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Why:** labeling time goes to the write-up. The H3 result on the score is already clear on all four pre-set tests (C4 − C3 between −1.45 and −2.96 points, all significant).
 **Report:** Limitation: the real-page result shows that C4 leaves less text-like residue, not that its fills look better. Fill quality is measured on the synthetic set only (E1-28).
 
+### E1-50: The real-page figure's rows: largest C3 − C4 gap plus a random draw, one region per page
+**Date:** 2026-12-17 · **Decided by:** brtran97 · **Source:** plan `2026-12-17-real-page-grid.md` (two reviews), `src/experiments/inpainting/real_grid.py`
+**Decision:**
+- Report figure F3 shows real **OpenMantra** regions (not Manga109: no author lookup, and the detector was trained partly on Manga109-s, D-4) as input | C1 | C3 | C4, with each output's letters left / letters in from `per_region.csv` and no OCR text.
+- Rows, fixed before any output image was looked at: per inference mask (pixel, then box), the **2** regions with the largest positive letters_out(C3) − letters_out(C4) (ties: more letters_in, then book, page, region id as integers); then per mask **1** seed-0 random region among those with letters_in > 0; **at most one region per page across the figure**.
+- Tiles use `qual_grid`'s square crop around the detector box (32 px pad, 256 px), as in the synthetic figures. The box is outlined on the input tile: on box rows it is the hole, on pixel rows only the scored region (the hole is the detector's text mask inside it).
+- The gap rows favour C4 by construction; the caption also gives the direction counts over all 1,599 OpenMantra regions: C4 leaves fewer letters than C3 in 43 regions vs. 4 (pixel) and 60 vs. 8 (box). The random rows show the typical case: all three models leave 0 letters on ~94% of regions with text.
+
+**Why:** E1-26's rule (a stated, reproducible selection); the random rows keep the figure from reading as typical. One region per page avoids rows from the same page.
+**Alternatives:** the hand-check tile (box + 24 px pasted into a white square; leaves wide blank strips for tall or wide boxes); Manga109 pages; selection by eye (rejected).
+**Report:** Experiments (F3 caption: the rule, the direction counts, the outline note, OpenMantra credit with "cropped and inpainted").
+
 ## E2: Experiment 2, translation (ButterJZ)
 
 *Owner: ButterJZ. The entries below are the original plan as recorded in CLAUDE.md; the owner updates or supersedes them.*
