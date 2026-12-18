@@ -323,6 +323,20 @@ python -m src.experiments.inpainting.qual_grid --help    # all selection options
 - **Output:** `results/debug/qual_grid/<name>.png`, plus a `.json` sidecar. The sidecar holds the command, the commit, the runs and their SHA-256, every shown score, the selection rule and the Manga109 titles shown.
 - **License:** the crops come from Manga109, so the script refuses any output path that git would track. Figures stay local. A figure used in the report credits each title's author ("courtesy of [Author]"; the sidecar lists the titles) and cites Manga109. Its caption states the selection rule, e.g. "the 12 bubbles where C2 trails C1 most", so selected cases aren't read as typical ones.
 
+#### Real-page figure (C1 | C3 | C4 on the same real regions)
+
+`real_grid` shows real OpenMantra regions after each real-page run, with "letters left / letters in" from `per_region.csv` under each tile and no OCR text. Rows follow a fixed rule (decision log E1-50): per inference mask, the 2 regions with the largest positive C3 − C4 gap in letters left, then 1 seed-0 random region with text, at most one region per page. The output pages live on Explorer, so `select` (CSVs only) writes the list of files `build` needs:
+
+```bash
+python -m src.experiments.inpainting.real_grid select --name f3_real_pages     # rows + results/debug/real_grid/f3_real_pages.needed.txt
+rsync -a --files-from=results/debug/real_grid/f3_real_pages.needed.txt \
+    <user>@xfer.discovery.neu.edu:/courses/CS7150.202710/students/<user>/Translate-in-Place/ ./   # read-only, ~20 files
+python -m src.experiments.inpainting.real_grid build --name f3_real_pages      # results/debug/real_grid/f3_real_pages.png + .json
+python -m src.experiments.inpainting.real_grid select --help                   # --gap, --masks, --top, --random, --debug
+```
+
+`select` refuses runs that weren't made on the frozen page list (except with `--debug`); `build` refuses if the runs or their counts changed since `select`, if a needed file is missing, or if the three runs' region boxes disagree. Like `qual_grid`, it only writes to gitignored paths. A figure used in the report credits OpenMantra (Hinami et al., AAAI 2021; CC BY-NC 4.0, noting the pages are cropped and inpainted).
+
 #### Evaluating C3 and C4 (stage 2, step 5)
 
 C3 and C4 are scored exactly like C1: `configs/inpainting/c3.yaml` and `c4.yaml` equal `big_lama.yaml` except for `run_name`, the weights (each training run's final TorchScript export, `checkpoints/stage2/train_c{3,4}/export/train_c{3,4}.pt`) and the SHA-256 pin (`tests/test_stage2_eval.py` checks this). Both run on a P100 and are compared with stage 1's C1 runs (`big_lama`, `big_lama_real`), which aren't rerun.
