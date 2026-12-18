@@ -14,7 +14,9 @@ ocr:
   model: kha-white/manga-ocr-base
 
 translator:             # translation presets (Experiment 2); --quality picks one
-  quality: fast         # fast | best | nllb
+  # Public release (docs/public_release.md): the default is nllb, the only preset that runs from a fresh clone
+  # (fast needs the local-only distilled Sugoi). Exp. 2's own runs used quality: fast.
+  quality: nllb         # fast | best | nllb
   fast:                 # distilled Sugoi (276M, CTranslate2): 85% acceptable, same speed as stock Sugoi
     name: sugoi
     model_dir: models/sugoi_ft/noctx   # local only; rebuild with distill_teacher.py + train_sugoi.py
@@ -27,7 +29,9 @@ translator:             # translation presets (Experiment 2); --quality picks on
     # k_next and workers apply to the bubble prompt, also used for page lines that come back invalid
     k_next: 2
     workers: 8
-    fallback: fast      # replies that fail validation twice
+    # Replies that fail validation twice. Exp. 2's runs used fast (2 of 626 held-out bubbles fell back);
+    # the public default is nllb, because the fallback is loaded with best and fast is local only.
+    fallback: nllb
   nllb:                 # the proposal's baseline
     name: nllb
     model: facebook/nllb-200-distilled-600M

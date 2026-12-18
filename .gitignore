@@ -257,3 +257,7 @@ scripts/hpc/config.local.sh
 # Translation research: candidates, judging packets and grades contain OpenMantra text (CC BY-NC); only aggregate tables are committed
 /results/translation/research/*
 !/results/translation/research/tables/
+# Local-only Exp. 1 checks: CUDA smoke tests, real-page tuning runs, per-region CSVs of the background-count variants
+/results/inpainting/*_cuda_smoke/
+/results/inpainting/*_real_tune/
+/results/inpainting/background_count_*/per_region.csv

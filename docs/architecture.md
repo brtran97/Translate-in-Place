@@ -28,10 +28,11 @@ How the project is built and the facts behind it: code layout, datasets, the syn
 ```
 translate-in-place/
 ├── CLAUDE.md
+├── LICENSE, NOTICE           # Apache-2.0; NOTICE credits the code adapted from LaMa
 ├── README.md                  # setup + how to reproduce every experiment
 ├── requirements.txt
 ├── plans/                     # gitignored, local only: status.md (live status) + per-task plans
-├── docs/                      # architecture.md (this file), decision_log.md (all decisions + report relevance), exp1_findings.md, partner's notes
+├── docs/                      # architecture.md (this file), decision_log.md (all decisions + report relevance), exp1_findings.md, public_release.md, partner's notes; img/ (README image)
 ├── configs/                   # YAML configs for data generation and each experiment
 │   ├── data/manga109.yaml     # dataset root, split ratios/seed, keep-out margin
 │   └── pipeline/baseline.yaml # models, mask mode, inpainter, typesetting, demo page selection
@@ -40,7 +41,7 @@ translate-in-place/
 ├── data/                      # gitignored: raw datasets, generated data
 ├── checkpoints/               # gitignored: model weights
 ├── src/
-│   ├── pipeline/              # detect, order, ocr, translate, masks, inpaint, typeset, run_pipeline.py
+│   ├── pipeline/              # detect, order, ocr, translate, masks, inpaint, typeset, run_pipeline.py, example_sheet.py
 │   │                          #   each stage is an interface (TextDetector, OCR, Translator, Inpainter)
 │   │                          #   so the experiments swap backends without touching the runner
 │   ├── data/
@@ -54,7 +55,6 @@ translate-in-place/
 │   └── eval/                  # metrics: image metrics, residual-text score, MT metrics
 ├── notebooks/                 # Open OnDemand (Explorer) notebooks that call into src/
 ├── results/                   # metric tables (CSV/JSON) and figures; small files only
-├── demo/                      # Gradio app
 └── tests/                     # small CPU tests for data generation and metrics
 ```
 
@@ -134,11 +134,11 @@ Rules:
   - `sacrebleu`; `unbabel-comet` lives in a **separate env** (`requirements-comet.txt`): COMET 2.2.x pins transformers<5, numpy<2, torchmetrics<0.11, which conflict with the main env. COMET scoring runs as its own step on saved translations.
   - `lpips`, `torchmetrics` (SSIM, FID)
   - `opencv-python`, `Pillow`, `numpy`
-  - `gradio` (demo)
 
 ## 6. Models, checkpoints and training code
 
-- `python scripts/download_models.py --datasets` fetches comic-text-detector (cloned into `third_party/`, GPL-3.0, never vendored), its weights and big-lama into `checkpoints/`, the community manga LaMa (Sanster's TorchScript file, Exp. 1 C2) into `checkpoints/community/` (all SHA-256 checked), the Comic Neue font, and OpenMantra.
+- `python scripts/download_models.py --datasets` fetches comic-text-detector (cloned into `third_party/` at a pinned commit, GPL-3.0, never vendored), its weights and big-lama into `checkpoints/`, the community manga LaMa (Sanster's TorchScript file, Exp. 1 C2) into `checkpoints/community/` (all SHA-256 checked), the Comic Neue font, and OpenMantra.
+- **Public release (2026-12-18, `docs/public_release.md`):** C3/C4 exports (9,000 and 4,000 steps, with sidecars) are in a gated Hugging Face Hub repo (`HF_REPO` in `scripts/download_models.py`). `download_models.py --finetuned [final|all]` fetches them into the paths `configs/inpainting/c{3,4}{,_step4000}.yaml` already use and checks each against that config's SHA-256 pin (and the sidecar's). The pipeline picks an inpainter with `--inpainter big-lama|c3|c4|telea` (`INPAINTER_PRESETS` in `run_pipeline.py`: the `inpainter` block of the matching condition config), the mask with `--mask pixel|box` and `--dilate N`. `example_sheet.py` builds the README image (one OpenMantra page through the pipeline, plus a close-up by inpainter and mask).
 - **LaMa:** the pipeline uses the **TorchScript big-lama export** (`torch.jit.load`). It can't be trained.
   - **Stage 2 training code (decided 2026-12-09; foundation merged in PR #21):** our own PyTorch loop in the `tip` env around upstream LaMa modules. Upstream is `advimman/lama`, Apache-2.0, cloned at `786f5936` into `third_party/lama`, never vendored. We don't use its PL 1.2.9 / Hydra trainer, which needs a 2021 dependency stack.
   - **Weights:** from the official `big-lama-with-discr` checkpoint, which has the discriminator and the perceptual-loss (ResNetPL) weights but no optimizer state. Its generator matches `big-lama.pt`.

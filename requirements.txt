@@ -46,9 +46,6 @@ sacrebleu
 lpips
 torchmetrics[image]
 
-# Demo
-gradio
-
 # Dev
 pytest
 nbstripout
