@@ -325,17 +325,17 @@ python -m src.experiments.inpainting.qual_grid --help    # all selection options
 
 #### Real-page figure (C1 | C3 | C4 on the same real regions)
 
-`real_grid` shows real OpenMantra regions after each real-page run, with "letters left / letters in" from `per_region.csv` under each tile and no OCR text. Rows follow a fixed rule (decision log E1-50): per inference mask, the 2 regions with the largest positive C3 − C4 gap in letters left, then 1 seed-0 random region with text, at most one region per page. The output pages live on Explorer, so `select` (CSVs only) writes the list of files `build` needs:
+`real_grid` shows real OpenMantra regions after each real-page run, with "letters left / letters in" from `per_region.csv` under each tile and no OCR text. Rows follow a fixed rule (decision log E1-50): per inference mask, the 2 regions with the largest positive C3 − C4 gap in letters left, then 1 seed-0 random region with text, at most one region per page. The input tile outlines the hole in red (rebuilt from the run's region boxes and, for pixel masks, the detector's cached text mask; it must match `hole_px` in `per_page.csv` and `per_region.csv`) and the scored region in blue; rows are labelled tight mask / dilated N px / box mask. The output pages and the detector cache live on Explorer, so `select` (CSVs only) writes the list of files `build` needs:
 
 ```bash
 python -m src.experiments.inpainting.real_grid select --name f3_real_pages     # rows + results/debug/real_grid/f3_real_pages.needed.txt
-rsync -a --files-from=results/debug/real_grid/f3_real_pages.needed.txt \
-    <user>@xfer.discovery.neu.edu:/courses/CS7150.202710/students/<user>/Translate-in-Place/ ./   # read-only, ~20 files
+rsync -rtk --files-from=results/debug/real_grid/f3_real_pages.needed.txt \
+    <user>@xfer.discovery.neu.edu:/courses/CS7150.202710/students/<user>/Translate-in-Place/ ./   # read-only, ~24 files
 python -m src.experiments.inpainting.real_grid build --name f3_real_pages      # results/debug/real_grid/f3_real_pages.png + .json
 python -m src.experiments.inpainting.real_grid select --help                   # --gap, --masks, --top, --random, --debug
 ```
 
-`select` refuses runs that weren't made on the frozen page list (except with `--debug`); `build` refuses if the runs or their counts changed since `select`, if a needed file is missing, or if the three runs' region boxes disagree. Like `qual_grid`, it only writes to gitignored paths. A figure used in the report credits OpenMantra (Hinami et al., AAAI 2021; CC BY-NC 4.0, noting the pages are cropped and inpainted).
+`select` refuses runs that weren't made on the frozen page list (except with `--debug`); `build` refuses if the runs or their counts changed since `select`, if a needed file is missing, if the runs' region boxes disagree (any region of the page), or if the rebuilt hole doesn't match `hole_px`. Use `rsync -rtk`, not `-a`: `-k` follows Explorer's `data/` symlink (the detector cache sits under it), and leaving out `-a`'s permissions keeps Explorer's setgid bit off your local folders. Dry-run first with `-n`. Like `qual_grid`, it only writes to gitignored paths. A figure used in the report credits OpenMantra (Hinami et al., AAAI 2021; CC BY-NC 4.0, noting the pages are cropped and inpainted).
 
 #### Evaluating C3 and C4 (stage 2, step 5)
 
