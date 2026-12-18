@@ -1,6 +1,6 @@
 # Public release: what we changed and why
 
-The repo goes public after the course (December 2026). This file records every change made for the release and the choices behind it, so either of us can revisit one later. Both partners agreed to the choices below (2026-12-18). The formal entries are in `docs/decision_log.md`.
+The repo goes public after the course (December 2026). This file records every change made for the release and the choices behind it, so either of us can revisit one later. Both partners agreed to the choices below (2026-12-18). The formal entries are in `docs/decision_log.md`: P6 (license, history, docs, README image), E1-57 (the Hub repos), PL-6 (pipeline defaults; supersedes part of PL-0), I-7 (history scrub), I-8 (dependencies).
 
 **For ButterJZ:** the Exp. 2 parts we touched are listed under "Changes to the translation part". Each one says how to undo it. The design of Exp. 2 stays yours: change any of them in your own commit or PR.
 

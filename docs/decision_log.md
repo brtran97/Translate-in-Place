@@ -101,6 +101,24 @@ Everything below marked **Report: Caveat** or **Limitation**, in one place:
 **Why:** the experiments were split so that errors from detection and OCR don't enter either comparison. An end-to-end attribution would measure a different question, and the time goes to the report.
 **Report:** Limitation: "each stage was evaluated in isolation; how detection and OCR errors propagate through the full pipeline was not measured". Future work: the interactive demo.
 
+### P6: Public release: Apache-2.0, history kept, docs public as they are
+**Date:** 2026-12-18 · **Decided by:** both (brtran97; ButterJZ agreed to every point) · **Source:** plan `2026-12-18-public-release.md` (local), PR #34, PR #35, `docs/public_release.md`
+**Decision:**
+- **License:** Apache-2.0 for the code and docs (`LICENSE`), with a `NOTICE` that credits the LaMa code adapted in `lama_train/losses.py` and `masks.py` and lists what the license doesn't cover (`docs/img/`, quoted dialogue).
+- **Git history kept as it is:** no rewrite. Commit author emails stay visible.
+- **All docs go public as they are,** ButterJZ's planning notes and analysis docs in Chinese included.
+- **No report link** for now: the report was written for the course.
+- **README image:** one OpenMantra page run through the pipeline (`docs/img/example_sheet.jpg`, rasetugari p.003, CC BY-NC 4.0, credited). It is the one exception to "never commit OpenMantra images". Nothing derived from Manga109 is shown, synthetic crops included.
+
+**Why:**
+- The ported files are Apache-2.0 already, and Apache-2.0 is compatible with GPL-3.0. GPL-3.0 is the license of comic-text-detector and manga-image-translator, which are cloned at run time and never included.
+- The full scrub (I-7) found nothing to remove.
+- A rewrite would change every commit id: those recorded in results and in the C3/C4 exports (e.g. `e05c609`) would no longer exist publicly. GitHub would also keep the old commits under `refs/pull/*`.
+- CC BY-NC 4.0 allows non-commercial sharing and adaptation with credit.
+
+**Alternatives:** MIT (the ported files would still need Apache notices); GPL-3.0 (the safest match for the run-time imports, but it restricts reuse); rewriting the history to noreply addresses (rejected for the reasons above).
+**Report:** Not reported (code availability).
+
 ---
 
 ## D: Datasets and splits
@@ -942,6 +960,22 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Why:** rewording the hypothesis after the fact would hide that the result only partly matches it.
 **Report:** Results (H4 paragraph).
 
+### E1-57: C3/C4 weights published on the Hugging Face Hub, gated with automatic approval
+**Date:** 2026-12-18 · **Decided by:** brtran97 · **Source:** PR #34, plan `2026-12-18-public-release.md` (local)
+**Decision:**
+- **Public, gated repo:** `brtran97/translate-in-place-lama`, with automatic approval. Users accept academic, non-commercial terms (no redistribution; cite us, LaMa and Manga109) and give an affiliation.
+- **Contents:** the 9,000-step exports (E1-38), the 4,000-step intermediate exports (E1-39), their sidecar JSONs, a model card and the terms.
+- **Download:** `download_models.py --finetuned [final|all]` checks each file against the SHA-256 pin in `configs/inpainting/c{3,4}*.yaml` and the sidecar.
+- **Training state:** the full checkpoints at 9,000 steps (generator, discriminator, optimizers, RNG and data cursor) and the Explorer Slurm logs are in a separate **private** repo, `brtran97/translate-in-place-train-state`, so training can resume after the course folder is deleted. The 4,000-step full checkpoints, the rolling checkpoints and the pilots were dropped.
+
+**Why:**
+- The weights were trained on Manga109-derived crops, and Manga109's license allows academic use only. brtran97 considers publishing them for academic use acceptable; the gate records that each user accepted those terms.
+- Automatic approval needs no one to approve requests after the course.
+- The 4,000-step numbers are reported, so their weights are published too.
+
+**Alternatives:** fully public (ignores the academic-only term); private (no one could reproduce the results); manual approval.
+**Report:** Not reported (model availability). The repo was created private, uploaded, checked (Hub SHA-256 = pins), then gated and made public.
+
 ## E2: Experiment 2, translation (ButterJZ)
 
 *Owner: ButterJZ. The entries below are the original plan as recorded in CLAUDE.md; the owner updates or supersedes them.*
@@ -1057,6 +1091,8 @@ The target is the untouched scan, so the input equals the target outside the eva
 - Stock Sugoi is not offered: it is no faster than `fast` and worse.
 **Report:** Methods (system) and Demo.
 
+**Superseded in part by PL-6** (public release): `final.yaml` now defaults to `nllb`, and `best` falls back to `nllb` on the CPU. The modes themselves and Exp. 2's numbers are unchanged.
+
 ### PL-1: TorchScript big-lama for inference
 **Date:** 2026-11-15 · **Decided by:** brtran97 · **Source:** PR #4
 **Decision:** Load LaMa as a TorchScript export, run at native resolution, and pad to a multiple of 8.
@@ -1083,6 +1119,22 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Decision:** Bubbles that contain only punctuation skip translation. NLLB decodes with `no_repeat_ngram_size` set.
 **Why:** NLLB looped on short exclamations and invented text for punctuation-only bubbles.
 **Report:** Methods (a footnote).
+
+### PL-6: Public defaults: big-lama with `--inpainter` presets; `final.yaml` defaults to `nllb`
+**Date:** 2026-12-18 · **Decided by:** brtran97 (ButterJZ agreed; he may change the translation default later) · **Source:** PR #34, `docs/public_release.md`
+**Decision:**
+- **Inpainting:** big-lama stays the pipeline's default. `--inpainter big-lama|c3|c4|telea` picks an Exp. 1 condition, reading its weights and SHA-256 pin from `configs/inpainting/`. `--mask pixel|box` and `--dilate N` override the mask.
+- **Translation:** `configs/pipeline/final.yaml` defaults to `quality: nllb`, and `best` falls back to `nllb`, loaded on the CPU (`fallback_device: cpu`).
+- **High priority for ButterJZ:** one of his translators becomes runnable from the README and replaces NLLB in the demo image.
+
+**Why:**
+- With the default mask (pixel + 5 px), C1, C3 and C4 score about the same, and big-lama needs no Hub login. C4's advantage shows with `--dilate 0` or `--mask box`, which the README explains.
+- `fast` needs the local-only distilled Sugoi, so a fresh clone couldn't run the old default.
+- `best` builds its fallback at startup: `fallback: fast` made it fail without the Sugoi. On a GPU, an NLLB fallback would take ~2.5 GB next to the ~9.5 GB llama.cpp server, hence the CPU.
+- Reading the example sheets, brtran97 found NLLB's English clearly poor, in line with Exp. 2's results.
+
+**Alternatives:** C4 as the default inpainter (needs a login, and it is no better with the default mask).
+**Report:** Not reported. Exp. 2's runs used `fast`, so its numbers are unchanged.
 
 ---
 
@@ -1148,4 +1200,38 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Decision:** `ctranslate2` stays out of `requirements.txt`. A comment there and the README's "Translation quality modes" say why and what `--quality fast` / `best` need instead.
 **Why:** installing it alone doesn't make `fast` run: it also needs MIT's manga-image-translator code (`third_party/`, run from its own `.venv`) and the local-only distilled Sugoi weights (`models/sugoi_ft/`). Its wheels target CUDA 12, while the Explorer env is torch cu118, so there it would likely fall back to the CPU. NLLB and the tests need nothing extra: the distilled Sugoi test skips without the model.
 **Alternatives:** add it under Translation (rejected: it would suggest `fast` runs from the main env).
+**Report:** Not reported.
+
+### I-7: Public release: full history scrub, nothing to rewrite
+**Date:** 2026-12-18 · **Decided by:** brtran97 · **Source:** plan `2026-12-18-public-release.md` (local)
+**Decision:** The scrub that I-3 asks for was done before the flip. Nothing was rewritten.
+**What was checked:**
+- **Where:** a fresh `git clone --mirror` from GitHub: 149 commits, `main` and every `refs/pull/*`, all 762 blobs and 517 paths ever.
+- **Secrets and personal data:** tokens and keys of every kind; `.env`, key and config files; absolute paths with usernames; personal names and emails in file contents.
+- **Licensed text:** Manga109 and OpenMantra dialogue.
+- **Notebooks and files:** notebook outputs in every version; binary files.
+- **GitHub:** issue and PR bodies, comments and reviews; repo settings (Actions, secrets, webhooks, deploy keys).
+
+**Findings:** none to remove.
+- Only placeholders (`<user>`, `$USER`) appear where paths are documented.
+- Dialogue appears only as short quotes. Tracked results hold aggregates only, in every version.
+- The notebook never had outputs. No binary file was ever committed.
+
+**Report:** Not reported.
+
+### I-8: `constraints.txt` from a clean install; torch < 2.16; pinned detector and font
+**Date:** 2026-12-18 · **Decided by:** brtran97 · **Source:** PR #34, PR #35
+**Decision:**
+- **`constraints.txt`:** `pip install -r requirements.txt -c constraints.txt`, where `constraints.txt` is the freeze of a clean Python 3.12 install that ran the README quickstart and the tests. Python 3.12+ is required.
+- **torch:** `requirements.txt` keeps ranges, with `torch>=2.2,<2.16`.
+- **Downloads:** comic-text-detector is cloned at commit `440b9785`, and Comic Neue comes from a pinned google/fonts commit with a SHA-256.
+- **Removed:** `gradio` and `demo/` (P5).
+
+**Why:**
+- The clean install resolved torch 2.16, which removed `torch.jit.load`, `script` and `trace`. Every LaMa checkpoint here is TorchScript, so the pipeline couldn't load big-lama.
+- Unpinned installs had already needed shims (numpy 2, transformers 5).
+- numpy 2.5 has no Python 3.11 wheels.
+- Every pin has a wheel or source package for macOS (3.12–3.14) and Linux x86-64 (3.12–3.14). Explorer's env (3.11, torch 2.7.1 cu118) is set up separately by `setup_env.sh`.
+
+**Alternatives:** exact pins in `requirements.txt` (too strict across platforms); no pins (breaks as packages move).
 **Report:** Not reported.

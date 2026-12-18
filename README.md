@@ -38,10 +38,10 @@ Most stages use pretrained models. The research is in two controlled experiments
 
 ### 1. Install
 
-You need Python 3.12 or newer and git, plus about 6 GB of disk space (more on Linux, where the CUDA build of PyTorch is larger):
-- about 2 GB for the Python environment;
-- 0.7 GB for the models and fonts `download_models.py` fetches;
-- about 3 GB for the OCR and translation models, downloaded on first use;
+You need Python 3.12 or newer and git, plus about 9 GB of disk space (measured in a fresh clone on macOS; more on Linux, where the CUDA build of PyTorch is larger):
+- 1.8 GB for the Python environment;
+- 0.7 GB for the models, fonts and pages `download_models.py --datasets` fetches;
+- 5.8 GB for the OCR and translation models, downloaded into `~/.cache/huggingface` on first use;
 - 0.4 GB more for our C3/C4 models, if you want them.
 
 ```bash
@@ -74,7 +74,7 @@ The English page is `results/pipeline/first_page/003/04_final.png`. The same fol
 
 `results/pipeline/first_page/` also holds `config.yaml` (the exact settings, with the inpainter's SHA-256), `summary.json` and `timings.json`.
 
-To translate your own pages, pass them instead: `--images page1.png page2.jpg ...`. Pages of one chapter go in reading order. The first run downloads manga-ocr (about 450 MB) and NLLB (about 2.5 GB) into `~/.cache/huggingface`.
+To translate your own pages, pass them instead: `--images page1.png page2.jpg ...`. Pages of one chapter go in reading order. The first run downloads manga-ocr and NLLB into `~/.cache/huggingface` (5.8 GB, since transformers fetches each model in two formats), which took about a minute and a half on a fast connection. Later runs load the models in about 7 s.
 
 ### 3. Options
 
@@ -207,7 +207,7 @@ python -m src.experiments.inpainting.lama_train.check_release   # release vs. bi
 | C3 and C4 exports (9,000 steps), TorchScript, with sidecar JSONs | `checkpoints/stage2/train_c{3,4}/export/` | academic, non-commercial (Hub terms) |
 | with `all`: the 4,000-step exports | `checkpoints/stage2/train_c{3,4}/export_step004000/` | same |
 
-The weights and fonts are checked against SHA-256 hashes (C3/C4 against the pins in `configs/inpainting/c{3,4}*.yaml`). manga-ocr (`kha-white/manga-ocr-base`) and NLLB (`facebook/nllb-200-distilled-600M`) download into `~/.cache/huggingface` on first use: about 450 MB and 2.5 GB.
+The weights and fonts are checked against SHA-256 hashes (C3/C4 against the pins in `configs/inpainting/c{3,4}*.yaml`). manga-ocr (`kha-white/manga-ocr-base`) and NLLB (`facebook/nllb-200-distilled-600M`) download into `~/.cache/huggingface` on first use: about 0.9 GB and 4.9 GB (transformers fetches both `pytorch_model.bin` and a converted `model.safetensors`).
 
 ### Datasets (not included in this repo)
 
