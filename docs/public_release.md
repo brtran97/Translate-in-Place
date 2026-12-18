@@ -1,6 +1,6 @@
 # Public release: what we changed and why
 
-The repo goes public after the course (December 2026). This file records every change made for the release and the choices behind it, so either of us can revisit one later. Both partners agreed to the choices below (2026-12-18). The formal entries are in `docs/decision_log.md`: P6 (license, history, docs, README image), E1-57 (the Hub repos), PL-6 (pipeline defaults; supersedes part of PL-0), I-7 (history scrub), I-8 (dependencies).
+The repo goes public after the course (December 2026). This file records every change made for the release and the choices behind it, so either of us can revisit one later. **It is temporary:** once ButterJZ's translator changes below are merged, it gets deleted (last item of "Done when"). The lasting record is the decision log, and this file stays in the git history. Both partners agreed to the choices below (2026-12-18). The formal entries are in `docs/decision_log.md`: P6 (license, history, docs, README image), E1-57 (the Hub repos), PL-6 (pipeline defaults; supersedes part of PL-0), I-7 (history scrub), I-8 (dependencies).
 
 **For ButterJZ:** brtran97 asks you to make one of your translators (`fast` or `best`) runnable from the README, and to rebuild the README's demo image with it in place of NLLB. That is the next section; "Done when" at its end lists everything that changes. The Exp. 2 parts we touched for the release are listed under "Changes to the translation part", each with how to undo it. The design of Exp. 2 stays yours: change any of it in your own commit or PR.
 
@@ -44,7 +44,14 @@ NLLB is the default only because it is the one mode a fresh clone can run. **Goa
 - [ ] `docs/img/example_sheet.jpg` and `.json` rebuilt with your mode(s) (steps below).
 - [ ] Tested like the release: a fresh clone in a new folder, a new venv, an empty `HF_HUB_CACHE`, README commands only, on `data/openmantra/images/rasetugari/ja/003.jpg`. Report each step's result and time in the PR.
 - [ ] `pytest tests` passes.
-- [ ] A decision-log entry (your E2 area, or PL) that supersedes the translation part of PL-6, and this file updated: mark this section done.
+- [ ] A decision-log entry (your E2 area, or PL) that supersedes the translation part of PL-6.
+- [ ] **Last step, after your changes are merged: delete `docs/public_release.md`** in a small follow-up commit or PR. In the same commit, remove or reword the references to it:
+  - `CLAUDE.md`: the row in "Where things live", and the file name in the "Before making the repo public" line;
+  - `README.md`: the "Note on translation quality", the `fast` bullet in "Translation quality modes", the `docs/` line in "Repo structure";
+  - `configs/pipeline/final.yaml`: the comment above `translator.quality`;
+  - `docs/architecture.md`: the repo-structure line, the "Public release" bullet in §6, the build-history sentence in §9.
+
+  Leave the `Source:` fields of decision-log entries P6 and PL-6 as they are: they are history, and the file stays in git. Check with `git grep public_release` that nothing else points to it.
 
 **If you use an AI assistant:**
 - Have it read `CLAUDE.md` first (copy it to `AGENTS.md` for Codex), then this file and `docs/translation_research/findings.md`.
