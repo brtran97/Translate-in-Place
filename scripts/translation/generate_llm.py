@@ -17,13 +17,8 @@ import time
 
 from src.experiments.translation.items import dev_sample, load_items
 from src.experiments.translation.llm import chat_many, strip_reply
+from src.experiments.translation.prompts import CTX, PLAIN, background
 from src.experiments.translation.store import write_candidates
-
-PLAIN = ("Translate the following text into English. Note that you should only output the translated "
-         "result without any additional explanation:\n\n{ja}")
-CTX = ("[Background Information]\n{background}\n\nPlease translate the following text into English, taking "
-       "the provided background information into consideration. Output only the English translation of the "
-       "source text.\n\n[Source Text]\n{ja}")
 
 
 INSTRUCT_SYSTEM = ("You are a professional Japanese-to-English manga translator. Translate exactly one speech "
@@ -55,18 +50,6 @@ def doc_extract(reply: str, number: int) -> str:
         if m:
             return m.group(1).strip()
     return ""
-
-
-def background(prev: list[str], nxt: list[str]) -> str:
-    lines = ["Speech bubbles from the same Japanese manga, in reading order. The source text is one bubble "
-             "from this scene; nearby bubbles may be spoken by different characters."]
-    if prev:
-        lines.append("Bubbles before it:")
-        lines += [f"- {x}" for x in prev]
-    if nxt:
-        lines.append("Bubbles after it:")
-        lines += [f"- {x}" for x in nxt]
-    return "\n".join(lines)
 
 
 def main():

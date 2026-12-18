@@ -67,6 +67,35 @@ Settings live in `configs/pipeline/baseline.yaml`: models, mask mode (`pixel` or
 
 On an M-series Mac (MPS) a page takes about 4–8 s after the models load (about 10 s).
 
+### Translation quality modes
+
+`configs/pipeline/final.yaml` has the same stages as `baseline.yaml`, plus three translation presets chosen with `--quality`. Each one translates a page's bubbles in reading order.
+
+| Mode | Model | Acceptable (held-out, 316 bubbles) | Speed (translation step only) | Needs |
+|---|---|---:|---|---|
+| `fast` (default) | Distilled Sugoi, 276M, CTranslate2 | 85% | about 50 ms per bubble on CPU, under 1 s per page | `models/sugoi_ft/noctx/` (local; see below) |
+| `best` | Hy-MT3-7B Q4_K_M, translating the whole page in one request with the end of the previous page as context | 88% for the per-bubble version; whole-page translation beats that on 49 of 68 decided held-out pages | about 1.1 s per page (at most 2.9 s) on an RTX 4080 Laptop; needs about 9.5 GB of GPU memory | a running llama.cpp server |
+| `nllb` | NLLB-200 600M, the proposal's baseline | — | about 380 ms per bubble on CPU | Hugging Face download |
+
+- The acceptable rates are blind grades on human-transcribed Japanese, with no OCR errors. Stock Sugoi scores 79%.
+- `fast` (laptop CPU) and `best` (laptop GPU) were timed on all 84 held-out pages (626 bubbles). `nllb` was timed on three of those pages, on the CPU. In the `best` run, 2 of the 626 bubbles fell back to `fast`.
+- `best` reads a page as one scene: split sentences connect, and names and pronouns stay consistent. In a blind page-level comparison on held-out it beat the per-bubble context prompt 49 / 19 pages. The same prompt filled with random bubbles did not beat it, so the gain comes from the page content (`docs/translation_research/context_formats_findings.md`).
+- `fast` is better and faster than `nllb`, so `nllb` is kept only for comparison.
+
+```bash
+python -m src.pipeline.run_pipeline --config configs/pipeline/final.yaml --quality fast --images my_page.jpg
+
+# best: start Hy-MT3 first (llama.cpp's llama-server), then
+llama-server -m models/gguf/hy-mt3/Hy-MT3-7B-Q4_K_M.gguf --port 8091 -ngl 99 -np 8 -c 16384
+python -m src.pipeline.run_pipeline --config configs/pipeline/final.yaml --quality best --images my_page.jpg
+```
+
+In `best`, a page line that is missing or not English is translated again on its own with the per-bubble context prompt, then with the plain prompt, and then falls back to `fast`. Pass the pages of one chapter in reading order: the last bubbles of each page, with their English, become context for the next page. `format: bubble` in `final.yaml` restores the per-bubble prompt.
+
+The distilled Sugoi weights are not committed. Rebuild them with `scripts/translation/distill_teacher.py` and then `scripts/translation/train_sugoi.py` (see `docs/translation_research/findings.md`).
+
+The `fast` and `best` translators need `ctranslate2` and MIT's manga-image-translator (`third_party/`). Context only reaches across bubbles on the same page. CTranslate2's wheels need CUDA 12's cuBLAS. If that library is missing (for example, a torch build that ships only CUDA 13), `fast` warns and runs on the CPU, which is fast enough at under 1 s per page.
+
 Tests: `pytest tests` runs the CPU tests in about 1 s. `RUN_SLOW=1 pytest tests` adds a run with the real models.
 
 ## Running on Explorer (Northeastern HPC)
@@ -209,7 +238,15 @@ python -m src.experiments.inpainting.compare \
 - Caveats for the report: crops from one title are still correlated (11 test titles, too few to resample), and no multiple-comparison correction is applied.
 
 ### Experiment 2: Context-aware translation
-TODO
+
+Everything is in `docs/translation_research/`:
+
+- `preregistration.md`: the plan, frozen before the held-out set was graded.
+- `findings.md`: per-bubble blind grading of all systems, and the distillation.
+- `context_subsets_findings.md`: which bubbles need context, and whether context helps on them.
+- `page_eval_findings.md`: blind page-level comparison, where real context beats shuffled context.
+
+The scripts are in `scripts/translation/`. Candidates, judging packets and grades contain OpenMantra text and stay local; only aggregate tables in `results/translation/research/tables/` are committed.
 
 ## Results
 

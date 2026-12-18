@@ -17,7 +17,7 @@ from pathlib import Path
 
 from src.experiments.translation.llm import chat_many, strip_reply
 from src.pipeline.translate import needs_translation
-from scripts.translation.generate_llm import CTX, background
+from src.experiments.translation.prompts import CTX, background
 
 ROOT = Path(__file__).resolve().parents[2]
 

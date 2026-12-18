@@ -354,9 +354,52 @@ The target is the untouched scan, so the input equals the target outside the eva
 **Decision:** Sugoi V4 fine-tuned on 29,966 Hy-MT3 translations of Manga109 dialogue reaches 85.4% held-out (Sugoi 79.4%, CI [0.019, 0.099]) with an identical architecture and runtime. Weights stay local (not committed).
 **Report:** Experiments.
 
+### E2-8: Context-need subsets (exploratory)
+**Date:** 2026-12-17 · **Decided by:** Claude, at the owner's request · **Source:** `docs/translation_research/context_subsets_plan.md`, `context_subsets_findings.md`
+**Decision:** Re-analyse the held-out grades on the bubbles that need context.
+- Labelling: Claude subagents labelled every bubble blind to candidates and grades. A second labeller relabelled 80 bubbles: 95% agreement, kappa 0.69.
+- Result: 42 of 316 bubbles (13%) need context, and they hold about a third of Hy-MT3's errors.
+- Even where the needed information is in the prompt, real context does not beat shuffled context on them.
+**Why:** a context effect could be diluted by the many bubbles that translate fine alone.
+**Report:** Discussion (exploratory; post hoc on an unsealed set).
+
+### E2-9: Page-level pairwise evaluation; E2-6 holds per bubble only
+**Date:** 2026-12-17 · **Decided by:** Claude, at the owner's request · **Source:** `docs/translation_research/page_eval_plan.md`, `page_eval_findings.md`
+**Decision:** Add a blind page-level A/B comparison of all 84 held-out pages.
+- Every pair is judged in both orders by different subagents, with a Sugoi positive control.
+- Real context beats shuffled context: 35 / 17 pages, p = 0.018. Shuffled context beats no context: 39 / 20.
+- E2-6 is narrowed: context content does not show per bubble, but it does show at page level (pronoun, speaker and set-up consistency).
+**Why:** per-bubble grading cannot see consistency across bubbles. Readers read whole pages.
+**Alternatives:** human page judgments (not done; the main caveat).
+**Report:** Experiments and Discussion.
+
+### E2-10: Translate the whole page at once (dev, confirmed on held-out)
+**Date:** 2026-12-17 · **Decided by:** ButterJZ (goal: make both modes benefit from context), run by Claude · **Source:** `docs/translation_research/context_formats_findings.md`
+**Decision:** The candidate for `best` is `hymt3_page`: one request per page, with numbered lines and the bubbles just before the page (with their English) as background. `hymt3_hist` is dropped.
+- `hymt3_hist` shows earlier English pairs per bubble.
+- On the 124 dev pages, judged blind at page level, `hymt3_page` beats `hymt3_ctx` 75 / 29 (p < 0.0001). `hymt3_hist` does not beat it (28 / 38).
+**Why:** the gain comes from the model writing the page as one coherent answer. It is also one request per page instead of one per bubble.
+**Held-out confirmation** (plan frozen before the run): on 84 pages, `hymt3_page` beats `hymt3_ctx` 49 / 19 (p = 0.0004). It also beats a control with the same format but random bubbles (`hymt3_mix`) 50 / 21 (p = 0.0008), while `hymt3_mix` vs `hymt3_ctx` is 26 / 37 (n.s.). So the gain comes from the page content, not the list format. `best` now uses `format: page`. `hymt3_page` is the teacher for re-distilling `fast`.
+**Report:** Experiments (exploratory follow-up).
+
 ---
 
 ## PL: Pipeline
+
+### PL-0: Translation quality modes in the final pipeline
+**Date:** 2026-12-17 · **Decided by:** ButterJZ (owner's request), implemented by Claude · **Source:** `configs/pipeline/final.yaml`, `src/pipeline/translate.py`
+**Decision:** `--quality` picks one of three modes. Each translator sees a page's bubbles in reading order.
+- `fast`: the distilled Sugoi, the default.
+- `best`: Hy-MT3-7B through a local llama.cpp server.
+  - It was first set up with the previous 4 and next 2 bubbles on the page, one request per bubble.
+  - Since E2-10 it sends one request per page, with the end of the previous page as background (`format: page`), at about 1.1 s per page.
+  - Lines that fail validation retry with the per-bubble prompt, then the plain prompt, then fall back to `fast`.
+- `nllb`: the proposal's baseline.
+**Why:**
+- `fast` scores 85% vs. 79% for stock Sugoi. It costs about 50 ms per bubble on CPU, against 380 ms for NLLB.
+- `best` scores 88% and reads better at page level, but it needs a 7B model on a GPU. On the 84 held-out pages (626 bubbles), with an RTX 4080 Laptop and 8 server slots, it took 0.68 s per page on average (at most 1.67 s), against 0.40 s for `fast` on CPU. 624 replies passed validation and 2 fell back to `fast`.
+- Stock Sugoi is not offered: it is no faster than `fast` and worse.
+**Report:** Methods (system) and Demo.
 
 ### PL-1: TorchScript big-lama for inference
 **Date:** 2026-11-15 · **Decided by:** brtran97 · **Source:** PR #4

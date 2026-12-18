@@ -1,0 +1,24 @@
+{
+ "plan": "docs/translation_research/page_eval_plan.md",
+ "rows": [
+  {
+   "comparison": "hymt3_shuf vs hymt3_plain",
+   "pages": 84,
+   "judged": 81,
+   "auto_ties": 3,
+   "wins_first": 39,
+   "losses_first": 20,
+   "ties": 25,
+   "clear_wins_first": 15,
+   "clear_losses_first": 3,
+   "p_sign": 0.0183,
+   "wave_agreement": 0.765,
+   "cross_bubble_share_of_decisive": 0.288
+  }
+ ],
+ "label_counts": {
+  "tie": 54,
+  "B": 62,
+  "A": 46
+ }
+}

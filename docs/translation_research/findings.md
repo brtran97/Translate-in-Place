@@ -27,6 +27,9 @@ Dev (150) for comparison: sugoi 78.7, hymt3_plain 84.7, hymt3_ctx 88.0, hymt3_sh
 
 - **H1 supported.** Hy-MT3 with context is acceptable more often than Sugoi: 88.0% vs 79.4%, CI excludes zero.
 - **H2 not supported (as expected).** Context content barely matters: `hymt3_ctx` vs `hymt3_shuf` is 9 fixes / 7 breaks (p = 0.80). What helps is the background-style prompt itself: `hymt3_shuf` vs `hymt3_plain` is 14 / 7. Referent errors (the error type context should fix) are not reduced: 17 major referent errors with real context, 15 with shuffled context, 16 with none.
+  - **Update (exploratory follow-ups):** this holds for per-bubble grading only.
+    - In a blind page-level comparison of all 84 held-out pages, real context beats shuffled context: 35 / 17 pages, p = 0.018. Shuffled context also beats no context: 39 / 20. So at page level about half the gain is the prompt format and half is the content of the context, mostly consistent pronouns and speakers and replies that connect across bubbles. See `page_eval_findings.md`.
+    - The 13% of bubbles that need context hold about a third of Hy-MT3's errors. See `context_subsets_findings.md`.
 - **H3 supported.** `fit_mbr_all_ctx` is more acceptable than Sugoi (86.7%, CI [0.020, 0.127]) and needs a small font far less often (5.1% vs 13.6%).
 - **H4 half supported:** the distilled Sugoi beats Sugoi (85.4%, CI [0.019, 0.099]), but its context does not matter. See the distillation section.
 
@@ -78,5 +81,10 @@ Teacher: Hy-MT3 with the background prompt (4 previous + 2 next bubbles) on 29,9
 1. Replace Sugoi with Hy-MT3-7B (Q4_K_M, llama.cpp) plus the background prompt with the previous 4 and next 2 bubbles. On human-transcribed Japanese, that is about +9 points acceptable on both dev and held-out, with roughly half the sense errors.
 2. Keep Sugoi as a second candidate and choose by fit: use the Hy-MT3 output when it fits the bubble at >= 12 px, otherwise Sugoi's, or run fit-aware COMET-MBR. This keeps most of the gain and cuts the share of tiny-font bubbles from 13.6% to 5-10%.
 3. If a 7B model is too heavy for the pipeline, use the distilled Sugoi (`sugoift_noctx` or `sugoift_ctx2`; same architecture, drop-in CTranslate2 directory). It gives +6 points over Sugoi with no runtime change. The weights are local only (`models/sugoi_ft/`, not committed) and are reproducible with `distill_teacher.py` + `train_sugoi.py`.
-4. Do not expect context to fix pronouns. The gain is from the model and the prompt, not from reading the scene. A real referent fix needs speaker or addressee information that the text alone does not carry.
-5. Caveats: one LLM family judged everything (mitigated by blinding and two judges with kappa ~0.94, not removed); the input is clean text, not OCR; the layout proxy is not MIT's renderer; Hy-MT3 is a 7B model served by llama.cpp, much heavier than the 276M-parameter Sugoi.
+4. Keep the page context.
+   - Per bubble, it does not fix pronouns.
+   - Across a page, it makes pronouns, speakers and set-ups consistent: in the page-level comparison, real context beats shuffled context (35 / 17 pages; `page_eval_findings.md`).
+   - On the bubbles that need context, the 7B model often ignores information that is in the prompt (`context_subsets_findings.md`).
+   - **Better: translate the whole page in one request** (`hymt3_page`). On held-out it beats the per-bubble context prompt 49 / 19 pages. The same format filled with random bubbles does not beat it, so the model is using the page content (`context_formats_findings.md`). Showing the earlier English per bubble (`hymt3_hist`) did not help.
+5. Implemented: `configs/pipeline/final.yaml` offers `--quality fast` (distilled Sugoi) and `--quality best` (Hy-MT3, whole page per request, falling back to `fast`). `nllb` is kept as the proposal's baseline. See the README.
+6. Caveats: one LLM family judged everything (mitigated by blinding and two judges with kappa ~0.94, not removed); the input is clean text, not OCR; the layout proxy is not MIT's renderer; Hy-MT3 is a 7B model served by llama.cpp, much heavier than the 276M-parameter Sugoi.

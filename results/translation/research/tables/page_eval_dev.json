@@ -1,0 +1,38 @@
+{
+ "plan": "docs/translation_research/page_eval_plan.md",
+ "rows": [
+  {
+   "comparison": "hymt3_page vs hymt3_ctx",
+   "pages": 124,
+   "judged": 120,
+   "auto_ties": 4,
+   "wins_first": 75,
+   "losses_first": 29,
+   "ties": 20,
+   "clear_wins_first": 29,
+   "clear_losses_first": 7,
+   "p_sign": 0.0,
+   "wave_agreement": 0.825,
+   "cross_bubble_share_of_decisive": 0.404
+  },
+  {
+   "comparison": "hymt3_hist vs hymt3_ctx",
+   "pages": 124,
+   "judged": 106,
+   "auto_ties": 18,
+   "wins_first": 28,
+   "losses_first": 38,
+   "ties": 58,
+   "clear_wins_first": 4,
+   "clear_losses_first": 7,
+   "p_sign": 0.2678,
+   "wave_agreement": 0.66,
+   "cross_bubble_share_of_decisive": 0.303
+  }
+ ],
+ "label_counts": {
+  "A": 148,
+  "B": 168,
+  "tie": 136
+ }
+}

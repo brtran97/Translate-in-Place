@@ -1,0 +1,52 @@
+{
+ "plan": "docs/translation_research/page_eval_plan.md",
+ "rows": [
+  {
+   "comparison": "hymt3_ctx vs hymt3_plain",
+   "pages": 84,
+   "judged": 78,
+   "auto_ties": 6,
+   "wins_first": 48,
+   "losses_first": 14,
+   "ties": 22,
+   "clear_wins_first": 17,
+   "clear_losses_first": 3,
+   "p_sign": 0.0,
+   "wave_agreement": 0.795,
+   "cross_bubble_share_of_decisive": 0.306
+  },
+  {
+   "comparison": "hymt3_ctx vs hymt3_shuf",
+   "pages": 84,
+   "judged": 75,
+   "auto_ties": 9,
+   "wins_first": 35,
+   "losses_first": 17,
+   "ties": 32,
+   "clear_wins_first": 8,
+   "clear_losses_first": 2,
+   "p_sign": 0.0175,
+   "wave_agreement": 0.747,
+   "cross_bubble_share_of_decisive": 0.269
+  },
+  {
+   "comparison": "hymt3_ctx vs sugoi",
+   "pages": 84,
+   "judged": 83,
+   "auto_ties": 1,
+   "wins_first": 53,
+   "losses_first": 18,
+   "ties": 13,
+   "clear_wins_first": 24,
+   "clear_losses_first": 5,
+   "p_sign": 0.0,
+   "wave_agreement": 0.795,
+   "cross_bubble_share_of_decisive": 0.169
+  }
+ ],
+ "label_counts": {
+  "B": 183,
+  "A": 162,
+  "tie": 127
+ }
+}
