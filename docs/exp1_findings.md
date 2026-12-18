@@ -82,6 +82,8 @@ Spearman's rho between flatness and the C1 − Telea gap: −0.64 (p 1.4×10⁻�
   - The synthetic `all` is 69% art backgrounds, while ~97% of real text sits on white.
   - GPU training isn't bit-exact (I-4).
 
+**Secondary, added after these results (E1-53):** C3 and C4 against the community model C2, every mask and background, in `results/inpainting/stage2_{synth,real}_vs_c2/`. C2 stays slightly ahead on screentone and line art; C3 and C4 are far cleaner on white bubbles and leave much less residue on real pages, except C3 on Manga109 with the tight mask (+0.91 points [+0.29, +1.55]).
+
 **Reproduce:** README, "Evaluating C3 and C4 (stage 2, step 5)". Figures (gitignored, Manga109 crops): `results/debug/qual_grid/s2_9k_*.png` and `s2_4k_*.png`; each JSON sidecar lists the command and the titles to credit.
 
 ## 2026-12-09: stage 1 on real pages (residual-text score, C0–C2) and its blind hand-check
@@ -303,7 +305,7 @@ Background types other than white_bubble come from our classifier (see the label
 - **Inference mask (H4):** for LaMa, the dilated pixel mask is best overall (all types: LPIPS 0.100 for C1, 0.105 for C2, vs. 0.147 / 0.150 with a box and 0.224 / 0.216 with the tight pixel mask). Telea, which only spreads neighbouring colours, does best with the tightest mask on textures. See the entry on tight masks below.
 - **Per background, the best mask depends on the background more than on the model** (added 2026-12-17 from `stage{1,2}_synth/comparisons.csv`, kind `mask`):
   - **Screentone and line art:** every method, LaMa included, scores better with the tight mask than with the dilated mask or the box (C1 by 0.048 and 0.074 LPIPS against dilated), presumably because a tight hole keeps more of the original texture inside E.
-  - **White bubbles:** every method is far worse with the tight mask (C1 0.435 vs. 0.0025 dilated). The box is marginally better than the dilated mask there (significant for C0, C1 and C4; C1 −0.0013 [−0.0027, −0.0001]), because the synthetic box lies inside a uniform bubble. Real detector boxes don't: they reach outlines and art and can clip text. On real pages C1 leaves 6–7 times more text with the box than with dilation.
+  - **White bubbles:** every method is far worse with the tight mask (C1 0.435 vs. 0.0025 dilated). The box is marginally better than the dilated mask there (significant for C0, C1, C4 and the white-fill reference; C1 −0.0013 [−0.0027, −0.0001]), because the synthetic box lies inside a uniform bubble. Real detector boxes don't: they reach outlines and art and can clip text. On real pages C1 leaves 6–7 times more text with the box than with dilation.
   - **Dark fill:** C1–C3 gain about 0.20 LPIPS from dilation, C4 0.10; Telea shows no significant change.
 
 ## 2026-12-08: a tight pixel mask makes LaMa redraw the text

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import shlex
 
 import numpy as np
 import pytest
+import yaml
 
 from src.data.synth.io import Sample, save_sample
 from src.experiments.inpainting import flatness as fl
@@ -88,3 +90,43 @@ def test_limit_and_wrong_data_root(runs, tmp_path):
         save_sample(other, Sample(smp.sample_id, smp.input, smp.target, smp.mask_box, smp.mask_box, smp.meta))
     with pytest.raises(ValueError, match="hole has"):
         fl.run(runs, tmp_path / "o4", "dark_fill", "pixel", "lpips", 4.0, data_root=str(other))
+
+
+def test_failed_overwrite_keeps_the_old_result(runs, tmp_path):
+    out = tmp_path / "out"
+    fl.run(runs, out, "dark_fill", "pixel", "lpips", 4.0)
+    before = (out / "summary.json").read_text()
+    with pytest.raises(ValueError, match="at least 3"):  # fails after the samples are read
+        fl.run(runs, out, "dark_fill", "pixel", "lpips", 4.0, limit=2, overwrite=True)
+    assert (out / "summary.json").read_text() == before
+    with pytest.raises(ValueError, match="at least 3"):  # limit=0 is a limit, not "no limit"
+        fl.run(runs, tmp_path / "o0", "dark_fill", "pixel", "lpips", 4.0, limit=0)
+
+
+def test_constant_input_gives_null_rho_and_valid_json(runs, tmp_path):
+    rows = [{"flatness_std": 0.0, "gap_b_minus_a": g, "a": 0.1, "b": 0.1 + g} for g in (0.1, 0.2, 0.3)]
+    s = fl.summarize(rows, 4.0)
+    assert s["spearman_flatness_vs_gap"] == {"rho": None, "p": None}
+    json.dumps(s, allow_nan=False)  # no NaN anywhere
+
+
+def test_background_must_match_the_sample(runs, tmp_path):
+    meta = tmp_path / "data" / "d0" / "meta.json"
+    m = json.loads(meta.read_text())
+    meta.write_text(json.dumps({**m, "background": "screentone"}))
+    with pytest.raises(ValueError, match="meta.json says 'screentone'"):
+        fl.run(runs, tmp_path / "o", "dark_fill", "pixel", "lpips", 4.0)
+
+
+def test_main_debug_replaces_its_own_folder_and_records_the_command(runs, tmp_path, capsys):
+    out = tmp_path / "flat_debug"
+    argv = ["--runs", *runs, "--debug", "--out", str(out)]
+    fl.main(argv)
+    fl.main(argv)  # a second debug run replaces the first without --overwrite
+    assert "near-uniform" in capsys.readouterr().out
+    cfg = yaml.safe_load((out / "config.yaml").read_text())
+    assert cfg["command"] == "python -m src.experiments.inpainting.flatness " + shlex.join(argv)  # argv, not sys.argv
+    real = tmp_path / "flat_real"
+    fl.main(["--runs", *runs, "--out", str(real)])
+    with pytest.raises(FileExistsError):  # a non-debug folder still needs --overwrite
+        fl.main(["--runs", *runs, "--out", str(real)])
