@@ -4,6 +4,32 @@ The repo goes public after the course (December 2026). This file records every c
 
 **For ButterJZ:** the Exp. 2 parts we touched are listed under "Changes to the translation part". Each one says how to undo it. The design of Exp. 2 stays yours: change any of them in your own commit or PR.
 
+## High priority for ButterJZ: one of your translators in the public pipeline and the demo
+
+brtran97, reading the example sheets (2026-12-18): NLLB's English is clearly poor, even to a reader with limited Japanese. It matches your Exp. 2 results, where NLLB is the weakest system. From the demo page (`rasetugari` page 003, OpenMantra):
+
+| Japanese | NLLB |
+|---|---|
+| また在藤の奴が一人でやっちまったらしい | It looks like the guy from Fujitsu did it all by himself. (the name 在藤 read as "Fujitsu") |
+| なんという怨嗟だ | What a complaint. (怨嗟 is a grudge or bitter hatred) |
+| さすがは大陰陽師家出身の羅刹狩り | I'm from the Yang Dynasty. (roughly "As expected of a rasetsu hunter from a great onmyoji family") |
+
+NLLB is the default only because it is the one mode a fresh clone can run. **Goal:** a newcomer can run one of your translators from the README, and the README's demo sheet shows its English instead of NLLB's. Two routes; pick one or both:
+
+1. **Publish the distilled Sugoi (`--quality fast`)**, the better fit for a default: it runs on a CPU in under 1 s per page.
+   - First check Sugoi V4's license terms and the training data (Hy-MT3 translations of Manga109 text, the same academic-only question as C3/C4).
+   - If it can go up, use a gated Hub repo like C3/C4's.
+   - Add a SHA-256-checked download step to `scripts/download_models.py` (`fetch_finetuned` is a model to copy).
+   - Make `fast` run from the main env. Today it needs `ctranslate2` and MIT's manga-image-translator, set up by hand (decision log I-6). Either document the install steps in the README, or remove the dependency on manga-image-translator for inference.
+   - Then set `translator.quality` back to `fast` in `final.yaml`, with `best.fallback: fast` if you like.
+2. **Make `best` easy to set up:**
+   - a download step for the Hy-MT3-7B GGUF (check its license first);
+   - the llama.cpp install and server command in the README;
+   - the GPU memory it needs (about 9.5 GB).
+   Since `best` needs a GPU and a server, it suits an "upgrade" section better than the default.
+
+**Then rebuild the README demo** with your translator and replace NLLB's column. Steps: "Adding your translator's column" below, with `--quality fast` and/or `--quality best` (keep `nllb` only if you want the comparison visible). Update the README quickstart and this file to match.
+
 ## Choices
 
 | Topic | Choice | Why |
@@ -32,13 +58,7 @@ Why the fallback changed too: `best` builds its fallback translator when it load
 
 Nothing else in your code, scripts, results or docs was edited.
 
-**Open for you:**
-- **Hosting the distilled Sugoi** would let newcomers run `--quality fast`. Two things to check first:
-  - Sugoi V4's own license terms;
-  - its training data: Hy-MT3 translations of Manga109 text, so the same academic-only question as C3/C4.
-
-  The same gated route would work: a gated Hub repo, plus a download step in `scripts/download_models.py`.
-- **The `best` column of the example sheet:** see below.
+**Open for you:** see "High priority for ButterJZ" at the top (your translator in the public pipeline and the demo), then the example sheet's `best` column below.
 
 ## Example sheet (README image)
 
@@ -48,21 +68,19 @@ Nothing else in your code, scripts, results or docs was edited.
 
 The region is picked by rule: the one where big-lama and C4 differ most under the tight mask. The sidecar `sheet.json` records the rule, the choice, the translations, the models' SHA-256 and the commit.
 
-The current image was made on the Mac (MPS) with `--quality nllb` only, because `best` needs the Hy-MT3 server.
+The current image (`rasetugari` page 003, close-up region 1) was made on the Mac (MPS) with `--quality nllb` only, because `fast` isn't published and `best` needs the Hy-MT3 server. Replacing NLLB there is the high-priority item above.
 
-### Adding the `best` column (instructions for ButterJZ or his agent session)
+### Adding your translator's column (instructions for ButterJZ or his agent session)
 
 1. Pull `main`. Install as the README says. Run `python scripts/download_models.py --datasets --finetuned` (needs `hf auth login` and accepting the Hub repo's terms once).
-2. Start the Hy-MT3 server as in the README, "Translation quality modes" (`llama-server ... --port 8091`). Check that `--quality best` works on one page first.
+2. Make your mode run: for `fast`, the distilled Sugoi in `models/sugoi_ft/noctx/` (or wherever your download step puts it); for `best`, the Hy-MT3 server as in the README, "Translation quality modes" (`llama-server ... --port 8091`). Check that `run_pipeline --config configs/pipeline/final.yaml --quality <mode>` works on one page first.
 3. Regenerate the whole sheet on the same page and region. Don't paste a column into the old image: detection on another machine can shift boxes by 1–3 px, so every panel should come from one run.
 
    ```bash
    python -m src.pipeline.example_sheet --image data/openmantra/images/<book>/ja/<page>.jpg \
-       --quality nllb best --region <N> --jpg docs/img/example_sheet.jpg
+       --quality fast best --region <N> --jpg docs/img/example_sheet.jpg   # your modes; add nllb to compare
    ```
 
    `<book>`, `<page>` and `<N>` are in the current `docs/img/example_sheet.json` (`image`, `region.order`). Keeping `--region` fixed keeps the same close-up.
-4. Check the sheet: four panels in the top row; the credit line at the bottom; the JPEG under ~400 KB (lower `--jpg-width` if needed).
-5. Commit `docs/img/example_sheet.jpg` and the updated `docs/img/example_sheet.json` (copied from `results/pipeline/example_sheet/<book>_<page>/sheet.json`) on a branch, and open a PR. In the PR, say which machine and GPU made it. If the sheet now shows `best`, update the README caption.
-
-The same command with `--quality nllb fast` (or all three) works once the distilled Sugoi is available.
+4. Check the sheet: one English panel per mode in the top row; the credit line at the bottom; the JPEG under ~400 KB (lower `--jpg-width` if needed).
+5. Commit `docs/img/example_sheet.jpg` and the updated `docs/img/example_sheet.json` (copied from `results/pipeline/example_sheet/<book>_<page>/sheet.json`) on a branch, and open a PR. In the PR, say which machine and GPU made it. Update the README caption to name the modes shown.
