@@ -81,7 +81,7 @@ TRAIN_FILES = [
 ]
 
 
-HF_REPO = "PENDING/translate-in-place-lama"   # gated model repo with our C3/C4 exports
+HF_REPO = "brtran97/translate-in-place-lama"   # gated model repo with our C3/C4 exports
 # (path in the Hub repo, local destination, config holding the SHA-256 pin); the sidecar JSON sits next to each .pt
 FINETUNED = {
     "final": [(f"{c}/train_{c}.pt", f"checkpoints/stage2/train_{c}/export/train_{c}.pt",
