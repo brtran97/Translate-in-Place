@@ -1,14 +1,16 @@
 """Real-page figure of text removal (Exp. 1, report figure F3): the same real regions after each run.
 
 One row per chosen region at one inference mask:
-    input (scored detector box outlined) | each run's output, with "letters left / letters in" under it.
+    input (hole in red, scored region in blue) | each run's output, with "letters left / letters in" under it.
 Nothing is rerun: counts come from each real_pages run's per_region.csv, boxes from outputs/regions.jsonl,
-pixels from outputs/<mask>/<page>.png. Those outputs are gitignored and, for the report runs, live on
-Explorer, so the work is split in two:
+pixels from outputs/<mask>/<page>.png. The hole is rebuilt with real_pages.page_hole from every region box
+of the page and, for pixel masks, the detector's cached text mask (<cache_dir>/detector/<detector_cache_tag>/
+<dataset>/<book>/<page:04d>.npz); its size must equal per_page.csv's and per_region.csv's hole_px. Those
+files are gitignored and, for the report runs, live on Explorer, so the work is split in two:
 
   select   reads only the runs' per_region.csv (tracked), applies the selection rule and writes
            <name>.selection.json and <name>.needed.txt: every untracked file `build` will read, one per
-           line, ready for `rsync --files-from`.
+           line, ready for `rsync --files-from` (detector cache files only for non-box rows).
   build    checks that the runs still match the selection and that every needed file is present, then
            draws <name>.png and its <name>.json sidecar (command, rule, rows, pins, credit).
 
@@ -27,7 +29,9 @@ default results/debug/real_grid/). No OCR text appears in the figure or the side
 
 Usage:
     python -m src.experiments.inpainting.real_grid select --name f3_real_pages
-    rsync -a --files-from=results/debug/real_grid/f3_real_pages.needed.txt xfer:<explorer clone>/ ./
+    rsync -rtk --files-from=results/debug/real_grid/f3_real_pages.needed.txt xfer:<explorer clone>/ ./
+        # -k: Explorer's data/ is a symlink; no -a, which would copy Explorer's setgid bit onto local folders;
+        # dry-run first with -n
     python -m src.experiments.inpainting.real_grid build --name f3_real_pages
     python -m src.experiments.inpainting.real_grid select --debug --runs results/inpainting/{a,b,c}_real_debug \\
         --gap b_real_debug,c_real_debug        # one row per category; the frozen page list isn't required
@@ -50,11 +54,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from src.experiments.inpainting import background_count as bc
-from src.experiments.inpainting.qual_grid import BG, HOLE_RGB, INK, _fit, _interp, _wrap, check_output_path, \
-    font_path, square_crop
+from src.experiments.inpainting.qual_grid import BG, INK, _fit, _interp, _wrap, check_output_path, font_path, \
+    outlined, square_crop
 from src.experiments.inpainting.real_pages import DATASETS, DEFAULT_CONFIG, RealRun, check_compatible, load_config, \
-    page_name, read_list, resolve
-from src.experiments.inpainting.run_eval import _git_commit
+    page_hole, page_name, read_list, resolve
+from src.experiments.inpainting.run_eval import _MODE, _git_commit
+from src.pipeline.types import TextRegion
 
 DEFAULT_RUNS = tuple(f"results/inpainting/{n}" for n in ("big_lama_real", "c3_real", "c4_real"))
 DEFAULT_GAP = ("c3_real", "c4_real")
@@ -66,8 +71,20 @@ CREDITS = {
     "openmantra": "Pages from OpenMantra (Hinami et al., AAAI 2021), CC BY-NC 4.0; cropped and inpainted.",
     "manga109": "Manga109 pixels: credit each title's author (\"courtesy of [Author]\") and cite Manga109.",
 }
-OUTLINE_NOTE = ("Outline: the scored detector box. On box rows it is the hole; on pixel rows the hole is the "
-                "detector's text mask inside it.")
+SCORED_RGB = (0, 110, 240)   # the scored region's box: medium blue, legible on dark fill and panel borders
+SCORED_GAP_PX = 3            # drawn this far outside the box (tile px), clear of the red hole ring (1 px outside)
+OUTLINE_NOTE = ("Red: the hole (every region on the page is inpainted). Tight-mask rows: the detector's text mask "
+                "(dilated where labelled); box rows: the detector's boxes. Blue: the scored region.")
+
+
+def mask_label(mode: str) -> str:
+    """Row label for an inference mask: tight mask, dilated <N> px, box mask."""
+    m = _MODE.match(mode)
+    if not m:
+        raise ValueError(f"inference mask must be pixel, pixel_dil<N> or box, got {mode!r}")
+    if mode == "box":
+        return "box mask"
+    return f"dilated {m.group(2)} px" if m.group(2) else "tight mask"
 
 
 # --------------------------------------------------------------------------- selection
@@ -171,9 +188,19 @@ def output_png(run: RealRun, row_key: tuple) -> Path:
     return run.path / "outputs" / mask / f"{page_name(dataset, book, int(page))}.png"
 
 
-def needed_files(runs: list[RealRun], rows: list[Row]) -> list[str]:
+def cache_file(rp: dict, run: RealRun, row_key: tuple) -> Path:
+    """The detector cache file the run read for this page (CachedDetector's layout: 4-digit page). The folder
+    comes from the real-page config in use, like the page images; the run's detector_cache_tag says which
+    cache it read."""
+    dataset, book, page, _, _ = row_key
+    return (Path(rp["cache_dir"]) / "detector" / run.config["detector_cache_tag"]
+            / dataset / book / f"{int(page):04d}.npz")
+
+
+def needed_files(rp: dict, runs: list[RealRun], rows: list[Row]) -> list[str]:
     files = {_rel(r.path / "outputs" / "regions.jsonl") for r in runs}
     files |= {_rel(output_png(r, row.key)) for r in runs for row in rows}
+    files |= {_rel(cache_file(rp, runs[0], row.key)) for row in rows if row.mask != "box"}  # box holes need no text mask
     return sorted(files)
 
 
@@ -192,7 +219,8 @@ def load_checked_runs(paths: list[str], rp: dict, frozen: bool) -> list[RealRun]
 def _run_record(r: RealRun) -> dict:
     return {"name": r.name, "path": _rel(r.path), "inpainter": (r.config.get("inpainter_record") or {}).get("name"),
             "sha256": (r.config.get("inpainter_record") or {}).get("sha256"),
-            "page_list_sha256": r.config.get("page_list_sha256")}
+            "page_list_sha256": r.config.get("page_list_sha256"),
+            "detector_cache_tag": r.config.get("detector_cache_tag")}
 
 
 def _row_record(row: Row, runs: list[RealRun]) -> dict:
@@ -250,7 +278,7 @@ def cmd_select(args: argparse.Namespace, argv: list[str]) -> dict[str, Path]:
     }
     paths["selection"].parent.mkdir(parents=True, exist_ok=True)
     paths["selection"].write_text(json.dumps(selection, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    paths["needed"].write_text("\n".join(needed_files(runs, rows)) + "\n", encoding="utf-8")
+    paths["needed"].write_text("\n".join(needed_files(rp, runs, rows)) + "\n", encoding="utf-8")
     return paths
 
 
@@ -265,9 +293,9 @@ def check_selection(sel: dict, rp: dict) -> list[RealRun]:
     runs = load_checked_runs([r["path"] for r in sel["runs"]], rp, frozen=not sel["debug"])
     for r, rec in zip(runs, sel["runs"]):
         now = _run_record(r)
-        for k in ("name", "sha256", "page_list_sha256"):
-            if now[k] != rec[k]:
-                raise ValueError(f"{r.name}: {k} is {now[k]!r} now but {rec[k]!r} at select time; rerun select")
+        for k in ("name", "sha256", "page_list_sha256", "detector_cache_tag"):
+            if now[k] != rec.get(k):
+                raise ValueError(f"{r.name}: {k} is {now[k]!r} now but {rec.get(k)!r} at select time; rerun select")
     for rec in sel["rows"]:
         k = _row_key(rec)
         for r in runs:
@@ -279,25 +307,63 @@ def check_selection(sel: dict, rp: dict) -> list[RealRun]:
     return runs
 
 
-def region_boxes(runs: list[RealRun], keys: list[tuple]) -> dict[tuple, list[int]]:
-    """Each chosen region's box from every run's regions.jsonl; they must agree (same input detection)."""
-    boxes: dict[tuple, list[int]] = {}
-    wanted = set(keys)
+def page_regions(runs: list[RealRun], keys: list[tuple]) -> dict[tuple, dict[str, list[int]]]:
+    """Every region box of each chosen (dataset, book, page, mask), from every run's regions.jsonl. All
+    runs must agree (same input detection), and the count must equal per_page.csv's n_regions."""
+    wanted = {k[:3] + (k[4],) for k in keys}
+    pages: dict[tuple, dict[str, list[int]]] = {}
     for r in runs:
-        found = {}
+        found: dict[tuple, dict[str, list[int]]] = {pk: {} for pk in wanted}
         with open(r.path / "outputs" / "regions.jsonl", encoding="utf-8") as f:
             for line in f:
                 j = json.loads(line)
-                k = (j["dataset"], j["book"], str(j["page"]), str(j["region_id"]), j["inference_mask"])
-                if k in wanted:
-                    found[k] = [int(v) for v in j["box"]]
-        for k in keys:
-            if k not in found:
-                raise ValueError(f"{k}: not in {r.name}/outputs/regions.jsonl")
-            if k in boxes and boxes[k] != found[k]:
-                raise ValueError(f"{k}: box {found[k]} in {r.name} but {boxes[k]} in {runs[0].name}")
-            boxes[k] = found[k]
-    return boxes
+                pk = (j["dataset"], j["book"], str(j["page"]), j["inference_mask"])
+                if pk in wanted:
+                    found[pk][str(j["region_id"])] = [int(v) for v in j["box"]]
+        for pk, boxes in found.items():
+            n = int(r.pages[pk]["n_regions"])
+            if len(boxes) != n:
+                raise ValueError(f"{pk}: {len(boxes)} regions in {r.name}/outputs/regions.jsonl, "
+                                 f"per_page.csv says {n}")
+            if pk in pages:
+                ref = pages[pk]
+                if set(boxes) != set(ref):
+                    raise ValueError(f"{pk}: region ids differ between {r.name} and {runs[0].name}")
+                for rid, box in boxes.items():
+                    if box != ref[rid]:
+                        raise ValueError(f"{pk}: region {rid} box {box} in {r.name} but {ref[rid]} in {runs[0].name}")
+            pages[pk] = boxes
+    for k in keys:
+        if k[3] not in pages[k[:3] + (k[4],)]:
+            raise ValueError(f"{k}: not in {runs[0].name}/outputs/regions.jsonl")
+    return pages
+
+
+def load_text_mask(path: Path, shape: tuple[int, int]) -> np.ndarray:
+    """The detector's refined text mask from a CachedDetector file, as uint8 0/255 (what page_hole wants)."""
+    with np.load(path) as z:
+        h, w = (int(v) for v in z["shape"])
+        if (h, w) != tuple(shape):
+            raise ValueError(f"{path}: cached mask is {h}x{w} but the input page is {shape[0]}x{shape[1]}")
+        text = np.unpackbits(z["mask"], axis=1, count=w)[:h].astype(bool)
+    return text.astype(np.uint8) * 255
+
+
+def rebuild_hole(rp: dict, run: RealRun, key: tuple, boxes: dict[str, list[int]],
+                 shape: tuple[int, int]) -> np.ndarray:
+    """The run's inference hole for this page and mask, checked against its per_page and per_region hole_px."""
+    mode = key[4]
+    text = np.zeros((1, 1), np.uint8) if mode == "box" else load_text_mask(cache_file(rp, run, key), shape)
+    hole = page_hole(mode, [TextRegion(bbox=tuple(b)) for b in boxes.values()], text, shape)
+    got, want = int(hole.sum()), int(run.pages[key[:3] + (mode,)]["hole_px"])
+    if got != want:
+        raise ValueError(f"{key[:3] + (mode,)}: rebuilt hole has {got} px but {run.name}/per_page.csv says {want} "
+                         f"(wrong detector cache file?)")
+    x0, y0, x1, y1 = boxes[key[3]]
+    got, want = int(hole[y0:y1, x0:x1].sum()), int(run.regions[key]["hole_px"])
+    if got != want:
+        raise ValueError(f"{key}: rebuilt hole has {got} px in the region but {run.name}/per_region.csv says {want}")
+    return hole
 
 
 def crop_for(box: list[int], shape: tuple[int, int], pad: int) -> tuple[int, int, int, int]:
@@ -313,15 +379,17 @@ def _tile(img: np.ndarray, yyxx: tuple[int, int, int, int], size: int) -> np.nda
     return cv2.resize(np.ascontiguousarray(img[y0:y1, x0:x1]), (size, size), interpolation=_interp(y1 - y0, size))
 
 
-def _outline(t: np.ndarray, box: list[int], yyxx: tuple[int, int, int, int], size: int) -> np.ndarray:
-    """The box drawn 1 px outside itself on the resized tile."""
+def _scored_box(t: np.ndarray, box: list[int], yyxx: tuple[int, int, int, int], size: int) -> np.ndarray:
+    """The scored region's box in blue, SCORED_GAP_PX outside the box on the resized tile, so it stays clear
+    of the red hole ring (1 px outside the hole), which on box rows follows the box edge."""
     y0, y1, x0, x1 = yyxx
     s = size / (y1 - y0)
-    bx0, by0 = int(np.floor((box[0] - x0) * s)) - 1, int(np.floor((box[1] - y0) * s)) - 1
-    bx1, by1 = int(np.ceil((box[2] - x0) * s)), int(np.ceil((box[3] - y0) * s))
+    g = SCORED_GAP_PX
+    bx0, by0 = int(np.floor((box[0] - x0) * s)) - g, int(np.floor((box[1] - y0) * s)) - g
+    bx1, by1 = int(np.ceil((box[2] - x0) * s)) + g - 1, int(np.ceil((box[3] - y0) * s)) + g - 1
     out = Image.fromarray(t)
     ImageDraw.Draw(out).rectangle([max(0, bx0), max(0, by0), min(size - 1, bx1), min(size - 1, by1)],
-                                  outline=HOLE_RGB, width=1)
+                                  outline=SCORED_RGB, width=1)
     return np.array(out)
 
 
@@ -329,7 +397,8 @@ def draw(rows: list[dict], tiles: list[list[np.ndarray]], labels: list[str], til
          footer: list[str]) -> Image.Image:
     font = ImageFont.truetype(str(font_path()), max(11, round(tile_px * 0.05)))
     line, margin, gap = int(font.size * 1.3), 8, 4
-    strip = int(max(font.getlength(s) for s in ("pixel", "box", "largest gap", "random", "mask"))) + 8
+    strip_text = ["largest gap", "random"] + [mask_label(r["inference_mask"]) for r in rows]
+    strip = int(max(font.getlength(s) for s in strip_text)) + 8
     n_cols = len(labels) + 1
     width = 2 * margin + strip + n_cols * (tile_px + gap)
     text_w = width - 2 * margin
@@ -347,12 +416,12 @@ def draw(rows: list[dict], tiles: list[list[np.ndarray]], labels: list[str], til
     for ln in title_lines:
         d.text((margin, y), ln, font=font, fill=INK)
         y += line
-    for c, h in enumerate(["input (box outlined)"] + labels):
+    for c, h in enumerate(["input (hole in red)"] + labels):
         d.text((col_x(c), y + 2), _fit(h, font, tile_px), font=font, fill=INK)
     y += line + 6
     for rec, row_tiles in zip(rows, tiles):
         mid = y + tile_px // 2
-        d.text((margin, mid - line), rec["inference_mask"], font=font, fill=INK)
+        d.text((margin, mid - line), mask_label(rec["inference_mask"]), font=font, fill=INK)
         d.text((margin, mid), "largest gap" if rec["reason"] == "gap" else "random", font=font, fill=INK)
         under = [f"{rec['book']} p{rec['page']} r{rec['region_id']}"]
         under += [f"{rec['letters_out'][name]} / {rec['letters_in']} letters left" for name in rec["_runs"]]
@@ -383,15 +452,16 @@ def cmd_build(args: argparse.Namespace, argv: list[str]) -> dict[str, Path]:
     runs = check_selection(sel, rp)
     keys = [_row_key(r) for r in sel["rows"]]
     rows_obj = [Row(r["reason"], k) for r, k in zip(sel["rows"], keys)]
-    needed = needed_files(runs, rows_obj)
+    needed = needed_files(rp, runs, rows_obj)
     listed = paths["needed"].read_text(encoding="utf-8").splitlines() if paths["needed"].is_file() else None
     if listed != needed:
         raise ValueError(f"{paths['needed']} doesn't match the selection; rerun select")
     missing = [p for p in needed if not Path(p).is_file()]
     if missing:
         raise FileNotFoundError(f"{len(missing)} needed files missing (copy them from Explorer with "
-                                f"rsync --files-from={_rel(paths['needed'])}):\n  " + "\n  ".join(missing))
-    boxes = region_boxes(runs, keys)
+                                f"rsync -rtk --files-from={_rel(paths['needed'])}; -k because Explorer's data/ "
+                                f"is a symlink):\n  " + "\n  ".join(missing))
+    regs = page_regions(runs, keys)
     refs = {(p.dataset, p.book, str(p.index)): p
             for p in resolve(rp, [{"dataset": k[0], "book": k[1], "page": int(k[2])} for k in keys])}
 
@@ -405,9 +475,11 @@ def cmd_build(args: argparse.Namespace, argv: list[str]) -> dict[str, Path]:
     for row in order:
         rec = dict(by_key[row.key])
         inp = bc.load_image(refs[row.page].image_path)
-        box = boxes[row.key]
+        boxes = regs[row.page + (row.mask,)]
+        box = boxes[row.key[3]]
+        hole = rebuild_hole(rp, runs[0], row.key, boxes, inp.shape[:2])
         yyxx = crop_for(box, inp.shape[:2], args.pad)
-        row_tiles = [_outline(_tile(inp, yyxx, args.tile), box, yyxx, args.tile)]
+        row_tiles = [_scored_box(outlined(inp, hole, yyxx, args.tile), box, yyxx, args.tile)]
         for r in runs:
             out = bc.load_image(str(output_png(r, row.key)))
             if out.shape != inp.shape:
