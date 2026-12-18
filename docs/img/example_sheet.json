@@ -1,0 +1,101 @@
+{
+  "image": "data/openmantra/images/rasetugari/ja/003.jpg",
+  "config": "configs/pipeline/final.yaml",
+  "quality": [
+    "nllb"
+  ],
+  "inpainters": {
+    "big-lama": {
+      "name": "lama",
+      "weights": "checkpoints/big-lama.pt",
+      "sha256": "344c77bbcb158f17dd143070d1e789f38a66c04202311ae3a258ef66667a9ea9",
+      "forward_args": [
+        "img",
+        "mask"
+      ]
+    },
+    "c4": {
+      "name": "lama",
+      "weights": "checkpoints/stage2/train_c4/export/train_c4.pt",
+      "sha256": "1d3a9a699321f517738112ecef851ce8b0bd7cb2ec21f9d572de3de20a41b1e8",
+      "forward_args": [
+        "img",
+        "mask"
+      ]
+    }
+  },
+  "default_mask": {
+    "mode": "pixel",
+    "dilate": 5
+  },
+  "close_up_masks": [
+    {
+      "label": "tight pixel mask",
+      "mode": "pixel",
+      "dilate": 0
+    },
+    {
+      "label": "pixel mask + 5 px",
+      "mode": "pixel",
+      "dilate": 5
+    },
+    {
+      "label": "box mask",
+      "mode": "box",
+      "dilate": 0
+    }
+  ],
+  "region": {
+    "order": 1,
+    "bbox": [
+      372,
+      447,
+      411,
+      530
+    ],
+    "crop": [
+      343,
+      418,
+      440,
+      559
+    ],
+    "rule": "auto: the region where big-lama and c4 differ most under the tight mask (mean |difference| 9.6 of 255)"
+  },
+  "translations": {
+    "nllb": [
+      {
+        "order": 0,
+        "text_ja": "また在藤の奴が一人でやっちまったらしい",
+        "text_en": "It looks like the guy from Fujitsu did it all by himself."
+      },
+      {
+        "order": 1,
+        "text_ja": "辺りを漂う悪鬼の瘴気",
+        "text_en": "The madness of a devil floating around."
+      },
+      {
+        "order": 2,
+        "text_ja": "なんという怨嗟だ",
+        "text_en": "What a complaint."
+      },
+      {
+        "order": 3,
+        "text_ja": "よほど強力な悪鬼だったろうに",
+        "text_en": "He must have been a very powerful demon."
+      },
+      {
+        "order": 4,
+        "text_ja": "しかし",
+        "text_en": "But..."
+      },
+      {
+        "order": 5,
+        "text_ja": "さすがは大陰陽師家出身の羅刹狩り",
+        "text_en": "I'm from the Yang Dynasty."
+      }
+    ]
+  },
+  "device": "mps",
+  "git_commit": "2e177e3063fcc179b42b15bacbf5cab8c1aa7788",
+  "credit": "Page: OpenMantra dataset (Hinami et al., AAAI 2021), rasetugari, page 003, CC BY-NC 4.0. Japanese text removed and English typeset by Translate-in-Place."
+}

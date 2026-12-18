@@ -96,7 +96,7 @@ Manga109 (academic license, `data/manga109/`), OpenMantra (CC BY-NC 4.0, `data/o
 
 Full details (partitions, limits, torch pin, storage, packages): `docs/architecture.md` §5.
 
-- Local environment: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`. Run tests with `.venv/bin/python -m pytest tests`.
+- Local environment: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -c constraints.txt` (Python 3.12+). Run tests with `.venv/bin/python -m pytest tests`. torch stays below 2.16, which removed `torch.jit.load` (all LaMa checkpoints are TorchScript).
 - `unbabel-comet` lives in a **separate env** (`requirements-comet.txt`); COMET scoring runs as its own step on saved translations.
 - **GPU: Northeastern Explorer HPC** (CS 7150 course allocation; both partners have access). Colab is not used. Local machine for code, CPU tests, and small runs (MPS).
 - **Live cluster values beat any doc:** the `neu-hpc` skill's 8 h / 12 GB for `courses-gpu` is out of date for this term.

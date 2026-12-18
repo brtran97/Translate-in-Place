@@ -1,18 +1,173 @@
 # Translate-in-Place
 
-In-place manga translation with context-aware MT and manga-tuned text inpainting. CS 7150 term project.
+Translate Japanese manga pages into English **in place**: find the text, read it, translate it, erase it from the art, and typeset the English back into the bubbles. Built as a CS 7150 Deep Learning term project (Northeastern University, Fall 2026) by brtran97 and ButterJZ.
 
 Pipeline: **Detection → OCR → Translation → Text removal (inpainting) → Typesetting**
 
-## Setup
+![One OpenMantra page through the pipeline: the original, the page with its text removed, and the English page; below, one bubble erased by zero-shot big-lama and by our fine-tuned C4 with three masks](docs/img/example_sheet.jpg)
+
+*One page run through the pipeline (big-lama, NLLB), and one bubble close up: zero-shot big-lama against our fine-tuned C4, with a tight pixel mask, the pixel mask grown by 5 px (the default), and a box. With a tight mask or a box, big-lama redraws text-like marks; C4 mostly doesn't. Page: OpenMantra dataset (Hinami et al., AAAI 2021), rasetugari, page 003, CC BY-NC 4.0. Made with `python -m src.pipeline.example_sheet`; settings in [`docs/img/example_sheet.json`](docs/img/example_sheet.json).*
+
+Most stages use pretrained models. The research is in two controlled experiments:
+
+- **Text removal (Experiment 1).** We fine-tuned LaMa on synthetic manga text built from Manga109.
+  - It beats zero-shot big-lama on screentone, line art and dark fill: LPIPS 0.1001 → 0.0950 on a held-out synthetic test set.
+  - Training with text masks instead of random masks (C4 vs. C3) leaves far less redrawn "ghost text" when the mask is tight. On real OpenMantra pages, 0.72% vs. 2.17% of the letters survive.
+  - The weights are on the Hugging Face Hub (gated, academic use): [`brtran97/translate-in-place-lama`](https://huggingface.co/brtran97/translate-in-place-lama).
+  - Results below, details in [`docs/exp1_findings.md`](docs/exp1_findings.md).
+- **Context-aware translation (Experiment 2).** Blind comparisons of machine translation systems on held-out manga.
+  - Translating a whole page at once with Hy-MT3-7B (`--quality best`) beats translating bubble by bubble.
+  - A distilled Sugoi (`--quality fast`) reaches 85% acceptable on held-out bubbles, against 79% for stock Sugoi.
+  - Details in [`docs/translation_research/`](docs/translation_research/).
+
+**Note on translation quality:** the quickstart below uses NLLB-600M (`nllb`), the one translator that runs from a fresh clone with no extra setup, and the weakest system in Experiment 2. Its English is often wrong (see the example above). `best` needs a local LLM server (see [Translation quality modes](#translation-quality-modes)); `fast` needs weights that aren't published yet ([`docs/public_release.md`](docs/public_release.md)).
+
+## Contents
+
+- [Quickstart: translate a page](#quickstart-translate-a-page)
+- [Licenses](#licenses)
+- [Citation and credits](#citation-and-credits)
+- [Development setup](#development-setup)
+- [Models, data and external code](#models-data-and-external-code)
+- [Running the pipeline](#running-the-pipeline) and [Translation quality modes](#translation-quality-modes)
+- [Running on Explorer (Northeastern HPC)](#running-on-explorer-northeastern-hpc)
+- [Repo structure](#repo-structure)
+- [Reproducing experiments](#reproducing-experiments) and [Results](#results)
+
+## Quickstart: translate a page
+
+### 1. Install
+
+You need Python 3.12 or newer and git, plus about 9 GB of disk space (measured in a fresh clone on macOS; more on Linux, where the CUDA build of PyTorch is larger):
+- 1.8 GB for the Python environment;
+- 0.7 GB for the models, fonts and pages `download_models.py --datasets` fetches;
+- 5.8 GB for the OCR and translation models, downloaded into `~/.cache/huggingface` on first use;
+- 0.8 GB more for our C3/C4 models, if you want them (0.4 GB in `checkpoints/`, plus the same files in the Hugging Face cache).
 
 ```bash
-git clone <repo-url> && cd Translate-in-Place
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-nbstripout --install          # strip notebook outputs on commit (once per clone)
-cp .env.example .env          # fill in API keys; never commit .env
+git clone https://github.com/brtran97/Translate-in-Place.git
+cd Translate-in-Place
+python3 -m venv .venv
+source .venv/bin/activate                      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt -c constraints.txt
+python scripts/download_models.py --datasets   # detector, big-lama, fonts, and the OpenMantra pages (CC BY-NC 4.0)
 ```
+
+`constraints.txt` pins the versions the quickstart was tested with. Pip still picks the right build for your machine, for example a CUDA build of PyTorch on Linux. The pipeline was run on macOS (Apple Silicon) and Linux (CUDA). Every pinned package also exists for Windows, but the pipeline hasn't been tested there.
+
+### 2. Translate a page
+
+```bash
+python -m src.pipeline.run_pipeline --images data/openmantra/images/rasetugari/ja/003.jpg --run-name first_page
+```
+
+The English page is `results/pipeline/first_page/003/04_final.png`. The same folder has every stage's output:
+
+| File | What |
+|---|---|
+| `00_input.png` | the page you gave |
+| `01_detections.png` | detected text blocks, numbered in reading order |
+| `02_mask.png` | the pixels sent to text removal |
+| `03_inpainted.png` | the page with the Japanese text removed |
+| `04_final.png` | the English page |
+| `regions.json` | each block's box, the Japanese the OCR read and its translation |
+
+`results/pipeline/first_page/` also holds `config.yaml` (the exact settings, with the inpainter's SHA-256), `summary.json` and `timings.json`.
+
+To translate your own pages, pass them instead: `--images page1.png page2.jpg ...`. Pages of one chapter go in reading order. The first run downloads manga-ocr and NLLB into `~/.cache/huggingface` (5.8 GB, since transformers fetches each model in two formats), which took about a minute and a half on a fast connection. Later runs load the models in about 7 s.
+
+### 3. Options
+
+| Option | Effect |
+|---|---|
+| `--inpainter c4` | Use our fine-tuned LaMa C4 instead of big-lama (also `c3`, `telea`). |
+| `--dilate 0` | Tight mask: erase only the detected text pixels (the default grows them by 5 px). Here C4 is far better than big-lama. |
+| `--mask box` | Erase the whole detected text box. The default 5 px growth still applies: add `--dilate 0` for the plain box, as in the close-up above. |
+| `--device cpu` | Force a device. The default picks `cuda`, then `mps`, then `cpu`. |
+| `--config configs/pipeline/final.yaml --quality best` | Hy-MT3-7B translating the whole page; needs a llama.cpp server ([Translation quality modes](#translation-quality-modes)). |
+
+C3 and C4 are gated on the Hugging Face Hub (academic, non-commercial use, because they were trained on Manga109-derived data). To use them:
+1. Accept the terms once at https://huggingface.co/brtran97/translate-in-place-lama.
+2. Log in on your machine with `hf auth login`.
+3. Download them:
+
+```bash
+python scripts/download_models.py --finetuned                  # C3 and C4, SHA-256 checked (add "all" for the 4,000-step exports)
+python -m src.pipeline.run_pipeline --images data/openmantra/images/rasetugari/ja/003.jpg --inpainter c4 --dilate 0 --run-name first_page_c4
+```
+
+With the default mask (pixel mask + 5 px), big-lama, C3 and C4 score about the same. With a tight mask or a box, C4 leaves much less text behind.
+
+### 4. Hardware and time
+
+Measured on OpenMantra pages (about 830×1170 px). Loading the models takes about 7 s before the first page.
+
+| Device | Time per page | Notes |
+|---|---|---|
+| NVIDIA GPU (CUDA; P100) | about 2–3 s | The first page of each new page size takes 6–8 s longer while TorchScript optimizes LaMa for it. |
+| Apple Silicon (MPS; M-series Mac) | about 3–5 s | The detector runs on the CPU. |
+| CPU only (M-series Mac CPU) | about 11–14 s | LaMa takes 8–9 s of that; expect longer on older CPUs. |
+
+Everything runs at the page's native resolution: downscaling destroys screentone. `--quality best` needs a GPU with about 9.5 GB free for the llama.cpp server. With it, `best`'s NLLB fallback loads on the CPU.
+
+## Licenses
+
+The code and documentation written for this project are licensed under **Apache-2.0** ([`LICENSE`](LICENSE)). [`NOTICE`](NOTICE) credits the code adapted from LaMa. Exceptions in this repo:
+
+- `docs/img/` holds a page from OpenMantra after our pipeline translated it: **CC BY-NC 4.0**, credited on the image and its caption.
+- The docs and tests quote short pieces of manga dialogue (OpenMantra, Manga109). They remain their rights holders' and are quoted for research purposes.
+
+Nothing else from a dataset or a third-party model is in the repo. `scripts/download_models.py`, or the first run, fetches these under their own licenses:
+
+| Component | License |
+|---|---|
+| comic-text-detector code (cloned into `third_party/` at a pinned commit) | GPL-3.0 |
+| `comictextdetector.pt` (release of manga-image-translator, a GPL-3.0 project) | see manga-image-translator |
+| big-lama (`big-lama.pt`; `--train`: LaMa code and `big-lama-with-discr`) | Apache-2.0 |
+| ADE20k encoder for the perceptual loss (`--train` only) | BSD-3-Clause |
+| community manga LaMa (Exp. 1 condition C2) | MIT |
+| manga-ocr (`kha-white/manga-ocr-base`) | Apache-2.0 |
+| NLLB-200 distilled 600M (`facebook/nllb-200-distilled-600M`) | CC BY-NC 4.0 |
+| Comic Neue, Noto Sans/Serif CJK JP fonts | SIL OFL 1.1 |
+| **Our C3/C4 weights** (`--finetuned`, gated Hub repo) | academic, non-commercial use, no redistribution (terms in the Hub repo) |
+| OpenMantra (`--datasets`) | CC BY-NC 4.0 |
+| Manga109 (not downloaded; apply for it yourself) | academic use only; no transfer to third parties |
+| Hy-MT3-7B, Sugoi (Exp. 2 `best` / `fast`; not downloaded by this repo) | see their own terms |
+
+comic-text-detector and manga-image-translator are GPL-3.0. They are downloaded at run time and never included here. Anyone who distributes them together with this code must follow GPL-3.0 for the combined work.
+
+## Citation and credits
+
+If you use this code or the C3/C4 weights, please cite the repository:
+
+```bibtex
+@misc{translateinplace2026,
+  title        = {Translate-in-Place: In-place Manga Translation with Context-aware Translation and Manga-tuned Text Inpainting},
+  author       = {brtran97 and ButterJZ},
+  year         = {2026},
+  howpublished = {\url{https://github.com/brtran97/Translate-in-Place}},
+  note         = {CS 7150 Deep Learning project, Northeastern University}
+}
+```
+
+Please also cite the work it builds on:
+- **LaMa:** Suvorov et al., "Resolution-robust Large Mask Inpainting with Fourier Convolutions", WACV 2022.
+- **Manga109:** the papers listed in its `readme.txt`, e.g. Baek et al., "Manga109-v2026"; Aizawa et al., IEEE MultiMedia 2020; Matsui et al., MTAP 2017.
+- **OpenMantra:** Hinami et al., "Towards Fully Automated Manga Translation", AAAI 2021.
+- **Components:** comic-text-detector, manga-ocr and NLLB-200, if you use them.
+
+## Development setup
+
+For working on the code (not needed to translate pages):
+
+```bash
+pip install -r requirements.txt -c constraints.txt   # includes pytest and nbstripout
+nbstripout --install          # strip notebook outputs on commit (once per clone)
+cp .env.example .env          # API keys for the LLM translation comparison, if you use it; never commit .env
+python -m pytest tests        # CPU tests, about 3 min; RUN_SLOW=1 adds runs with the real models
+```
+
+## Models, data and external code
 
 ### Models and external code
 
@@ -24,8 +179,8 @@ This fetches everything that isn't in git:
 
 | What | Where | License |
 |---|---|---|
-| comic-text-detector code (cloned, not vendored) | `third_party/comic-text-detector/` | GPL-3.0 |
-| `comictextdetector.pt` (manga-image-translator release beta-0.2.1) | `checkpoints/` | — |
+| comic-text-detector code (cloned at a pinned commit, not vendored) | `third_party/comic-text-detector/` | GPL-3.0 |
+| `comictextdetector.pt` (manga-image-translator release beta-0.2.1) | `checkpoints/` | see manga-image-translator (GPL-3.0 project) |
 | `big-lama.pt`, a TorchScript export of LaMa (Sanster/models) | `checkpoints/` | Apache-2.0 |
 | `sanster_anime-manga-big-lama.pt`, community manga LaMa (dreMaz/AnimeMangaInpainting, TorchScript re-host by Sanster/models); Exp. 1 condition C2, training data undocumented | `checkpoints/community/` | MIT |
 | Comic Neue Bold font | `data/fonts/` | SIL OFL 1.1 |
@@ -45,7 +200,14 @@ python scripts/download_models.py --train
 python -m src.experiments.inpainting.lama_train.check_release   # release vs. big-lama.pt, ~3 min on CPU
 ```
 
-The weights and fonts are checked against SHA-256 hashes. manga-ocr (`kha-white/manga-ocr-base`) and NLLB (`facebook/nllb-200-distilled-600M`) download into `~/.cache/huggingface` on first use: about 450 MB and 2.5 GB.
+`--finetuned` fetches our fine-tuned inpainters from the gated Hub repo [`brtran97/translate-in-place-lama`](https://huggingface.co/brtran97/translate-in-place-lama) (accept its terms once, then `hf auth login`). `--finetuned all` adds the 4,000-step exports:
+
+| What | Where | License |
+|---|---|---|
+| C3 and C4 exports (9,000 steps), TorchScript, with sidecar JSONs | `checkpoints/stage2/train_c{3,4}/export/` | academic, non-commercial (Hub terms) |
+| with `all`: the 4,000-step exports | `checkpoints/stage2/train_c{3,4}/export_step004000/` | same |
+
+The weights and fonts are checked against SHA-256 hashes (C3/C4 against the pins in `configs/inpainting/c{3,4}*.yaml`). manga-ocr (`kha-white/manga-ocr-base`) and NLLB (`facebook/nllb-200-distilled-600M`) download into `~/.cache/huggingface` on first use: about 0.9 GB and 4.9 GB (transformers fetches both `pytorch_model.bin` and a converted `model.safetensors`).
 
 ### Datasets (not included in this repo)
 
@@ -76,9 +238,9 @@ python -m src.pipeline.run_pipeline --run-name demo             # 3 OpenMantra +
 python -m src.pipeline.run_pipeline --images my_page.jpg        # your own pages
 ```
 
-Settings live in `configs/pipeline/baseline.yaml`: models, mask mode (`pixel` or `box`), inpainter (`lama` or `telea`), and page selection. Each run writes to `results/pipeline/<run-name>/` (gitignored): a copy of the config, `summary.json` (regions and detector recall against ground-truth boxes per page), `timings.json`, and, per page, every stage's output (`00_input`, `01_detections`, `02_mask`, `03_inpainted`, `04_final`, plus `regions.json` with the OCR text and translations).
+Settings live in `configs/pipeline/baseline.yaml`: models, mask mode (`pixel` or `box`), inpainter (`lama` or `telea`), and page selection. `--inpainter big-lama|c3|c4|telea`, `--mask pixel|box` and `--dilate N` override them from the command line (the presets are the Exp. 1 condition configs in `configs/inpainting/`, so the weights and SHA-256 pins match the evaluation). `--debug` and `--run-name demo` read the pages listed in the config, which include Manga109 test pages, so both need Manga109 under `data/manga109/`. Without it, pass your pages with `--images`. Each run writes to `results/pipeline/<run-name>/` (gitignored): a copy of the config, `summary.json` (regions and detector recall against ground-truth boxes per page), `timings.json`, and, per page, every stage's output (`00_input`, `01_detections`, `02_mask`, `03_inpainted`, `04_final`, plus `regions.json` with the OCR text and translations).
 
-On an M-series Mac (MPS) a page takes about 4–8 s after the models load (about 10 s).
+Times per device: [Hardware and time](#4-hardware-and-time).
 
 ### Translation quality modes
 
@@ -109,7 +271,7 @@ The distilled Sugoi weights are not committed. Rebuild them with `scripts/transl
 
 The `fast` translator needs `ctranslate2` and MIT's manga-image-translator (`third_party/`). Neither is in `requirements.txt`, on purpose (decision log I-6): `pip install ctranslate2` alone doesn't make `fast` run. `nllb` needs nothing extra, and `best` needs only the running llama.cpp server (its fallback is `nllb`; with `fallback: fast` it would need what `fast` needs). Context only reaches across bubbles on the same page. CTranslate2's wheels need CUDA 12's cuBLAS. If that library is missing (for example, a torch build that ships only CUDA 13), `fast` warns and runs on the CPU, which is fast enough at under 1 s per page.
 
-Tests: `pytest tests` runs the CPU tests in about 1 s. `RUN_SLOW=1 pytest tests` adds a run with the real models.
+Tests: `pytest tests/test_translate.py` runs the translator tests in a few seconds (the distilled Sugoi test skips without its model). `RUN_SLOW=1` adds a run with the real models.
 
 ## Running on Explorer (Northeastern HPC)
 
@@ -177,8 +339,10 @@ rsync -av <user>@xfer.discovery.neu.edu:/courses/CS7150.202710/students/<user>/T
 ## Repo structure
 
 ```
+LICENSE, NOTICE  Apache-2.0; NOTICE credits the LaMa code we adapted and lists what the license doesn't cover
+constraints.txt  tested versions for pip install -r requirements.txt -c constraints.txt
 configs/       YAML configs for data generation and experiments
-src/pipeline/  detection, ocr, translate, inpaint, typeset, run_pipeline.py
+src/pipeline/  detection, ocr, translate, inpaint, typeset, run_pipeline.py, example_sheet.py (the README image)
 src/data/      Manga109 + OpenMantra loading, synthetic dataset generator (synth/)
 scripts/       download_models.py; hpc/ for Explorer (setup, job template, submit helper)
 src/experiments/  inpainting and translation experiments
@@ -186,7 +350,8 @@ src/eval/      image metrics, residual-text score, MT metrics
 notebooks/     Open OnDemand notebooks that call into src/
 results/       metric tables and figures
 tests/         CPU tests
-docs/          architecture.md (code layout, data, models, setup in detail), decision_log.md, exp1_findings.md
+docs/          architecture.md (code layout, data, models, setup in detail), decision_log.md, exp1_findings.md,
+               public_release.md (release choices), translation_research/ (Exp. 2); img/ (README image, CC BY-NC 4.0)
 ```
 
 ## Reproducing experiments
