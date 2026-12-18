@@ -88,6 +88,7 @@ def run(run_paths: list[str], out_dir: str | Path, background: str, mask: str, m
         raise ValueError(f"--metric must be lower-is-better ({', '.join(LOWER_IS_BETTER)}), got {metric!r}")
     if len(run_paths) != 2:
         raise ValueError("--runs needs exactly two run folders: A B")
+    commit = _git_commit()  # before anything is written: rewriting the tracked outputs would read as "-dirty"
     runs = load_runs(run_paths)  # same samples, masks and holes in both
     a, b = runs
     root = resolve_data_root(runs, data_root)
@@ -123,7 +124,7 @@ def run(run_paths: list[str], out_dir: str | Path, background: str, mask: str, m
     (out / "summary.json").write_text(text, encoding="utf-8")
     cfg = {"runs": [str(p) for p in run_paths], "data_root": str(root), "background": background,
            "inference_mask": mask, "metric": metric, "flat_std": flat_std, "limit": limit,
-           "git_commit": _git_commit(), "command": command}
+           "git_commit": commit, "command": command}
     (out / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
     return summary
 
