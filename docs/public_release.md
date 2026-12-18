@@ -2,7 +2,7 @@
 
 The repo goes public after the course (December 2026). This file records every change made for the release and the choices behind it, so either of us can revisit one later. Both partners agreed to the choices below (2026-12-18). The formal entries are in `docs/decision_log.md`: P6 (license, history, docs, README image), E1-57 (the Hub repos), PL-6 (pipeline defaults; supersedes part of PL-0), I-7 (history scrub), I-8 (dependencies).
 
-**For ButterJZ:** the Exp. 2 parts we touched are listed under "Changes to the translation part". Each one says how to undo it. The design of Exp. 2 stays yours: change any of them in your own commit or PR.
+**For ButterJZ:** brtran97 asks you to make one of your translators (`fast` or `best`) runnable from the README, and to rebuild the README's demo image with it in place of NLLB. That is the next section; "Done when" at its end lists everything that changes. The Exp. 2 parts we touched for the release are listed under "Changes to the translation part", each with how to undo it. The design of Exp. 2 stays yours: change any of it in your own commit or PR.
 
 ## High priority for ButterJZ: one of your translators in the public pipeline and the demo
 
@@ -30,6 +30,28 @@ NLLB is the default only because it is the one mode a fresh clone can run. **Goa
 
 **Then rebuild the README demo** with your translator and replace NLLB's column. Steps: "Adding your translator's column" below, with `--quality fast` and/or `--quality best` (keep `nllb` only if you want the comparison visible). Update the README quickstart and this file to match.
 
+**Where the weights go:** the C3/C4 repo belongs to brtran97's Hugging Face account. Publish the distilled Sugoi in a gated repo under your own account (copy the C3/C4 model card and terms as a template: https://huggingface.co/brtran97/translate-in-place-lama), or ask brtran97 to host it. Create the repo private, upload, check the Hub's SHA-256 against your pins, then switch on the gate and make it public, so the weights are never public without the gate.
+
+**Done when** (one PR, reviewed by brtran97):
+- [ ] A newcomer gets your translator from the README alone. For `fast`: a SHA-256-checked download in `scripts/download_models.py`, and no hand setup of manga-image-translator, or its exact steps in the README. For `best`: the model download and server steps.
+- [ ] `configs/pipeline/final.yaml`'s `translator.quality` (and `best.fallback`, if you change it) set to your choice; `tests/test_translate.py::test_final_config_presets` updated.
+- [ ] README updated together:
+  - the quickstart command (use `--config configs/pipeline/final.yaml` if the default stays in `final.yaml`);
+  - the "Note on translation quality" near the top;
+  - the image caption;
+  - "Translation quality modes";
+  - a row in "Licenses" for every model a newcomer now downloads (Sugoi V4's terms, Hy-MT3's).
+- [ ] `docs/img/example_sheet.jpg` and `.json` rebuilt with your mode(s) (steps below).
+- [ ] Tested like the release: a fresh clone in a new folder, a new venv, an empty `HF_HUB_CACHE`, README commands only, on `data/openmantra/images/rasetugari/ja/003.jpg`. Report each step's result and time in the PR.
+- [ ] `pytest tests` passes.
+- [ ] A decision-log entry (your E2 area, or PL) that supersedes the translation part of PL-6, and this file updated: mark this section done.
+
+**If you use an AI assistant:**
+- Have it read `CLAUDE.md` first (copy it to `AGENTS.md` for Codex), then this file and `docs/translation_research/findings.md`.
+- The repo is public: anything committed is published at once. Never commit weights, tokens, `.env`, or dataset images or text beyond the credited demo image.
+- Work on a branch and open a PR for brtran97 to review.
+- Ask before uploading anything to the Hub or making a Hub repo public.
+
 ## Choices
 
 | Topic | Choice | Why |
@@ -55,8 +77,7 @@ NLLB is the default only because it is the one mode a fresh clone can run. **Goa
 | `tests/test_translate.py` | `test_final_config_presets` now expects `nllb` for both and `fallback_device: cpu`; new `test_fallback_device` | Change the asserts back. |
 | `README.md`, "Translation quality modes" | Says `nllb` is the default and `best` falls back to `nllb`; your results and timings are unchanged | Edit the text. |
 
-Why the fallback changed too: `best` builds its fallback translator when it loads.
-On a GPU that would put NLLB (~2.5 GB) next to the ~9.5 GB llama.cpp server, so the fallback loads on the CPU, where NLLB takes about 380 ms per bubble on the few bubbles it gets. With `fallback: fast`, `--quality best` stops with "model.bin not found" on any machine without `models/sugoi_ft/noctx/`, even before a page is read. In your held-out run, 2 of 626 bubbles used the fallback. The reported numbers come from that run, so they don't change.
+Why the fallback changed too: `best` builds its fallback translator when it loads. On a GPU that would put NLLB (~2.5 GB) next to the ~9.5 GB llama.cpp server, so the fallback loads on the CPU, where NLLB takes about 380 ms per bubble on the few bubbles it gets. With `fallback: fast`, `--quality best` stops with "model.bin not found" on any machine without `models/sugoi_ft/noctx/`, even before a page is read. In your held-out run, 2 of 626 bubbles used the fallback. The reported numbers come from that run, so they don't change.
 
 Nothing else in your code, scripts, results or docs was edited (in `translate.py`, only the one-line `fallback_device` lookup in `build_translator` and its docstring).
 
